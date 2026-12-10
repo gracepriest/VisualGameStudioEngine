@@ -10,23 +10,44 @@ public class ILReaderSpikeTests
     [Test]
     public void ReadSummary_PrintsTypesAndMethods()
     {
-        var path = @"C:\Users\melvi\AppData\Local\Temp\opencode\il2cpp-spike\hello.exe";
-        Assert.That(File.Exists(path), Is.True, "PE file must exist");
-        var reader = new ILAssemblyReader(path);
-        var summary = reader.ReadSummary();
-        TestContext.WriteLine(summary);
-        Assert.That(summary, Does.Contain("Combined"));
-        Assert.That(summary, Does.Contain("Main"));
+        var pe = ILCppHarness.BuildPe(
+            "Module M\n  Sub Main()\n    Console.WriteLine(\"Hello, IL2CPP!\")\n  End Sub\nEnd Module",
+            "HelloSummary");
+        try
+        {
+            var reader = new ILAssemblyReader(pe);
+            var summary = reader.ReadSummary();
+            TestContext.WriteLine(summary);
+            Assert.That(summary, Does.Contain("Method: Main"));
+        }
+        finally
+        {
+            Cleanup(pe);
+        }
     }
 
     [Test]
     public void ReadMethodBody_Main_ReturnsBytes()
     {
-        var path = @"C:\Users\melvi\AppData\Local\Temp\opencode\il2cpp-spike\hello.exe";
-        var reader = new ILAssemblyReader(path);
-        var body = reader.ReadMethodBody("Main");
-        Assert.That(body, Is.Not.Null);
-        Assert.That(body.Length, Is.GreaterThan(0));
-        TestContext.WriteLine($"Main body: {body.Length} bytes");
+        var pe = ILCppHarness.BuildPe(
+            "Module M\n  Sub Main()\n    Console.WriteLine(\"Hello, IL2CPP!\")\n  End Sub\nEnd Module",
+            "HelloBody");
+        try
+        {
+            var reader = new ILAssemblyReader(pe);
+            var body = reader.ReadMethodBody("Main");
+            Assert.That(body, Is.Not.Null);
+            Assert.That(body.Length, Is.GreaterThan(0));
+            TestContext.WriteLine($"Main body: {body.Length} bytes");
+        }
+        finally
+        {
+            Cleanup(pe);
+        }
+    }
+
+    private static void Cleanup(string pe)
+    {
+        try { Directory.Delete(Path.GetDirectoryName(pe)!, recursive: true); } catch { /* best effort */ }
     }
 }

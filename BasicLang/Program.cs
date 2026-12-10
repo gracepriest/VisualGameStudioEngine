@@ -2066,15 +2066,21 @@ namespace BasicLang.Compiler.Driver
 
             // Step 4: Compile C++ with MSVC
             Console.WriteLine("  Step 4: Compiling C++ with MSVC...");
-            var vsPath = @"C:\Program Files\Microsoft Visual Studio\2022\Enterprise";
-            var vcvars = Path.Combine(vsPath, "VC", "Auxiliary", "Build", "vcvars64.bat");
-            var shimDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "BasicLang", "Compiler", "CodeGen", "CPlusPlus");
-            // Fallback to source tree
-            if (!Directory.Exists(shimDir))
-                shimDir = @"C:\Users\melvi\source\repos\VisualGameStudioEngine\BasicLang\Compiler\CodeGen\CPlusPlus";
+            var vcvars = BasicLang.Compiler.ProjectSystem.CppToolchain.LocateVcvars64();
+            if (vcvars == null)
+            {
+                Console.Error.WriteLine("  No MSVC C++ toolchain found (vswhere) — the IL2CPP backend compiles with cl.");
+                return 1;
+            }
+            // The emitter's generated C++ does `#include "BclShim.h"`. The header ships beside
+            // BasicLang.exe (BasicLang.csproj); copy it beside the generated .cpp so the
+            // quote-include resolves without a machine-specific /I path.
+            var shimSource = Path.Combine(AppContext.BaseDirectory, "BclShim.h");
+            if (File.Exists(shimSource))
+                File.WriteAllText(Path.Combine(Path.GetDirectoryName(cppPath)!, "BclShim.h"), File.ReadAllText(shimSource));
 
             var compilePsi = new System.Diagnostics.ProcessStartInfo("cmd.exe",
-                $"/c \"\"{vcvars}\" && cl /EHsc /I\"{shimDir}\" /Fe:\"{binPath}\" \"{cppPath}\"\"")
+                $"/c \"\"{vcvars}\" && cl /EHsc /Fe:\"{binPath}\" \"{cppPath}\"\"")
             {
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
@@ -5245,20 +5251,27 @@ End Sub
             Console.WriteLine($"  C++ written to: {cppPath}");
 
             Console.WriteLine("  Step 4: Compiling C++ with MSVC...");
-            var vsPath = @"C:\Program Files\Microsoft Visual Studio\2022\Enterprise";
-            var vcvars = Path.Combine(vsPath, "VC", "Auxiliary", "Build", "vcvars64.bat");
-            var shimDir = @"C:\Users\melvi\source\repos\VisualGameStudioEngine\BasicLang\Compiler\CodeGen\CPlusPlus";
+            var vcvars = BasicLang.Compiler.ProjectSystem.CppToolchain.LocateVcvars64();
+            if (vcvars == null)
+            {
+                Console.Error.WriteLine("  No MSVC C++ toolchain found (vswhere) — the IL2CPP backend compiles with cl.");
+                return 1;
+            }
 
-            // Locate newcom_abi.h
-            var newcomDir = @"C:\Users\melvi\source\repos\VisualGameStudioEngine\NewCom";
-            if (!Directory.Exists(newcomDir))
-                newcomDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "NewCom");
-            if (!Directory.Exists(newcomDir))
-                newcomDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "NewCom");
+            // The emitted C++ quote-includes BclShim.h (and, for components, newcom_abi.h).
+            // Both headers ship beside BasicLang.exe (BasicLang.csproj); copy them beside the
+            // generated .cpp so the quote-includes resolve without machine-specific /I paths.
+            var cppDir = Path.GetDirectoryName(cppPath)!;
+            foreach (var header in new[] { "BclShim.h", "newcom_abi.h" })
+            {
+                var source = Path.Combine(AppContext.BaseDirectory, header);
+                if (File.Exists(source))
+                    File.WriteAllText(Path.Combine(cppDir, header), File.ReadAllText(source));
+            }
 
             string clFlags = componentMode
-                ? $"/LD /EHsc /I\"{shimDir}\" /I\"{newcomDir}\" /Fe:\"{binPath}\" \"{cppPath}\""
-                : $"/EHsc /I\"{shimDir}\" /Fe:\"{binPath}\" \"{cppPath}\"";
+                ? $"/LD /EHsc /Fe:\"{binPath}\" \"{cppPath}\""
+                : $"/EHsc /Fe:\"{binPath}\" \"{cppPath}\"";
 
             var compilePsi = new System.Diagnostics.ProcessStartInfo("cmd.exe",
                 $"/c \"\"{vcvars}\" && cl {clFlags}\"")

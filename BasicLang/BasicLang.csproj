@@ -44,6 +44,12 @@
     <!-- The portable WinForms-shaped library. One glob so a new kind cannot be shipped in
          source but missing beside the compiler. -->
     <None Include="lib\js\forms\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The IL2CPP backend's compile-time headers. The emitter's generated C++ does
+         `#include "BclShim.h"` / `#include "newcom_abi.h"`; the CLI copies them beside the
+         generated .cpp before invoking cl (quote-includes resolve against the .cpp's
+         directory), so no machine-specific source path is ever needed. -->
+    <None Include="Compiler\CodeGen\CPlusPlus\BclShim.h" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\NewCom\newcom_abi.h" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

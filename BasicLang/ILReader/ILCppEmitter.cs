@@ -356,6 +356,14 @@ namespace BasicLang.Compiler.ILReader
                     _sb.AppendLine("{");
                     _indent = 1;
 
+                    // Predeclare PRIMITIVE-typed locals at the top of the function. A
+                    // declaration emitted at its first store is skipped by any goto that
+                    // jumps over it (MSVC C2362) — the optimizer's loop shape does exactly
+                    // that. Reference-typed locals keep `auto` at first store: their type
+                    // cannot be predeclared correctly (a class local must be `T*`, and the
+                    // mapped name cannot tell value from reference).
+                    PredeclarePrimitiveLocals();
+
                     // Map 'this' to local_0 (ldarg.0)
                     // For instance methods, ldarg.0 is 'this'
                     try
@@ -400,7 +408,10 @@ namespace BasicLang.Compiler.ILReader
             }
             catch (Exception ex)
             {
-                System.IO.File.WriteAllText("C:\\Users\\melvi\\AppData\\Local\\Temp\\opencode\\emit-error.txt", ex.ToString());
+                // Deliberately swallowed: a failed type has no method bodies to emit and the
+                // generated C++ should still be returned (the C++ compiler reports it).
+                // Never write diagnostics to a machine-specific path.
+                _ = ex;
             }
 
             // Emit vtable instances for classes with virtual methods (after methods are defined).
@@ -447,8 +458,15 @@ namespace BasicLang.Compiler.ILReader
             _il = ilBytes;
             if (_emitMain)
             {
+                // Fresh per-function state for the main() emission: the per-method loop above
+                // already emitted M_Main once (with its predeclared locals), and its leftover
+                // _locals/_localTypes/_branchTargets must not bleed into the second emission.
+                _locals.Clear();
+                _localTypes.Clear();
+                _branchTargets.Clear();
                 ParseLocalTypes(_methodBody);
                 IdentifyBranchTargets();
+                PredeclarePrimitiveLocals();
             }
 
             // Map method calls: Box.GetX → Box_GetX
@@ -460,13 +478,20 @@ namespace BasicLang.Compiler.ILReader
                 _sb.AppendLine("{");
                 _indent = 1;
 
+                // Same primitive-local hoist as the per-method loop: before any goto can
+                // jump over a first-store declaration. Must run after the opening brace.
+                PredeclarePrimitiveLocals();
+
                 try
                 {
                     EmitMethodBody();
                 }
                 catch (Exception ex)
                 {
-                    System.IO.File.WriteAllText("C:\\Users\\melvi\\AppData\\Local\\Temp\\opencode\\emit-error.txt", $"Main: {ex.Message}\n{ex.StackTrace}");
+                    // A method body the emitter cannot lower must not kill the whole output:
+                    // the C++ compiler reports whatever is missing. Never write diagnostics
+                    // to a machine-specific path.
+                    _ = ex;
                 }
 
                 _sb.AppendLine("    return 0;");
@@ -634,29 +659,25 @@ namespace BasicLang.Compiler.ILReader
                     case 0x0A:
                         {
                             string val = _stack.Pop();
-                            if (!_locals.ContainsKey(0)) { _locals[0] = "local_0"; Indent(); _sb.AppendLine($"auto local_0 = {val};"); }
-                            else { Indent(); _sb.AppendLine($"local_0 = {val};"); }
+                            EmitLocalStore(0, val);
                             break;
                         }
                     case 0x0B:
                         {
                             string val = _stack.Pop();
-                            if (!_locals.ContainsKey(1)) { _locals[1] = "local_1"; Indent(); _sb.AppendLine($"auto local_1 = {val};"); }
-                            else { Indent(); _sb.AppendLine($"local_1 = {val};"); }
+                            EmitLocalStore(1, val);
                             break;
                         }
                     case 0x0C:
                         {
                             string val = _stack.Pop();
-                            if (!_locals.ContainsKey(2)) { _locals[2] = "local_2"; Indent(); _sb.AppendLine($"auto local_2 = {val};"); }
-                            else { Indent(); _sb.AppendLine($"local_2 = {val};"); }
+                            EmitLocalStore(2, val);
                             break;
                         }
                     case 0x0D:
                         {
                             string val = _stack.Pop();
-                            if (!_locals.ContainsKey(3)) { _locals[3] = "local_3"; Indent(); _sb.AppendLine($"auto local_3 = {val};"); }
-                            else { Indent(); _sb.AppendLine($"local_3 = {val};"); }
+                            EmitLocalStore(3, val);
                             break;
                         }
                     case 0x0E:
@@ -675,8 +696,7 @@ namespace BasicLang.Compiler.ILReader
                         {
                             int idx = _il[i++];
                             string val = _stack.Pop();
-                            if (!_locals.ContainsKey(idx)) { _locals[idx] = $"local_{idx}"; Indent(); _sb.AppendLine($"auto local_{idx} = {val};"); }
-                            else { Indent(); _sb.AppendLine($"local_{idx} = {val};"); }
+                            EmitLocalStore(idx, val);
                             break;
                         }
                     case 0x14:
@@ -2198,8 +2218,7 @@ namespace BasicLang.Compiler.ILReader
             return "field";
         }
 
-        private void ParseLocalTypes(MethodBodyBlock body)
-        {
+        private void ParseLocalTypes(MethodBodyBlock body)        {
             if (body == null || body.LocalSignature.IsNil) return;
             try
             {
@@ -2218,6 +2237,61 @@ namespace BasicLang.Compiler.ILReader
             catch
             {
                 // Fall back to int for all locals
+            }
+        }
+
+        /// <summary>
+        /// C++ types whose value-initialized declaration + later assignment is equivalent to a
+        /// direct initializer AND safe under any control flow. Everything else (class/interface
+        /// references, by-ref locals, runtime wrappers) keeps `auto` at its first store, where
+        /// the expression's own type is the truth.
+        /// </summary>
+        private static readonly HashSet<string> PrimitiveLocalTypes = new()
+        {
+            "int32_t", "int64_t", "uint32_t", "uint64_t", "int16_t", "uint16_t",
+            "int8_t", "uint8_t", "float", "double", "bool", "char", "std::string", "int",
+        };
+
+        /// <summary>
+        /// Hoist the declaration of every primitive-typed local (per the IL local signature) to
+        /// the top of the current function, before any label or goto. A first-store declaration
+        /// (`auto local_3 = ...`) that a goto jumps over is MSVC C2362; a top-of-function
+        /// `int32_t local_3 = {};` followed by plain stores is not.
+        /// </summary>
+        private void PredeclarePrimitiveLocals()
+        {
+            foreach (var lt in _localTypes)
+            {
+                int idx = lt.Key;
+                if (_locals.ContainsKey(idx)) continue;
+                var cppType = ILTypeMapper.Map(lt.Value);
+                if (cppType == "void*") cppType = "int";
+                if (cppType.EndsWith("&", StringComparison.Ordinal) || cppType.EndsWith("*", StringComparison.Ordinal)) continue;
+                if (!PrimitiveLocalTypes.Contains(cppType)) continue;
+
+                var name = $"local_{idx}";
+                _locals[idx] = name;
+                Indent();
+                _sb.AppendLine($"{cppType} {name} = {{}};");
+            }
+        }
+
+        /// <summary>
+        /// Store to local <paramref name="idx"/>. A local whose declaration was hoisted (a
+        /// primitive, see <see cref="PredeclarePrimitiveLocals"/>) gets a plain assignment;
+        /// anything else keeps the original first-store `auto` declaration, where the stored
+        /// expression's own type is the truth (a class local must become `T*`).
+        /// </summary>
+        private void EmitLocalStore(int idx, string val)
+        {
+            if (_locals.TryGetValue(idx, out var name))
+            {
+                Indent(); _sb.AppendLine($"{name} = {val};");
+            }
+            else
+            {
+                _locals[idx] = $"local_{idx}";
+                Indent(); _sb.AppendLine($"auto local_{idx} = {val};");
             }
         }
 

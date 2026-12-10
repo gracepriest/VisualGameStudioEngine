@@ -1,6 +1,6 @@
 using System.IO;
-using BasicLang.Compiler.ILReader;
 using NUnit.Framework;
+using VisualGameStudio.Tests.Compiler;
 
 namespace VisualGameStudio.Tests.ILReader;
 
@@ -10,33 +10,37 @@ public class ILCppProjectTests
     [Test]
     public void E2E_Project_PrintsCorrectResult()
     {
-        var dir = Path.Combine(Path.GetTempPath(), "il2cpp-proj3");
+        // The CLI's IL2CPP project pipeline compiles MSIL -> IL reader -> C++ -> native, so it
+        // needs both prerequisites; skip (not fail) where either is missing.
+        ILCppHarness.RequireMsvc();
+        ILCppHarness.RequireIlasm();
+
+        var dir = Path.Combine(Path.GetTempPath(), "blil2cpp-proj-" + System.Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         Directory.CreateDirectory(Path.Combine(dir, "src"));
-        var proj = "<Project>\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n    <TargetFramework>net8.0</TargetFramework>\n    <AssemblyName>projtest3</AssemblyName>\n    <Backend>IL2CPP</Backend>\n  </PropertyGroup>\n</Project>";
-        File.WriteAllText(Path.Combine(dir, "projtest3.blproj"), proj);
-        File.WriteAllText(Path.Combine(dir, "src", "main.bas"), "Module M\n  Sub Main()\n    Console.WriteLine(\"Hello from project IL2CPP!\")\n  End Sub\nEnd Module");
+        try
+        {
+            var proj = "<Project>\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n    <TargetFramework>net8.0</TargetFramework>\n    <AssemblyName>projtest3</AssemblyName>\n    <Backend>IL2CPP</Backend>\n  </PropertyGroup>\n</Project>";
+            File.WriteAllText(Path.Combine(dir, "projtest3.blproj"), proj);
+            File.WriteAllText(Path.Combine(dir, "src", "main.bas"),
+                "Module M\n  Sub Main()\n    Console.WriteLine(\"Hello from project IL2CPP!\")\n  End Sub\nEnd Module");
 
-        var exe = @"C:\Users\melvi\source\repos\VisualGameStudioEngine\BasicLang\bin\Release\net8.0\BasicLang.exe";
-        var psi = new System.Diagnostics.ProcessStartInfo(exe, $"\"{dir}\\projtest3.blproj\"")
-        { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
-        var p = System.Diagnostics.Process.Start(psi)!;
-        var stdout = p.StandardOutput.ReadToEnd();
-        var stderr = p.StandardError.ReadToEnd();
-        p.WaitForExit();
-        TestContext.WriteLine(stdout);
-        TestContext.WriteLine(stderr);
-        Assert.That(p.ExitCode, Is.EqualTo(0), $"Build failed:\n{stderr}");
+            var (exitCode, stdout, stderr) = CliTestHarness.RunCli(dir, "projtest3.blproj").GetAwaiter().GetResult();
+            TestContext.WriteLine(stdout);
+            TestContext.WriteLine(stderr);
+            Assert.That(exitCode, Is.EqualTo(0), $"Build failed:\n{stderr}");
 
-        var binPath = Path.Combine(dir, "bin", "Debug", "net8.0", "projtest3_il2cpp.exe");
-        Assert.That(File.Exists(binPath), Is.True);
+            var binPath = Path.Combine(dir, "bin", "Debug", "net8.0", "projtest3_il2cpp.exe");
+            Assert.That(File.Exists(binPath), Is.True, "build claimed success but produced no " + binPath);
 
-        var runPsi = new System.Diagnostics.ProcessStartInfo(binPath)
-        { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
-        var rp = System.Diagnostics.Process.Start(runPsi)!;
-        var runOut = rp.StandardOutput.ReadToEnd();
-        rp.WaitForExit();
-        TestContext.WriteLine("Output: " + runOut.Trim());
-        Assert.That(runOut.Trim(), Does.Contain("Hello from project IL2CPP!"));
+            var (runExit, runOut, runErr) = CliTestHarness.RunProcess(binPath, System.Array.Empty<string>(), Path.GetDirectoryName(binPath)!, 60_000);
+            TestContext.WriteLine("Output: " + runOut.Trim());
+            Assert.That(runExit, Is.EqualTo(0), $"compiled program exited {runExit}:\n{runOut}\n{runErr}");
+            Assert.That(runOut.Trim(), Does.Contain("Hello from project IL2CPP!"));
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { /* best effort */ }
+        }
     }
 }

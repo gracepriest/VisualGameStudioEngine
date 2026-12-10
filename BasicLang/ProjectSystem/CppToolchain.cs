@@ -186,6 +186,13 @@ namespace BasicLang.Compiler.ProjectSystem
             return null;
         }
 
+        /// <summary>
+        /// Public seam for the CLI's IL2CPP pipeline, which invokes <c>cl</c> directly.
+        /// The same vswhere chain as <see cref="FindVcvars"/> — a file-existence check,
+        /// nothing executed.
+        /// </summary>
+        public static string LocateVcvars64() => FindVcvars();
+
         public CppToolchainKind Kind => _vcvarsPath != null ? CppToolchainKind.Msvc : CppToolchainKind.ClangLike;
 
         /// <summary>Compiler driver name for compile_commands.json ("clang++", "g++", "cl").</summary>
