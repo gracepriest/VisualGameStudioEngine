@@ -124,6 +124,29 @@ internal static class ILCppHarness
         return File.ReadAllText(path);
     }
 
+    /// <summary>
+    /// The full pipeline WITHOUT asserting — for a pin whose contract is "still broken" (NUnit
+    /// records a caught assertion failure anyway, so a pin cannot wrap
+    /// <see cref="CompileAndRun"/> in try/catch; it must ask for the outcome).
+    /// </summary>
+    public static CppCompile.UncheckedRun TryCompileAndRun(string source, string moduleName)
+    {
+        var cpp = EmitCppFromSource(source, moduleName);
+        var shim = ReadShimHeader();
+        var compiler = CppCompile.FindRunCompiler();
+        if (compiler == null)
+            return new CppCompile.UncheckedRun(false, false, false, -1, "", "no C++ compiler found");
+
+        return CppCompile.CompileAndRunFilesUnchecked(
+            new Dictionary<string, string>
+            {
+                ["prog.cpp"] = cpp,
+                ["BclShim.h"] = shim,
+            },
+            new[] { "prog.cpp" },
+            compiler.Value);
+    }
+
     private static void Cleanup(string dir)
     {
         try { Directory.Delete(dir, recursive: true); } catch { /* best-effort temp cleanup */ }

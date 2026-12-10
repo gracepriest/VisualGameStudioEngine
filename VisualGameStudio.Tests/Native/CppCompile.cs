@@ -244,6 +244,71 @@ public static class CppCompile
         TryCompile(cppSource, compiler, extraFiles: null);
 
     /// <summary>
+    /// A non-asserting whole pipeline, for tests whose contract is that the program is REFUSED
+    /// or computes the wrong thing: compile (no assert), then run (no assert), with the same
+    /// timeouts and stream-drain policy as the asserting path. NUnit records a caught
+    /// assertion failure anyway, so a "still broken" pin cannot wrap
+    /// <see cref="CompileAndRunFiles"/> in try/catch — it must ask for the outcome.
+    /// </summary>
+    public readonly record struct UncheckedRun(bool Compiled, bool Ran, bool TimedOut, int ExitCode, string StdOut, string StdErr);
+
+    /// <summary><see cref="UncheckedRun"/> over split emission — see <see cref="CompileAndRunFiles"/>.</summary>
+    public static UncheckedRun CompileAndRunFilesUnchecked(
+        IReadOnlyDictionary<string, string> files,
+        IEnumerable<string> translationUnits,
+        (string exe, string argsTemplate) compiler)
+    {
+        var tuList = translationUnits.ToList();
+        Assert.That(tuList, Is.Not.Empty, "no translation units to compile");
+        foreach (var tu in tuList)
+            Assert.That(files.ContainsKey(tu), Is.True, $"translation unit '{tu}' has no file content");
+
+        var tmpDir = Path.Combine(Path.GetTempPath(), "bl-splitc-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tmpDir);
+        var exePath = Path.Combine(tmpDir, "prog" + (OperatingSystem.IsWindows() ? ".exe" : ""));
+        try
+        {
+            foreach (var kv in files)
+                File.WriteAllText(Path.Combine(tmpDir, kv.Key), kv.Value);
+
+            var (compilerExe, argsTemplate) = compiler;
+            var compileArgs = string.Format(argsTemplate, string.Join("\" \"", tuList), exePath);
+            var compilePsi = new ProcessStartInfo(compilerExe, compileArgs)
+            {
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                WorkingDirectory = tmpDir,
+            };
+            using (var cproc = Process.Start(compilePsi))
+            {
+                var c = RunToCompletion(cproc!, 120000);
+                if (!c.Exited || c.ExitCode != 0 || !File.Exists(exePath))
+                    return new UncheckedRun(false, false, !c.Exited, c.ExitCode, c.StdOut, c.StdErr);
+            }
+
+            var runPsi = new ProcessStartInfo(exePath)
+            {
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                WorkingDirectory = tmpDir,
+            };
+            using (var rproc = Process.Start(runPsi))
+            {
+                var r = RunToCompletion(rproc!, 30000);
+                return new UncheckedRun(true, r.Exited, !r.Exited, r.ExitCode, r.StdOut, r.StdErr);
+            }
+        }
+        finally
+        {
+            try { Directory.Delete(tmpDir, recursive: true); } catch { /* best effort */ }
+        }
+    }
+
+    /// <summary>
     /// <see cref="TryCompile(string,ValueTuple{string,string})"/>, but first writes each
     /// (fileName -> content) in <paramref name="extraFiles"/> into the temp compile dir — for a
     /// generated program whose refusal (ADR-0015 D2a's <c>static_assert</c>, say) depends on a

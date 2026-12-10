@@ -44,8 +44,9 @@ Recovery ledger: `docs/superpowers/specs/2026-08-05-extensions-recovery-ledger.m
 
 ### JavaScript backend
 
-- The `lib.dom.d.ts` → `.bli` generator was **never built**; `dom-core.bli` is hand-curated
-  and deliberately small.
+- The `lib.dom.d.ts` → `.bli` generator was **closed by decision (ADR-0022)**:
+  `dom-core.bli` is a curated, gate-pinned surface (`DomCoreLibraryShapeTests`), and the
+  untyped `::` hatch is the permanent escape. The generator is not going to be built.
 - The New Project wizard's JavaScript path **has not been clicked through by a human**.
   View-model and template-service tests cover it; nothing in the suite can drive the
   Avalonia window.
