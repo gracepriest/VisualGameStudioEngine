@@ -17,16 +17,18 @@ lede: What is unfinished, what is deliberately out of scope, and where the autho
 
 ## Open workstreams
 
-### P2a-2 — .NET classes in native projects
+### P2a-2 — .NET classes in native projects — ✅ COMPLETE
 
-The largest open thread: letting a native (C++-backend) project reach .NET types through
-a generated shim. Task 14 is most of the way done; Task 15 is the closeout.
+Tasks 1–15 (Step 4 included) are done and shipped (`docs/HANDOFF.md`, merged in `77e415b`,
+IDE refresh `fbb3694`). What remains open on this thread is the C++ backend's BCL API surface
+(see below), which is a separate catalogue.
 
-- Plan: `docs/superpowers/plans/2026-08-02-p2a2-dotnet-native-flip.md`
-- Spec: `docs/superpowers/specs/2026-07-29-p2a-dotnet-access-aot-shim-design.md`
-- Boundary contract: `docs/superpowers/specs/2026-07-26-dotnet-native-boundary-contract-design.md`
+### IL2CPP backend — working vertical slice, shim-bound BCL
 
-See [.NET interop](#/net-interop) for the machinery.
+The `.bas → MSIL → IL reader → C++ → native` pipeline works (27 portable E2E tests), but the
+BCL is a hand-written C++ shim (`BclShim.h`, ~75 methods) — the design's Option B (compile the
+whole BCL from IL) is not implemented, so arbitrary .NET assemblies are out of reach.
+Windows-only (MSVC + ilasm). See `docs/superpowers/specs/2026-11-01-il2cpp-design.md`.
 
 ### VS Code extension host
 

@@ -17,6 +17,52 @@ facade (all five tasks of `2026-09-13-blnet-cpp-facade.md`).
 
 ---
 
+## ⚡ NEWEST — 2026-12-10: AI-friendly tooling rollout — CI, portable IL2CPP tests, RelayCommand wiring gate, IDE drop untracked
+
+- **CI added** (there was none): `.github/workflows/ci.yml` runs the fast subset
+  (`TestCategory!=Integration`) on Windows AND Linux per push/PR — the Linux leg is the repo's
+  own skip-not-fail tripwire; `.github/workflows/ci-nightly.yml` runs the full suite on both
+  nightly + manual dispatch. Canonical scripts: `tools/build.ps1`, `tools/test-fast.ps1`,
+  `tools/refresh-ide-drop.ps1`. `.editorconfig` added.
+- ⛔ **The IDE drop's binaries are no longer tracked** (`IDE/*.dll|exe|so|dylib|lib|pdb`,
+  `IDE/runtimes|Services|satellite folders` gitignored; `IDE/VisualGameStudioEngine.dll/.lib`
+  stay tracked — VisualGameStudio.Tests links them). A fresh clone has no runnable IDE until
+  `tools/build.ps1` + `tools/refresh-ide-drop.ps1`. CLAUDE.md updated.
+- **ILReader tests are portable now** — the 17 files that hardcoded `C:\Users\melvi\...` paths
+  (and read hand-built PEs from temp dirs, with no skip gates) are rewritten over a shared
+  `ILCppHarness` (source → `MsilHarness.CompileToIl` → ilasm → `ILCppEmitter` → MSVC via
+  vswhere → run). Gates: `MsilHarness.RequireIlasm` + `NativeBuildSkip.RequireMsvcForBasicLangNative`
+  (skip, never fail). `BclShim.h` ships beside the tests via a csproj link. 27/27 green.
+- **IL2CPP emitter fixed (real defect the honest tests exposed):** a For loop through the
+  optimized pipeline emitted a first-store `auto local_3 = …` that a `goto` skips (MSVC C2362).
+  Primitive-typed locals are now predeclared value-initialized at the top of each function
+  (`PredeclarePrimitiveLocals`); reference-typed locals keep `auto` at first store. Local
+  predeclarations previously landed at FILE SCOPE in one placement attempt — they must come
+  after the function's opening brace. The `main()` emission path now clears `_locals`/
+  `_localTypes`/`_branchTargets` (it re-emitted Main's declarations from the per-method loop).
+- **IL2CPP CLI de-hardcoded:** `CompileFileIL2CPP`/`CompileProjectIL2CPP` no longer assume
+  `C:\Program Files\Microsoft Visual Studio\2022\Enterprise` or the source-tree shim path —
+  vcvars64 comes from `CppToolchain.LocateVcvars64()` (vswhere), and `BclShim.h` +
+  `newcom_abi.h` ship beside BasicLang.exe (BasicLang.csproj) and are copied beside the
+  generated `.cpp` (quote-includes resolve). `--target=il2cpp` verified end-to-end (loop → 15).
+  The emitter's swallowed exceptions no longer write to a hardcoded `emit-error.txt`.
+- ⛔ **`RelayCommandWiringTests` — a new gate over the repo's #1 documented failure mode
+  ("a thing with no caller"), and it harvested 75 DEAD COMMANDS on first run.** Two tests:
+  (1) every `[RelayCommand]` must sit directly on its method (a doc comment between attribute
+  and declaration re-targets the attribute); (2) every generated `XxxCommand` (Async suffix
+  stripped, as the toolkit does) must appear in Shell markup/code-behind/source — otherwise
+  it is pinned in `DeadCommandsPinnedUntilWired` with its cluster justification. Wiring or
+  deleting one is a one-line allowlist removal that re-gates the rest. Notable clusters:
+  `TabStripControl`'s split-editor buttons are `// TODO` stubs, the diff view binds only
+  CanStageHunks/CanUnstageHunks visibility (no stage/unstage/revert control), and
+  `GitChangesViewModel`'s whole action surface is unwired.
+- **Repo hygiene:** stray `*.obj`/`gate-*.log`/`win.log`/`nul` at the root deleted (all were
+  gitignored); the mangled `CUsersmelvi…realview-bak` folder was already gone; stale
+  `Temp\opencode\wt-msil-fix` worktree (master, thousands of deletions, no untracked work)
+  removed to unblock the master checkout.
+
+---
+
 ## ⚡ NEWEST — 2026-10-07: #232 FIXED — C# writes `ref` (and .NET `out` / `in`) for a ByRef argument of a call INLINED INTO AN EXPRESSION (`Console.WriteLine(Bump(n))`, `Bump(n) + 1`, an `If` / `Do While` / `While` / `Loop Until` / `Select Case` condition, `b.Bump(q)`, a lambda body, `If Int32.TryParse(s, n)`): it was CS1620 (CS1503 for the TryParse) because only the statement form wrote the modifier. `CSharpBackend.WithRefModifier` is now the ONE rule: `Visit(IRCall)`'s private copy is gone and the inline `IRCall` and `IRInstanceMethodCall` arms of `EmitExpression` use it (`git log --grep '#232'`)
 - **Tests (12 new, 2 pins moved):** `ByRefCallInExpressionCSharpExecutionTests` (Integration, 11 vbc-answered programs on C# — and C++ / MSIL where they already printed vbc's — x CLI / `--optimize` / `CompileProjectFiles` with .NET resolution ARMED, hang-safe; in `NotJavaScriptExecution`, the roster stays 132) + `p11` as the 11th row of `BottomTestedLoopCSharpExecutionTests`. MOVED: `LambdaBoundaryDiagnostics` R3 is positive (`R3_…_CSharpRuns8`, vbc's 8), R5 stays a CS1628 pin and now asserts CS1620 gone; `OperandEvaluationOrder` `byref` / `byrefparam` gained their C# cell. Mutants M1-M5 each killed (M1 by 11 tests, M2 by 3, M3 / M4 by the TryParse row alone, M5 by 3).
 - ⛔ **Gaps, NO test pins them** (fixture header): `Bump(41)` / `Bump(n + 1)` is CS1510 on C#, as the statement form already was (VB copies in; ordinary calls have no `IsByRefCopyIn` carrier, and adding one changes C++ and MSIL); a .NET INSTANCE method's `out` (`d.TryGetValue(k, v)`) is never ByRef-flagged, CS1620 in both forms (C++ prints `False 5`, vbc `False 0`); `Integer.TryParse` is unresolved; MSIL refuses a literal / `n + 1` / field passed ByRef; JS BL7002 by design. ⚠ `TempExec`'s project leg does not arm .NET resolution, so an `Int32.TryParse` row there has no `out`: a .NET-call row arms `EnableNetResolution()` itself.
