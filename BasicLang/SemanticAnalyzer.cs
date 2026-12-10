@@ -6930,6 +6930,16 @@ namespace BasicLang.Compiler.SemanticAnalysis
                         // emits the name as-is and csc validates it.
                         classType.BaseType = new TypeInfo(node.BaseClass, TypeKind.Class);
                     }
+                    else if (BasicLang.Compiler.CodeGen.CPlusPlus.CppExceptionTypes
+                             .TryGetFullName(node.BaseClass, out var fullName))
+                    {
+                        // The 12 known .NET exception types are admitted even without a
+                        // Using System: the base carries its QUALIFIED name
+                        // (System.ArgumentException) so the C# backend emits a name csc
+                        // accepts with no using directive. The other backends decide
+                        // (as they do for the Using System path) whether they can lower it.
+                        classType.BaseType = new TypeInfo(fullName, TypeKind.Class);
+                    }
                     else
                     {
                         Error($"Unknown base class '{node.BaseClass}'", node.Line, node.Column);

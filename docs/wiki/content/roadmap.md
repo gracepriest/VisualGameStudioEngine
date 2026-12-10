@@ -59,11 +59,16 @@ native backend. Catalogue:
 
 ## Front-end gaps affecting every backend
 
-- `Inherits ArgumentException` — inheriting from a BCL exception type.
-- Assigning an inherited field from a derived class.
-- Module-level non-constant initializers.
-- C++ `raise_X()` taking no parameters.
-- `For Each … In items.Select(…)` inside a class method fails on C#.
+Verified 2026-12-10 against master (`docs/backend-gaps-2026-12-10.md`):
+
+- ⛔ `For Each … In items.Select(…)` inside a class method fails on C# — the element type
+  over a LINQ method-call result is not derived (stays Object).
+- ⚠ Module-level non-constant initializers — refused by name with a clear diagnostic:
+  a stated language limitation, not a silent defect.
+- ✅ `Inherits ArgumentException` — fixed 2026-12-10 (the 12 known .NET exception types are
+  admitted as qualified opaque bases without a `Using System`).
+- ✅ Assigning an inherited field from a derived class — fixed (stale wiki item).
+- ✅ C++ `raise_X()` taking no parameters — fixed (stale wiki item).
 
 ## Baseline test failures
 

@@ -33,6 +33,16 @@ namespace BasicLang.Compiler.CodeGen.CPlusPlus
         };
 
         /// <summary>
+        /// The 12 known names, resolved to their fully-qualified System spelling. The FRONT END
+        /// uses this to admit <c>Inherits ArgumentException</c> (and the other eleven) as an
+        /// opaque .NET base even when no <c>Using System</c> is present — the base carries the
+        /// qualified name, which the C# backend emits as the bare name over its injected
+        /// <c>using System;</c> (csc-valid with no source Using).
+        /// </summary>
+        public static bool TryGetFullName(string name, out string fullName) =>
+            FullNames.TryGetValue(name, out fullName);
+
+        /// <summary>
         /// The ';'-delimited .NET inheritance chain, most-derived FIRST — the exact shape
         /// <c>BasicLang::NetException::Matches</c> walks with ELEMENT equality.
         ///
