@@ -1,0 +1,42 @@
+# EditorConfig for Visual Game Studio Engine
+# Keep this in sync with the conventions in CLAUDE.md (PowerShell primary shell,
+# BOM-less UTF-8 files, CRLF on Windows).
+
+root = true
+
+[*]
+charset = utf-8
+end_of_line = crlf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.{cs,csproj,axaml,cshtml}]
+indent_size = 4
+
+[*.{json,jsonc}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.{ps1,psm1}]
+indent_size = 4
+
+# The repo's .bas/.cls/.mod sources are BOM-less UTF-8; do not let an editor
+# re-encode them. PowerShell round-trips must never touch these files (see
+# CLAUDE.md "Never round-trip repo files through Get-Content/Set-Content").
+[*.{bas,cls,mod,bli}]
+charset = utf-8
+
+# C# style — keep dotnet format happy on the default profile
+[*.cs]
+dotnet_sort_system_directives_first = true
+csharp_new_line_before_open_brace = all
+csharp_indent_case_contents = true
+csharp_indent_switch_labels = true
+csharp_space_after_cast = false
+csharp_style_var_for_built_in_types = true:suggestion
+csharp_style_var_when_type_is_apparent = true:suggestion
+csharp_style_var_elsewhere = false:suggestion

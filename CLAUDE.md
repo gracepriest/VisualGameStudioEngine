@@ -43,12 +43,22 @@ from old docs): the legacy `VisualGameStudio` VB.NET IDE and the `VS.BasicLang` 
 
 ## Build / test / run
 
+Canonical shortcuts (preferred over ad-hoc command lines — they encode the traps below):
+
+```powershell
+tools/build.ps1               # clean + build the IDE shell (Release)
+tools/test-fast.ps1           # the fast subset — the per-change gate (~2 min)
+tools/refresh-ide-drop.ps1    # robocopy the Shell build into IDE/ (binaries are not tracked)
+```
+
+Raw commands (what the scripts do):
+
 ```powershell
 dotnet build VisualGameStudio.Shell/VisualGameStudio.Shell.csproj -c Release   # the IDE
 dotnet build BasicLang/BasicLang.csproj -c Release                             # compiler alone
 dotnet test VisualGameStudio.Tests/VisualGameStudio.Tests.csproj -c Release                            # full suite (~39 min; integration tests compile/run native code, spawn clangd/DAP)
 dotnet test VisualGameStudio.Tests/VisualGameStudio.Tests.csproj -c Release --filter "TestCategory!=Integration"  # fast subset (~2 min; skips the [Category("Integration")] compile/run/spawn tests)
-IDE/VisualGameStudio.exe                                                        # run prebuilt IDE
+IDE/VisualGameStudio.exe                                                       # run the IDE (requires a local drop first: tools/build.ps1 + tools/refresh-ide-drop.ps1)
 IDE/BasicLang.exe MyFile.bas --target=csharp                                   # CLI compile a file (pass source directly — there is no `compile` subcommand)
 IDE/BasicLang.exe build MyProject.blproj                                        # CLI build a project
 IDE/BasicLang.exe --lsp                                                         # language server
@@ -79,9 +89,12 @@ another test goes green.
   corrupts the BOM-less UTF-8 files here (has caused mojibake more than once). Use
   Edit/Write. For a multi-line git commit message, write a file and use `git commit -F`.
 - **After AXAML changes, `dotnet clean` before building** — stale build cache causes crashes.
-- **`IDE/` is a WINDOWS xcopy drop.** `IDE/BasicLang.exe` is a PE32+ binary — **never refresh it
-  from a Linux build**, which would swap the Windows executables for ELF apphosts. Refresh with
-  `robocopy <Shell bin> IDE /E` on Windows — **never `/MIR`**.
+- **`IDE/` is a WINDOWS xcopy drop, and its binaries are NOT tracked in git** (they churn
+  on every agent rebuild). Build and refresh it with `tools/build.ps1` +
+  `tools/refresh-ide-drop.ps1` (robocopy `<Shell bin> IDE /E` — **never `/MIR`**, and never
+  from a Linux build, which would swap the Windows executables for ELF apphosts).
+  A fresh clone has no `IDE/*.dll`/`*.exe` until that pair runs; the tracked contents of
+  `IDE/` are the text assets only (`lib/js/forms/*.bas`, `*.bli`, config).
 - **Validate codegen through the CLI *and* the IR optimizer**, not only the non-optimizing
   unit-test helper — the green suite has hidden bugs the optimizer/CLI exposed. Run the CLI,
   or use the optimizer-running test helper (`CompileToCppOptimized` in `CppCollectionTests.cs`).
@@ -206,7 +219,11 @@ a second document type.
   build** — and the answer must be a test that drives the real entry point (`SaveAsync`, the CLI,
   the generated command), not one that constructs the thing. For UI, that test must also read the
   AXAML for the binding: a `[RelayCommand]` no menu binds is as unreachable as an un-attributed
-  method. `FormClipboard` is still unreachable; see `docs/form-designer-followups.md`.
+  method. ⛔ **A gate enforces this automatically now:** `RelayCommandWiringTests` fails on
+  (1) a `[RelayCommand]` not directly on its method and (2) a generated `XxxCommand` (the toolkit
+  strips a trailing `Async`) that no Shell markup/code-behind/source binds. Dead commands are
+  pinned in `DeadCommandsPinnedUntilWired` (75 harvested on rollout, 2026-12-10); wiring or
+  deleting one is a one-line allowlist removal. `FormClipboard` is still unreachable; see `docs/form-designer-followups.md`.
 - ⚠ **A form document OPENS in the designer.** `MainWindowViewModel.OpenFileAsync` calls
   `CodeEditorDocumentViewModel.EnterDesignModeForFormDocument`; without it a `.blform` opens as raw
   XML with a Design button nobody knows to press, which is how "I can't see the form designer"

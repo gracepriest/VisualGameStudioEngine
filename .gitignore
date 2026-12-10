@@ -381,3 +381,34 @@ test_lsp.ps1
 # worktree at .worktrees/p2a1base (the P2a-1 baseline) for the empty-surface
 # inertness diff. It is a second checkout, never repo content.
 .worktrees/
+
+# IDE drop binaries are NOT tracked (they churn on every agent rebuild).
+# Rebuild the drop with tools/build.ps1 then tools/refresh-ide-drop.ps1.
+IDE/*.dll
+IDE/*.exe
+IDE/*.so
+IDE/*.dylib
+IDE/*.lib
+IDE/*.pdb
+IDE/runtimes/
+IDE/Services/
+# The engine import lib + native DLL stay tracked: VisualGameStudio.Tests links
+# them into the test output (EngineDeployment probes the process base directory),
+# and they only change with native engine releases.
+!IDE/VisualGameStudioEngine.lib
+!IDE/VisualGameStudioEngine.dll
+# Localized resource satellites the IDE materialises at runtime.
+IDE/cs/
+IDE/de/
+IDE/es/
+IDE/fr/
+IDE/it/
+IDE/ja/
+IDE/ko/
+IDE/pl/
+IDE/pt-BR/
+IDE/ru/
+IDE/tr/
+IDE/zh-Hans/
+IDE/zh-Hant/
+

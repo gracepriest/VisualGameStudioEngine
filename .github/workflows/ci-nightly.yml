@@ -1,0 +1,32 @@
+name: CI nightly full suite
+
+on:
+  schedule:
+    # 04:00 UTC daily
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+
+# The full suite (~39 min on Windows) compiles/runs native code and spawns
+# clangd/DAP — nightly, because it is too slow for the push gate.
+jobs:
+  full-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Full suite (Windows)
+        run: dotnet test VisualGameStudio.Tests/VisualGameStudio.Tests.csproj -c Release --nologo -v q
+
+  full-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Install prerequisites
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends nodejs g++ clang++
+      - name: Full suite (Linux)
+        run: dotnet test VisualGameStudio.Tests/VisualGameStudio.Tests.csproj -c Release --nologo -v q

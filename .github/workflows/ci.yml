@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+# The fast subset (~2 min locally) is the per-push gate. The Windows run
+# exercises the .NET shim / MSVC-adjacent tests; the Linux run is the repo's
+# own convention for catching Windows-only tests that FAIL instead of SKIP
+# (CLAUDE.md: a green Linux fast subset is necessary but not sufficient).
+jobs:
+  fast-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Fast subset (Windows)
+        run: dotnet test VisualGameStudio.Tests/VisualGameStudio.Tests.csproj -c Release --filter "TestCategory!=Integration" --nologo -v q
+
+  fast-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      # Native C++ tiers skip on Linux (no MSVC); JS execution tiers need node.
+      - name: Install node
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends nodejs g++ clang++
+      - name: Fast subset (Linux)
+        run: dotnet test VisualGameStudio.Tests/VisualGameStudio.Tests.csproj -c Release --filter "TestCategory!=Integration" --nologo -v q
