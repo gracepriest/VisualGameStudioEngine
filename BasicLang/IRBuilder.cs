@@ -7513,6 +7513,44 @@ namespace BasicLang.Compiler.IR
                 ? _currentFunction.GetNextTempName()
                 : null;
 
+            // LINQ method syntax — `receiver.Select(Function(x) ...)` and friends. The analyzer
+            // typed the call as IEnumerable(Of U) and target-typed the lambda; lower it through
+            // QueryOperator, the same IRInstanceMethodCall shape a query expression (#224)
+            // produces, so every backend runs or refuses it exactly as it does that method
+            // syntax (C# through System.Linq, JavaScript onto Array methods, C++/MSIL refused).
+            if (node.Callee is MemberAccessExpressionNode linqAccess
+                && SemanticAnalyzer.LinqMethodSyntaxOperators.Contains(linqAccess.MemberName)
+                && returnType != null
+                && returnType.Name.Equals("IEnumerable", StringComparison.OrdinalIgnoreCase)
+                && returnType.GenericArguments != null
+                && returnType.GenericArguments.Count == 1)
+            {
+                linqAccess.Object.Accept(this);
+                var sequence = _expressionResult;
+                var element = returnType.GenericArguments[0];
+
+                var opArgs = new System.Collections.Generic.List<IRValue>();
+                switch (linqAccess.MemberName)
+                {
+                    case "Select":
+                    case "Where":
+                    case "OrderBy":
+                    case "OrderByDescending":
+                        node.Arguments[0].Accept(this);   // the lambda, Func-typed by the analyzer
+                        opArgs.Add(_expressionResult);
+                        break;
+                    case "Take":
+                    case "Skip":
+                        node.Arguments[0].Accept(this);   // the count, evaluated where the query is built
+                        opArgs.Add(_expressionResult);
+                        break;
+                    case "Distinct":
+                        break;
+                }
+                _expressionResult = QueryOperator(sequence, linqAccess.MemberName, element, opArgs.ToArray());
+                return;
+            }
+
             // ⭐ #188: a delegate-typed FIELD or PROPERTY, invoked — `Callback()`, `Me.Callback()`,
             // `obj.Op(5)`, `Registry.Hook()`, own or inherited. The ANALYZER decided it
             // (IsDelegateMemberInvocation: a method of that name, a local or a parameter is never

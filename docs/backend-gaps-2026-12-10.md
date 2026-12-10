@@ -5,29 +5,16 @@ affecting every backend" section (all verified against master with the shipped C
 2026-12-10). Two were stale wiki items — already fixed. Two remain open. One is a stated
 deliberate limitation.
 
-## 1. `For Each … In items.Select(…)` inside a class method — ⛔ OPEN
+## 1. `For Each … In items.Select(…)` inside a class method — ✅ FIXED 2026-12-10
 
-- Repro (measured):
-  ```basic
-  Class Box
-    Public Function Evens() As Integer
-      Dim items As New List(Of Integer)
-      items.Add(1) : items.Add(2) : items.Add(4)
-      Dim total As Integer = 0
-      For Each n In items.Select(Function(x) x * 2)
-        total = total + n
-      Next
-      Return total
-    End Function
-  End Class
-  ```
-- Measured failure: `Function(x)` gets "Cannot infer type for lambda parameter 'x'" — the
-  LINQ lambda's parameter is not inferred from `List(Of Integer).Select`. With the type
-  annotated (`Function(x As Integer)`), the failure moves to `total = total + n`:
-  "Arithmetic operator '+' requires numeric operands" — the For Each element type over a
-  `.Select(...)` RESULT is not derived (stays Object). vbc answer: 14.
-- Suspected site: SemanticAnalyzer's For Each element-type resolution over LINQ
-  method-call expressions (`items.Select(...)` → `IEnumerable(Of Integer)`).
+The direct LINQ method syntax (`items.Select(Function(x) …)`) now types exactly like the
+query expression it is sugar for (#224): the analyzer types the call `IEnumerable(Of U)`
+(target-typing the lambda's parameter from the source element) and the IR builder lowers it
+through `QueryOperator` — the query's own seam — so C#/JavaScript RUN it (measured, in class
+and module scope, chained `.Where().Select()`, `.OrderBy().Take(1)`) and C++/MSIL refuse it
+with the query's own message ("the LINQ operator 'Select' is not available…"). Pinned by
+`LinqMethodSyntaxExecutionTests` (6 execution rows) and the existing
+`LinqQueryExpressionRefusalTests` method-syntax rows.
 
 ## 2. Assigning an inherited field from a derived class — ✅ FIXED (stale wiki item)
 

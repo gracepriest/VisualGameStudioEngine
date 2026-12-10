@@ -59,16 +59,17 @@ native backend. Catalogue:
 
 ## Front-end gaps affecting every backend
 
-Verified 2026-12-10 against master (`docs/backend-gaps-2026-12-10.md`):
+Verified 2026-12-10 against master (`docs/backend-gaps-2026-12-10.md`) — every named item is
+now closed:
 
-- ⛔ `For Each … In items.Select(…)` inside a class method fails on C# — the element type
-  over a LINQ method-call result is not derived (stays Object).
-- ⚠ Module-level non-constant initializers — refused by name with a clear diagnostic:
-  a stated language limitation, not a silent defect.
+- ✅ `For Each … In items.Select(…)` — fixed 2026-12-10 (the direct LINQ method syntax types
+  as `IEnumerable(Of U)` and lowers through the query's own `QueryOperator` seam).
 - ✅ `Inherits ArgumentException` — fixed 2026-12-10 (the 12 known .NET exception types are
   admitted as qualified opaque bases without a `Using System`).
 - ✅ Assigning an inherited field from a derived class — fixed (stale wiki item).
 - ✅ C++ `raise_X()` taking no parameters — fixed (stale wiki item).
+- ⚠ Module-level non-constant initializers — refused by name with a clear diagnostic:
+  a stated language limitation, not a silent defect.
 
 ## Baseline test failures
 

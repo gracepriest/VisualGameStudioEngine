@@ -13781,6 +13781,56 @@ namespace BasicLang.Compiler.SemanticAnalysis
                 return;
             }
 
+            // LINQ METHOD SYNTAX — `receiver.Select(Function(x) ...)`, `.Where`, `.OrderBy`,
+            // `.OrderByDescending`, `.Take`, `.Skip`, `.Distinct` on a sequence with a known
+            // element type. Types exactly like the query expression it is sugar for (#224):
+            // the result is IEnumerable(Of U), and a lambda argument target-types its
+            // parameter from the source element. The IR builder lowers the same
+            // IRInstanceMethodCall shape a query emits, so C#/JavaScript run it and
+            // C++/MSIL refuse it by the same rule.
+            if (node.Callee is MemberAccessExpressionNode linqAccess
+                && calleeSymbol == null
+                && LinqMethodSyntaxOperators.Contains(linqAccess.MemberName)
+                && TrySequenceElementType(GetNodeType(linqAccess.Object), out var sourceElement))
+            {
+                var opName = linqAccess.MemberName;
+                var takesLambda = opName != "Take" && opName != "Skip" && opName != "Distinct";
+                var lambdaArg = takesLambda ? node.Arguments.ElementAtOrDefault(0) : null;
+
+                if (takesLambda && lambdaArg is not LambdaExpressionNode)
+                {
+                    Error($"'{opName}' expects a lambda argument (e.g. Function(x) ...)",
+                          node.Line, node.Column);
+                    SetNodeType(node, QuerySequenceType(sourceElement));
+                    return;
+                }
+
+                if (lambdaArg != null)
+                {
+                    // Target the lambda's parameter from the source element. The Func's R slot
+                    // is a placeholder — an expression lambda infers its own return type from
+                    // its body, and its node type becomes the real Func(Of T, U).
+                    var funcTarget = new TypeInfo("Func", TypeKind.Delegate);
+                    funcTarget.GenericArguments.Add(sourceElement);
+                    funcTarget.GenericArguments.Add(_typeManager.ObjectType);
+                    VisitArgumentWithLambdaTarget(lambdaArg, funcTarget);
+                }
+                foreach (var extra in node.Arguments.Skip(takesLambda ? 1 : 0))
+                    extra.Accept(this);
+
+                // Select's result element is the lambda's return type; every other operator
+                // preserves the source element.
+                var resultElement = sourceElement;
+                if (opName == "Select" && lambdaArg != null)
+                {
+                    var shape = DelegateShapeOf(GetNodeType(lambdaArg));
+                    if (shape != null && shape.GenericArguments != null && shape.GenericArguments.Count > 0)
+                        resultElement = shape.GenericArguments[shape.GenericArguments.Count - 1];
+                }
+                SetNodeType(node, QuerySequenceType(resultElement));
+                return;
+            }
+
             // #188: a delegate-typed FIELD or PROPERTY member is invoked as its value — including
             // a bare `Action`, which the type table resolves as a CLASS, and a property, which the
             // arm below never admitted. Recorded for the IR builder (IsDelegateMemberInvocation).
@@ -14153,6 +14203,63 @@ namespace BasicLang.Compiler.SemanticAnalysis
                 "ICollection" => true,
                 _ => false
             };
+        }
+
+        /// <summary>
+        /// The LINQ method-syntax operator names a direct call lowers as a query (#224):
+        /// <c>receiver.Select(Function(x) ...)</c> and friends. Shared with the IR builder,
+        /// which recognizes the same call shape by the analyzer's result type.
+        /// </summary>
+        internal static readonly HashSet<string> LinqMethodSyntaxOperators =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "Select", "Where", "OrderBy", "OrderByDescending", "Take", "Skip", "Distinct",
+            };
+
+        /// <summary>
+        /// The element a LINQ method-syntax call can iterate/project from: a generic sequence
+        /// (List, IEnumerable — the query result type — and the collection interfaces) or a
+        /// one-dimensional array. Null-returning (unlike
+        /// <see cref="GetGenericCollectionElementType"/>, whose Object fallback cannot say
+        /// "this is not a sequence").
+        /// </summary>
+        private static bool TrySequenceElementType(TypeInfo type, out TypeInfo element)
+        {
+            element = null;
+            if (type == null) return false;
+            if (type.Kind == TypeKind.Array)
+            {
+                element = type.ElementType;
+                return element != null;
+            }
+            if (type.GenericArguments == null || type.GenericArguments.Count == 0) return false;
+
+            var baseName = type.Name;
+            var tick = baseName.IndexOf('`');
+            if (tick > 0) baseName = baseName.Substring(0, tick);
+            switch (baseName)
+            {
+                case "List":
+                case "IEnumerable":
+                case "Collection":
+                case "ObservableCollection":
+                case "ICollection":
+                case "IList":
+                    element = type.GenericArguments[0];
+                    return true;
+                case "Dictionary":
+                case "SortedDictionary":
+                case "IDictionary":
+                case "SortedList":
+                    if (type.GenericArguments.Count >= 2)
+                    {
+                        element = type.GenericArguments[1];
+                        return true;
+                    }
+                    return false;
+                default:
+                    return false;
+            }
         }
 
         /// <summary>
