@@ -94,6 +94,15 @@ public class MainMenuWiringTests
             {
                 continue;
             }
+            // Stale agent worktrees (`.worktrees\`, `.claude\worktrees\`) are second
+            // checkouts of OLD revisions — their AXAML is not the product under test and
+            // scans over them flag menu items that master already fixed.
+            if (view.Contains($"{Path.DirectorySeparatorChar}.worktrees{Path.DirectorySeparatorChar}") ||
+                view.Contains($"{Path.DirectorySeparatorChar}.claude{Path.DirectorySeparatorChar}") ||
+                view.Contains($"{Path.DirectorySeparatorChar}.git{Path.DirectorySeparatorChar}"))
+            {
+                continue;
+            }
 
             var document = XDocument.Load(view);
             dead.AddRange(document.Descendants()
