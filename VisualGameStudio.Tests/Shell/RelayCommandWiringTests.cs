@@ -85,16 +85,15 @@ public class RelayCommandWiringTests
         "RemoveWorkspaceOverrideCommand",
         // Bookmarks panel.
         "RefreshBookmarksCommand",
-        // Problems panel — whole toolbar surface.
+        // Problems panel — the toolbar toggles bind two-way to ShowErrors/ShowWarnings/
+        // ShowInfo/IsGroupedByFile/IsFilterByCurrentFile (with the partial On*Changed refresh
+        // hooks), so their duplicate [RelayCommand]s were DELETED 2026-12-10. These remain
+        // unwired actions with no UI home yet (no row context menu):
         "ClearProblemsCommand",
         "CopyMessageCommand",
-        "FilterByCurrentFileCommand",
         "NavigateToProblemCommand",
         "ShowAllFilesCommand",
-        "ToggleErrorsCommand",
-        "ToggleGroupByFileCommand",
-        "ToggleInfoCommand",
-        "ToggleWarningsCommand",
+        "FilterByCurrentFileCommand",
         // Solution explorer — inline item creation / history / filter surface.
         "AddExistingProjectAsync_SolutionCommand",
         "CancelNewItemCommand",

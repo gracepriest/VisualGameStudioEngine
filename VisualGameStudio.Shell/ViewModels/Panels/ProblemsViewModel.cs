@@ -156,31 +156,6 @@ public partial class ProblemsViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void ToggleErrors()
-    {
-        ShowErrors = !ShowErrors;
-    }
-
-    [RelayCommand]
-    private void ToggleWarnings()
-    {
-        ShowWarnings = !ShowWarnings;
-    }
-
-    [RelayCommand]
-    private void ToggleInfo()
-    {
-        ShowInfo = !ShowInfo;
-    }
-
-    [RelayCommand]
-    private void FilterByCurrentFile()
-    {
-        IsFilterByCurrentFile = true;
-        RefreshFiltered();
-    }
-
-    [RelayCommand]
     private void ShowAllFiles()
     {
         IsFilterByCurrentFile = false;
@@ -206,13 +181,6 @@ public partial class ProblemsViewModel : ViewModelBase
         }
     }
 
-    [RelayCommand]
-    private void ToggleGroupByFile()
-    {
-        IsGroupedByFile = !IsGroupedByFile;
-        RefreshFiltered();
-    }
-
     /// <summary>
     /// Sets the current file path for the "current file" filter.
     /// Called when the active editor document changes.
@@ -231,6 +199,8 @@ public partial class ProblemsViewModel : ViewModelBase
     partial void OnShowWarningsChanged(bool value) => RefreshFiltered();
     partial void OnShowInfoChanged(bool value) => RefreshFiltered();
     partial void OnFilterTextChanged(string value) => RefreshFiltered();
+    partial void OnIsGroupedByFileChanged(bool value) => RefreshFiltered();
+    partial void OnIsFilterByCurrentFileChanged(bool value) => RefreshFiltered();
 
     private void RefreshCounts()
     {
