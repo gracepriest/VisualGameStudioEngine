@@ -39,7 +39,16 @@ public class MainWindowCloseProjectSourceGuardTests
             Assert.Ignore($"{Path.Combine(relativeParts)} not found from the test base directory — skipping source guard.");
             return null;
         }
-        return File.ReadAllText(path);
+        var source = File.ReadAllText(path);
+        // MainWindowViewModel is PARTIAL — the guard must also read
+        // MainWindowViewModel.Commands.cs, or a needle in the split half reads "not found".
+        if (path.EndsWith("MainWindowViewModel.cs", StringComparison.Ordinal))
+        {
+            var commandsPath = Path.Combine(Path.GetDirectoryName(path)!, "MainWindowViewModel.Commands.cs");
+            if (File.Exists(commandsPath))
+                source += "\n" + File.ReadAllText(commandsPath);
+        }
+        return source;
     }
 
     [Test]

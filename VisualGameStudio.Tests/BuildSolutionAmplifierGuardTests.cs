@@ -38,13 +38,20 @@ public class BuildSolutionAmplifierGuardTests
 
     private static string? ReadMainWindowViewModelSource()
     {
-        var path = FindRepoFile("VisualGameStudio.Shell", "ViewModels", "MainWindowViewModel.cs");
-        if (path == null)
+        // The class is PARTIAL: menu commands live in MainWindowViewModel.Commands.cs. A
+        // source guard reads BOTH files, or a needle in the split half is "not found" even
+        // though the method exists — the guard's own split-induced false failure.
+        var basePath = FindRepoFile("VisualGameStudio.Shell", "ViewModels", "MainWindowViewModel.cs");
+        if (basePath == null)
         {
             Assert.Ignore("MainWindowViewModel.cs not found from the test base directory — skipping source guard.");
             return null;
         }
-        return File.ReadAllText(path);
+        var source = File.ReadAllText(basePath);
+        var commandsPath = Path.Combine(Path.GetDirectoryName(basePath)!, "MainWindowViewModel.Commands.cs");
+        if (File.Exists(commandsPath))
+            source += "\n" + File.ReadAllText(commandsPath);
+        return source;
     }
 
     /// <summary>Extracts a method's full body (braces included) by brace-depth scanning, so the

@@ -17,6 +17,31 @@ facade (all five tasks of `2026-09-13-blnet-cpp-facade.md`).
 
 ---
 
+## ⚡ NEWEST — 2026-12-10 (wave 2): LINQ method syntax runs, IL2CPP void-ret fixed, every named front-end gap closed
+
+- **LINQ METHOD SYNTAX (`items.Select(Function(x) ...)`) is the query expression (#224) now.**
+  The analyzer types `receiver.Select/Where/OrderBy/OrderByDescending/Take/Skip/Distinct`
+  on a sequence with a known element type as `IEnumerable(Of U)`: the lambda argument
+  target-types its parameter from the source element (a `Func(Of T, Object)` placeholder whose
+  R an expression lambda infers), `Select`'s U is the lambda's return type, chaining re-enters
+  through the `IEnumerable(Of U)` result (`TrySequenceElementType`). The IR builder recognizes
+  the same call shape by the analyzer's result type and lowers through `QueryOperator` — so
+  C#/JavaScript RUN it and C++/MSIL refuse it with the query's existing message, all measured
+  (`LinqMethodSyntaxExecutionTests`, 6 rows; the existing `LinqQueryExpressionRefusalTests`
+  method-syntax rows ride the same rails). This closed the LAST named front-end gap — the
+  roadmap's list is now empty (`docs/backend-gaps-2026-12-10.md`).
+- **IL2CPP: a void `ret` is a control-flow barrier.** The emitter's `ret` opcode in a void
+  function emitted nothing, so an If's merge label fell through into the else arm — "big" AND
+  "small" from `If x > 3 Then` (measured through the shipped CLI path). It now emits
+  `return;` — only in a void function: `int main()` rejects a bare `return;` (MSVC C2561),
+  tracked via `_currentEmittedReturnType`. The CLI path is verified fixed; the
+  OPTIMIZED-pipeline IR shape still mis-lowers through the same labels (prints "small" in a
+  loop) — `ILCppParityTests.Pin_IfElse` remains, diagnosis updated.
+- `Inherits ArgumentException` (previous entry, `bbd101c6`) stands: 12 known .NET exception
+  types admitted as bases without `Using System`.
+
+---
+
 ## ⚡ NEWEST — 2026-12-10: AI-friendly tooling rollout — CI, portable IL2CPP tests, RelayCommand wiring gate, IDE drop untracked
 
 - **CI added** (there was none): `.github/workflows/ci.yml` runs the fast subset
