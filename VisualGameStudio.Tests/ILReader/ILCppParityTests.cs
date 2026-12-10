@@ -66,7 +66,7 @@ public class ILCppParityTests
     public static IEnumerable<TestCaseData> KnownUnsupportedPrograms()
     {
         yield return new TestCaseData(
-            "MSIL If-lowering defect (upstream): the MSIL backend emits `ldc.i4.1` instead of the condition and orders the else block after the then-block's ret — the then-branch's fall-through prints both arms. Correct output only when the test value makes always-then accidentally right.",
+            "If/Else control flow (partially fixed 2026-12-10): the emitter's VOID `ret` emitted nothing, so the merge label fell through into the else arm — \"big\" AND \"small\" from `If x > 3 Then`; now `return;` in void functions fixes the shipped CLI path (verified). The OPTIMIZED-pipeline IR shape still mis-lowers through the same labels (prints \"small\" in a loop), so the pin remains for that shape.",
             "Module M\n  Sub Main()\n    Dim x As Integer = 5\n    If x > 3 Then\n      Console.WriteLine(\"big\")\n    Else\n      Console.WriteLine(\"small\")\n    End If\n  End Sub\nEnd Module",
             "big").SetName("Pin_IfElse");
         yield return new TestCaseData(

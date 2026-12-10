@@ -47,6 +47,12 @@ namespace BasicLang.Compiler.ILReader
         private int _indent;
         private byte[] _il;
     private bool _emitMain;
+
+    /// <summary>The C++ return type of the function currently being emitted ("void", "int", …).
+    /// A void <c>ret</c> opcode emits <c>return;</c> only in a void function — <c>int main()</c>
+    /// rejects a bare <c>return;</c> (MSVC C2561) and gets its <c>return 0;</c> appended after
+    /// the body.</summary>
+    private string _currentEmittedReturnType = "void";
         private int _localCounter;
         private bool _isInstanceMethod;
 
@@ -337,6 +343,7 @@ namespace BasicLang.Compiler.ILReader
                     // Determine return type
                     var sig = md.DecodeSignature(new SimpleTypeProvider(_mr), default);
                     var returnType = ILTypeMapper.Map(sig.ReturnType);
+                    _currentEmittedReturnType = returnType;
 
                     // Build parameter list
                     var isStatic = md.Attributes.HasFlag(System.Reflection.MethodAttributes.Static);
@@ -477,6 +484,7 @@ namespace BasicLang.Compiler.ILReader
                 _sb.AppendLine("int main()");
                 _sb.AppendLine("{");
                 _indent = 1;
+                _currentEmittedReturnType = "int";
 
                 // Same primitive-local hoist as the per-method loop: before any goto can
                 // jump over a first-store declaration. Must run after the opening brace.
@@ -1692,6 +1700,15 @@ namespace BasicLang.Compiler.ILReader
                             var retVal = _stack.Pop();
                             Indent();
                             _sb.AppendLine($"return {retVal};");
+                        }
+                        else if (_currentEmittedReturnType == "void")
+                        {
+                            // A VOID ret is still a control-flow barrier: emitting nothing here
+                            // made the merge label of an If fall through into the else arm —
+                            // "big" AND "small" from `If x > 3 Then` (measured). Only in a void
+                            // function, though: `int main()` rejects a bare `return;` (C2561).
+                            Indent();
+                            _sb.AppendLine("return;");
                         }
                         break;
 
