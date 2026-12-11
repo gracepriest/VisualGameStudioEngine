@@ -5,7 +5,7 @@ namespace VisualGameStudio.Tests.ILReader;
 [TestFixture]
 public class ILCppStringTests
 {
-    [Test]
+    [Test, Category("Integration")]
     public void E2E_String_Methods_PrintCorrectResult()
     {
         var output = ILCppHarness.CompileAndRun(

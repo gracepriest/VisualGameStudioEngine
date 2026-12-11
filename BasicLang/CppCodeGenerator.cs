@@ -3040,16 +3040,18 @@ namespace BasicLang.Compiler.CodeGen.CPlusPlus
         /// emitted the frames being left are popped, so an exit inside that Finally cannot re-run
         /// it.</para>
         /// </summary>
-        private void EmitGoto(BasicBlock target)
+        /// <param name="jump">The statement that does the jumping, when it is not a goto to
+        /// <paramref name="target"/>.</param>
+        private void EmitGoto(BasicBlock target, string jump = null)
         {
-            var label = GotoLabel(target);
+            jump ??= $"goto {GotoLabel(target)};";
 
             // A jump to a block of the region being emitted leaves nothing. MEASURED without this:
             // the jumps between a Finally's own If arms were each given ANOTHER copy of that
             // Finally, and `fin-a` printed three times.
             if (_currentRegionBlocks == null || _currentRegionBlocks.Contains(target))
             {
-                WriteLine($"goto {label};");
+                WriteLine(jump);
                 return;
             }
 
@@ -3062,7 +3064,7 @@ namespace BasicLang.Compiler.CodeGen.CPlusPlus
 
             if (leaving.Count == 0)
             {
-                WriteLine($"goto {label};");
+                WriteLine(jump);
                 return;
             }
 
@@ -3071,7 +3073,7 @@ namespace BasicLang.Compiler.CodeGen.CPlusPlus
             EmitFinallyCopies(leaving);
             Unindent();
             WriteLine("}");
-            WriteLine($"goto {label};");
+            WriteLine(jump);
         }
 
         /// <summary>

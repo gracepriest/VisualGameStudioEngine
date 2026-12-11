@@ -48,8 +48,8 @@
          `#include "BclShim.h"` / `#include "newcom_abi.h"`; the CLI copies them beside the
          generated .cpp before invoking cl (quote-includes resolve against the .cpp's
          directory), so no machine-specific source path is ever needed. -->
-    <None Include="Compiler\CodeGen\CPlusPlus\BclShim.h" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\NewCom\newcom_abi.h" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Compiler\CodeGen\CPlusPlus\BclShim.h" Link="BclShim.h" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\NewCom\newcom_abi.h" Link="newcom_abi.h" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

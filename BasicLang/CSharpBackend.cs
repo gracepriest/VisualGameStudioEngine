@@ -157,6 +157,8 @@ namespace BasicLang.Compiler.CodeGen.CSharp
             public bool IterationClosed;
             /// <summary><c>while (true)</c> only: the exit test is written (the walk reached the loop's own branch).</summary>
             public bool ExitTestWritten;
+            /// <summary><c>while (true)</c> only: a <c>Continue</c> jumped to the condition, so it needs its label.</summary>
+            public bool ContinueLabelled;
         }
 
         /// <summary>
@@ -2613,7 +2615,12 @@ namespace BasicLang.Compiler.CodeGen.CSharp
             OpenIteration(body);
             GenerateStructuredBlockCore(body);
             if (!loop.IterationClosed)
-                CloseIteration(body);   // no path reached the condition
+            {
+                loop.IterationClosed = true;
+                CloseIteration(body);   // no path reached the condition by falling into it...
+                if (loop.ContinueLabelled)
+                    EmitBottomTestedCondition(loop);   // ...but a Continue jumps to it
+            }
 
             if (_openBottomTested.Count == 0 || !ReferenceEquals(_openBottomTested.Pop(), loop))
                 throw new InvalidOperationException($"CSharpBackend: bottom-tested loop '{body.Name}' was closed out of order (#227).");
@@ -2937,9 +2944,22 @@ namespace BasicLang.Compiler.CodeGen.CSharp
             WriteLine("}");
         }
 
+        /// <summary>The condition of a <c>while (true)</c> bottom-tested loop, after the label a <c>Continue</c> jumped to.</summary>
+        private void EmitBottomTestedCondition(BottomTestedLoop loop)
+        {
+            if (loop.ContinueLabelled)
+                WriteLine($"{LoopIncrementLabel(loop.Cond)}: ;");
+            GenerateStructuredBlock(loop.Cond);
+        }
+
         private void HandleUnconditionalBranch(IRBranch branch)
         {
             var target = branch.Target;
+
+            // Before every test below: each of them reads a branch to a loop's own block as the
+            // end of an ordinary iteration and emits nothing for it.
+            if (TryEmitLoopContinue(branch))
+                return;
 
             // #227: the body of a bottom-tested loop ends where it branches to its condition —
             // ADR-0014's iteration (its try and finally) closes there. `do { … } while (c);` writes
@@ -2954,7 +2974,7 @@ namespace BasicLang.Compiler.CodeGen.CSharp
                     CloseIteration(bottom.Body);
                 }
                 if (bottom.PlainTest == null)
-                    GenerateStructuredBlock(target);
+                    EmitBottomTestedCondition(bottom);
                 return;
             }
 
@@ -3880,6 +3900,8 @@ namespace BasicLang.Compiler.CodeGen.CSharp
             var target = branch?.Target;
             if (target == null) return false;
 
+            if (TryEmitLoopContinue(branch)) return true;
+
             if (_forEachEndBlocks.Contains(target))
             {
                 if (branch.IsLoopExit) EmitLoopExit(target);
@@ -3895,6 +3917,36 @@ namespace BasicLang.Compiler.CodeGen.CSharp
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// Emit the jump for an explicit <c>Continue</c>, and say whether <paramref name="branch"/>
+        /// was one. <c>continue;</c> wherever the C# loop's own head is what must run next — a
+        /// <c>foreach</c>, a <c>while</c>, a <c>do … while</c>. Otherwise the text that must run
+        /// next is the LAST thing in the braces, and <c>continue</c> would skip it: a counted For's
+        /// step, and the test of a bottom-tested loop written as <c>while (true)</c>. Those get a
+        /// <c>goto</c> to a label on it.
+        /// </summary>
+        private bool TryEmitLoopContinue(IRBranch branch)
+        {
+            if (branch is not { IsLoopContinue: true, Target: { } target }) return false;
+
+            if (_openLoopIncs.Contains(target) || _perIter.IsDeferredStep(target))
+            {
+                _labelledLoopIncs.Add(target);
+                WriteLine($"goto {LoopIncrementLabel(target)};");
+                return true;
+            }
+
+            if (IsOpenBottomTestedCondition(target) && _openBottomTested.Peek() is { PlainTest: null } bottom)
+            {
+                bottom.ContinueLabelled = true;
+                WriteLine($"goto {LoopIncrementLabel(target)};");
+                return true;
+            }
+
+            WriteLine("continue;");
+            return true;
         }
 
         /// <summary>Write the <c>goto</c> target for a loop that needed one, after its closing brace.</summary>

@@ -35,6 +35,8 @@ internal static class ILCppHarness
     /// Skip unless MSVC is installed. The emitted C++ targets the repo's native toolchain
     /// convention: BasicLang native builds ALWAYS use MSVC (owner directive), so a clang/gcc
     /// machine must skip, not fail — <see cref="NativeBuildSkip.RequireMsvcForBasicLangNative"/>.
+    /// ⛔ The same goes for the compile itself (<see cref="CppCompile.FindMsvc"/>): FindRunCompiler
+    /// prefers a clang++/g++ on PATH, which GitHub's Windows image has and a dev machine may not.
     /// </summary>
     public static void RequireMsvc() => NativeBuildSkip.RequireMsvcForBasicLangNative();
 
@@ -95,10 +97,10 @@ internal static class ILCppHarness
 
         var cpp = EmitCppFromSource(source, moduleName);
         var shim = ReadShimHeader();
-        var compiler = CppCompile.FindRunCompiler();
+        var compiler = CppCompile.FindMsvc();
         if (compiler == null)
         {
-            Assert.Ignore("No C++ compiler found (clang++/g++/MSVC via vswhere) — cannot compile the emitted C++.");
+            Assert.Ignore("MSVC not found via vswhere — cannot compile the emitted C++.");
         }
 
         return CppCompile.CompileAndRunFiles(
@@ -131,11 +133,13 @@ internal static class ILCppHarness
     /// </summary>
     public static CppCompile.UncheckedRun TryCompileAndRun(string source, string moduleName)
     {
+        RequireMsvc(); // without it every pin would read "still broken" having run nothing
+
         var cpp = EmitCppFromSource(source, moduleName);
         var shim = ReadShimHeader();
-        var compiler = CppCompile.FindRunCompiler();
+        var compiler = CppCompile.FindMsvc();
         if (compiler == null)
-            return new CppCompile.UncheckedRun(false, false, false, -1, "", "no C++ compiler found");
+            return new CppCompile.UncheckedRun(false, false, false, -1, "", "MSVC not found");
 
         return CppCompile.CompileAndRunFilesUnchecked(
             new Dictionary<string, string>

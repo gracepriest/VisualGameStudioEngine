@@ -17,7 +17,12 @@ jobs:
         with:
           dotnet-version: 8.0.x
       - name: Full suite (Windows)
-        run: dotnet test VisualGameStudio.Tests/VisualGameStudio.Tests.csproj -c Release --nologo -v q
+        run: dotnet test VisualGameStudio.Tests/VisualGameStudio.Tests.csproj -c Release --nologo -v q --logger "console;verbosity=minimal" --logger trx --results-directory TestResults
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-results-windows
+          path: TestResults/*.trx
 
   full-linux:
     runs-on: ubuntu-latest
@@ -26,7 +31,16 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-      - name: Install prerequisites
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends nodejs g++ clang++
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # The package is `clang`: apt reads `clang++` as a regex and matches every clang package.
+      - name: Install C++ compilers
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends g++ clang
       - name: Full suite (Linux)
-        run: dotnet test VisualGameStudio.Tests/VisualGameStudio.Tests.csproj -c Release --nologo -v q
+        run: dotnet test VisualGameStudio.Tests/VisualGameStudio.Tests.csproj -c Release --nologo -v q --logger "console;verbosity=minimal" --logger trx --results-directory TestResults
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-results-linux
+          path: TestResults/*.trx

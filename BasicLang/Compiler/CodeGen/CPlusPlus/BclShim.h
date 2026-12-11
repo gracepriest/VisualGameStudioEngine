@@ -15,9 +15,12 @@
 #include <string>
 #include <vector>
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <chrono>
 #include <thread>
+#include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <sstream>

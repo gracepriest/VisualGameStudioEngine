@@ -5,7 +5,7 @@ namespace VisualGameStudio.Tests.ILReader;
 [TestFixture]
 public class ILCppInheritanceTests
 {
-    [Test]
+    [Test, Category("Integration")]
     public void E2E_Inheritance_PrintsCorrectResult()
     {
         var output = ILCppHarness.CompileAndRun(

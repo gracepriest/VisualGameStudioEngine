@@ -1,64 +1,87 @@
+using System;
 using System.IO;
-using System.Diagnostics;
+using BasicLang.Compiler.ProjectSystem;
 using NUnit.Framework;
+using VisualGameStudio.Tests.Compiler;
+using VisualGameStudio.Tests.Native;
 
 namespace VisualGameStudio.Tests.NewCom;
 
+/// <summary>
+/// <c>newcom_gen.py</c> over the GameNetworkingSockets example header. Skips, never fails, on a
+/// machine without Python 3 (or, for the compile, MSVC).
+/// </summary>
 [TestFixture]
 public class NewComGeneratorTests
 {
+    private string _outDir = null!;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _outDir = Path.Combine(Path.GetTempPath(), "newcom-gen-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(_outDir);
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        try { Directory.Delete(_outDir, recursive: true); } catch { /* best effort */ }
+    }
+
     [Test]
     public void Generator_ProducesValidFiles()
     {
-        var genPath = @"C:\Users\melvi\source\repos\VisualGameStudioEngine\NewCom\tools\newcom_gen.py";
-        var inputPath = @"C:\Users\melvi\source\repos\VisualGameStudioEngine\NewCom\examples\gns\gns.h";
-        var outDir = Path.Combine(Path.GetTempPath(), "newcom-gen-test");
-        Directory.CreateDirectory(outDir);
+        Generate();
 
-        // Clean output dir
-        foreach (var f in Directory.GetFiles(outDir)) File.Delete(f);
+        foreach (var name in new[] { "gnsconnection", "gnsserver" })
+            foreach (var file in new[] { name + "_newcom.h", name + "_newcom.cpp", name + ".bas" })
+                Assert.That(File.Exists(Path.Combine(_outDir, file)), Is.True, file);
+    }
 
-        var psi = new ProcessStartInfo("python3", $"\"{genPath}\" \"{inputPath}\" -o \"{outDir}\"")
+    [Test, Category("Integration")]
+    public void Generator_ProducesCppThatCompiles()
+    {
+        NativeBuildSkip.RequireMsvcForBasicLangNative();
+        Generate();
+
+        // A batch file, so the nested quoting is cmd's own.
+        var bat = Path.Combine(_outDir, "build.bat");
+        File.WriteAllText(bat,
+            $"@call \"{CppToolchain.LocateVcvars64()}\" >nul && cl /nologo /LD /EHsc "
+            + $"/I\"{NewComDir}\" /Fe:test.dll gnsconnection_newcom.cpp\r\n");
+        var (exit, stdout, stderr) = CliTestHarness.RunProcess("cmd.exe", new[] { "/c", bat }, _outDir, 120_000);
+
+        Assert.That(exit, Is.EqualTo(0), $"Generated C++ failed to compile:\n{stdout}\n{stderr}");
+    }
+
+    private static string NewComDir => Path.Combine(SampleSources.RepoRoot(), "NewCom");
+
+    private void Generate()
+    {
+        var (exit, stdout, stderr) = CliTestHarness.RunProcess(RequirePython(), new[]
         {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true
-        };
-        var p = Process.Start(psi)!;
-        var stdout = p.StandardOutput.ReadToEnd();
-        var stderr = p.StandardError.ReadToEnd();
-        p.WaitForExit();
+            Path.Combine(NewComDir, "tools", "newcom_gen.py"),
+            Path.Combine(NewComDir, "examples", "gns", "gns.h"),
+            "-o", _outDir,
+        }, _outDir, 60_000);
 
-        TestContext.WriteLine("stdout: " + stdout);
-        TestContext.WriteLine("stderr: " + stderr);
-        Assert.That(p.ExitCode, Is.EqualTo(0), $"Generator failed:\n{stderr}");
+        Assert.That(exit, Is.EqualTo(0), $"Generator failed:\n{stdout}\n{stderr}");
+    }
 
-        // Verify expected files
-        Assert.That(File.Exists(Path.Combine(outDir, "gnsconnection_newcom.h")), Is.True);
-        Assert.That(File.Exists(Path.Combine(outDir, "gnsconnection_newcom.cpp")), Is.True);
-        Assert.That(File.Exists(Path.Combine(outDir, "gnsconnection.bas")), Is.True);
-        Assert.That(File.Exists(Path.Combine(outDir, "gnsserver_newcom.h")), Is.True);
-        Assert.That(File.Exists(Path.Combine(outDir, "gnsserver_newcom.cpp")), Is.True);
-        Assert.That(File.Exists(Path.Combine(outDir, "gnsserver.bas")), Is.True);
-
-        // Verify generated C++ compiles
-        var incDir = @"C:\Users\melvi\source\repos\VisualGameStudioEngine\NewCom";
-        var cppPath = Path.Combine(outDir, "gnsconnection_newcom.cpp");
-        var vsPath = @"C:\Program Files\Microsoft Visual Studio\2022\Enterprise";
-        var vcvars = Path.Combine(vsPath, "VC", "Auxiliary", "Build", "vcvars64.bat");
-        var compilePsi = new ProcessStartInfo("cmd.exe",
-            $"/c \"\"{vcvars}\" && cl /LD /EHsc /I\"{incDir}\" /Fe:\"{outDir}\\test.dll\" \"{cppPath}\"\"")
+    private static string RequirePython()
+    {
+        foreach (var exe in new[] { "python3", "python" })
         {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true
-        };
-        var cp = Process.Start(compilePsi)!;
-        var compileErr = cp.StandardError.ReadToEnd();
-        cp.WaitForExit();
-        TestContext.WriteLine("compile stderr: " + compileErr);
-        Assert.That(cp.ExitCode, Is.EqualTo(0), $"Generated C++ failed to compile:\n{compileErr}");
+            try
+            {
+                // Windows' Store stub is also called python3; it exits non-zero.
+                var (exit, stdout, _) = CliTestHarness.RunProcess(exe, new[] { "--version" }, Path.GetTempPath(), 10_000);
+                if (exit == 0 && stdout.StartsWith("Python 3", StringComparison.Ordinal)) return exe;
+            }
+            catch (System.ComponentModel.Win32Exception) { /* not on PATH */ }
+        }
+        Assert.Ignore("Python 3 is not installed.");
+        return null!;
     }
 }

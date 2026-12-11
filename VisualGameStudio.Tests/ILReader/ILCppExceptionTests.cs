@@ -5,7 +5,7 @@ namespace VisualGameStudio.Tests.ILReader;
 [TestFixture]
 public class ILCppExceptionTests
 {
-    [Test]
+    [Test, Category("Integration")]
     public void E2E_Exception_PrintsCaughtMessage()
     {
         var output = ILCppHarness.CompileAndRun(

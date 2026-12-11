@@ -116,6 +116,23 @@ namespace BasicLang.Compiler.IR
         }
 
         /// <summary>
+        /// Each loop by the block a <c>Continue</c> branches to: its continue block, or — where
+        /// <see cref="ClosureLowering"/> has wrapped the body in a per-iteration Try (ADR-0014 A1) —
+        /// that Try's end block, which holds nothing but the branch to it.
+        /// </summary>
+        public static Dictionary<BasicBlock, IRLoop> ByContinue(IReadOnlyCollection<IRLoop> loops)
+        {
+            var byContinue = new Dictionary<BasicBlock, IRLoop>(ReferenceEqualityComparer.Instance);
+            foreach (var loop in loops) if (loop.Continue != null) byContinue.TryAdd(loop.Continue, loop);
+            foreach (var loop in loops)
+                foreach (var inst in loop.Body.Instructions)
+                    if (inst is IRTryCatch { EndBlock: { Instructions: { Count: 1 } } end }
+                        && end.GetTerminator() is IRBranch { Target: { } target } && ReferenceEquals(target, loop.Continue))
+                        byContinue.TryAdd(end, loop);
+            return byContinue;
+        }
+
+        /// <summary>
         /// The blocks of <paramref name="loop"/>'s body: everything reachable from its body block
         /// without passing its continue block or its end, and without following an <c>Exit</c> out of
         /// a loop that ENCLOSES it (an <c>Exit Do</c> inside a For inside a Do leaves both). An exit is
