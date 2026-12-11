@@ -5,7 +5,7 @@ namespace VisualGameStudio.Tests.ILReader;
 [TestFixture]
 public class ILCppE2ETests
 {
-    [Test]
+    [Test, Category("Integration")]
     public void FullPipeline_EmitsAndCompiles()
     {
         var output = ILCppHarness.CompileAndRun(

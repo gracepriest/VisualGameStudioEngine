@@ -2094,7 +2094,7 @@ namespace BasicLang.Compiler.Driver
             if (compileProc.ExitCode != 0)
             {
                 Console.Error.WriteLine($"  C++ compilation failed:");
-                Console.Error.WriteLine(compileErr);
+                Console.Error.WriteLine(compileOut + compileErr);   // cl reports on stdout
                 return 1;
             }
             Console.WriteLine("  C++ compilation successful.");
@@ -5288,7 +5288,7 @@ End Sub
             if (compileProc.ExitCode != 0)
             {
                 Console.Error.WriteLine($"  C++ compilation failed:");
-                Console.Error.WriteLine(compileErr);
+                Console.Error.WriteLine(compileOut + compileErr);   // cl reports on stdout
                 return 1;
             }
             Console.WriteLine("  C++ compilation successful.");

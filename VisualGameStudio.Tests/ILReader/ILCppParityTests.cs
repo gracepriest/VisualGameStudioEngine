@@ -13,9 +13,10 @@ namespace VisualGameStudio.Tests.ILReader;
 /// <para>Programs that expose a genuine gap are pinned in <see cref="KnownUnsupportedPrograms"/>
 /// with a stage-level diagnosis instead of being silently absent — the pin test goes RED the
 /// day the gap closes, which is the signal to move the program into the corpus with its
-/// expectation. First-run harvest (2026-12-10): 11 of 18 pass; 7 pins.</para>
+/// expectation. First-run harvest (2026-12-10): 11 of 18 pass; 7 pins. Now 14 and 4.</para>
 /// </summary>
 [TestFixture]
+[Category("Integration")] // every row runs ilasm, cl and the program
 public class ILCppParityTests
 {
     public static IEnumerable<TestCaseData> ParityCorpus()
@@ -56,6 +57,12 @@ public class ILCppParityTests
         yield return new TestCaseData(
             "Module M\n  Sub Main()\n    Dim i As Integer = 0\n    Do While i < 3\n      i = i + 1\n    Loop\n    Console.WriteLine(i)\n  End Sub\nEnd Module",
             "3").SetName("DoWhileLoop");
+        yield return new TestCaseData(
+            "Module M\n  Sub Main()\n    Dim x As Integer = 5\n    If x > 3 Then\n      Console.WriteLine(\"big\")\n    Else\n      Console.WriteLine(\"small\")\n    End If\n  End Sub\nEnd Module",
+            "big").SetName("IfElse");
+        yield return new TestCaseData(
+            "Module M\n  Sub Main()\n    Dim x As Integer = 2\n    Select Case x\n      Case 1\n        Console.WriteLine(\"one\")\n      Case 2\n        Console.WriteLine(\"two\")\n      Case Else\n        Console.WriteLine(\"other\")\n    End Select\n  End Sub\nEnd Module",
+            "two").SetName("SelectCase");
     }
 
     /// <summary>
@@ -65,14 +72,6 @@ public class ILCppParityTests
     /// </summary>
     public static IEnumerable<TestCaseData> KnownUnsupportedPrograms()
     {
-        yield return new TestCaseData(
-            "If/Else control flow (partially fixed 2026-12-10): the emitter's VOID `ret` emitted nothing, so the merge label fell through into the else arm — \"big\" AND \"small\" from `If x > 3 Then`; now `return;` in void functions fixes the shipped CLI path (verified). The OPTIMIZED-pipeline IR shape still mis-lowers through the same labels (prints \"small\" in a loop), so the pin remains for that shape.",
-            "Module M\n  Sub Main()\n    Dim x As Integer = 5\n    If x > 3 Then\n      Console.WriteLine(\"big\")\n    Else\n      Console.WriteLine(\"small\")\n    End If\n  End Sub\nEnd Module",
-            "big").SetName("Pin_IfElse");
-        yield return new TestCaseData(
-            "Select Case lowering: emitted C++ references undeclared argN and returns a value from a void function.",
-            "Module M\n  Sub Main()\n    Dim x As Integer = 2\n    Select Case x\n      Case 1\n        Console.WriteLine(\"one\")\n      Case 2\n        Console.WriteLine(\"two\")\n      Case Else\n        Console.WriteLine(\"other\")\n    End Select\n  End Sub\nEnd Module",
-            "two").SetName("Pin_SelectCase");
         yield return new TestCaseData(
             "Boolean short-circuit miscompiled: True AndAlso False / True OrElse False prints False instead of False/True.",
             "Module M\n  Sub Main()\n    Dim a As Boolean = True AndAlso False\n    Console.WriteLine(a)\n    Dim b As Boolean = True OrElse False\n    Console.WriteLine(b)\n  End Sub\nEnd Module",

@@ -137,6 +137,8 @@ namespace BasicLang.Compiler.CodeGen.MSIL
         /// against the INNER loop while it is being emitted and the outer one afterwards.</para>
         /// </summary>
         private readonly Dictionary<BasicBlock, string> _foreachContinueLabels = new();
+        /// <summary>The protected region (null outside one) each entry above was pushed in.</summary>
+        private readonly Dictionary<BasicBlock, HashSet<BasicBlock>> _foreachRegions = new();
 
         /// <summary>
         /// Blocks a structured instruction has already written, so a surrounding walk does not

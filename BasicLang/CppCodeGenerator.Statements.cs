@@ -1776,7 +1776,11 @@ namespace BasicLang.Compiler.CodeGen.CPlusPlus
         
         public override void Visit(IRBranch branch)
         {
-            EmitGoto(branch.Target);
+            // A `Continue For` inside a Try (so not at the top of the loop's own region, where
+            // EmitRegionEnd writes it): the For Each's end block is where its LOOP ends, and only
+            // C++'s own `continue` starts the next element.
+            var nextElement = branch.IsLoopContinue && _forEachEnds.Contains(branch.Target);
+            EmitGoto(branch.Target, nextElement ? "continue;" : null);
         }
         
         public override void Visit(IRConditionalBranch condBranch)
@@ -3683,7 +3687,17 @@ namespace BasicLang.Compiler.CodeGen.CPlusPlus
             }
         }
 
+        /// <summary>The end block of every For Each whose body is being emitted.</summary>
+        private readonly HashSet<BasicBlock> _forEachEnds = new();
+
         public override void Visit(IRForEach forEach)
+        {
+            var added = _forEachEnds.Add(forEach.EndBlock);
+            try { EmitForEach(forEach); }
+            finally { if (added) _forEachEnds.Remove(forEach.EndBlock); }
+        }
+
+        private void EmitForEach(IRForEach forEach)
         {
             // §8.5's handle-represented collection: driven through IEnumerable<T>/IEnumerator<T>.
             if (TryLowerNetForEach(forEach))
