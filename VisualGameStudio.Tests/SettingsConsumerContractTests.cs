@@ -64,6 +64,7 @@ public class SettingsConsumerContractTests
         // effect — no Avalonia app is required, same as the Task 2.1/2.2/2.3 wiring tests). ----
         RuntimeHelpers.RunClassConstructor(typeof(CodeEditorDocumentView).TypeHandle); // 14 editor.* keys
         RuntimeHelpers.RunClassConstructor(typeof(ThemeManager).TypeHandle);           // workbench.colorTheme
+        RuntimeHelpers.RunClassConstructor(typeof(StyleManager).TypeHandle);           // workbench.style
         RuntimeHelpers.RunClassConstructor(typeof(CodeEditorControl).TypeHandle);      // intellisense.* keys
         RuntimeHelpers.RunClassConstructor(typeof(TerminalViewModel).TypeHandle);      // terminal.integrated.* keys
 

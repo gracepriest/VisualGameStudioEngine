@@ -297,6 +297,7 @@ public partial class SettingsViewModel : ViewModelBase
     private readonly Dictionary<(string Key, SettingsScope Scope), object?> _openSnapshot = new();
     // Effective theme name at open; Cancel restores the service value then re-applies this visually.
     private string _openThemeName = "Dark";
+    private IdeStyle _openStyle = StyleManager.Current;
     // Guards RevertToSnapshot so the Cancel-button path and the window-close (X / Esc) path — both
     // of which route through RevertToSnapshot — undo the changes exactly once.
     private bool _reverted;
@@ -385,6 +386,12 @@ public partial class SettingsViewModel : ViewModelBase
 
     [ObservableProperty]
     private ObservableCollection<string> _availableThemes = new(ThemeManager.AllThemeNames);
+
+    [ObservableProperty]
+    private string _selectedStyle = IdeStyle.Modern.Id;
+
+    [ObservableProperty]
+    private ObservableCollection<string> _availableStyles = new(IdeStyle.All.Select(s => s.Id));
 
     // IntelliSense Settings
     [ObservableProperty]
@@ -906,6 +913,7 @@ public partial class SettingsViewModel : ViewModelBase
         {
             ThemeManager.Apply(newTheme);
         }
+        ApplyEffectiveStyle();
     }
 
     [RelayCommand]
@@ -1153,6 +1161,7 @@ public partial class SettingsViewModel : ViewModelBase
 
             // ===== Workbench =====
             MakeCombo("workbench.colorTheme", "Color Theme", "Overall color theme for the IDE.", "Workbench", nameof(SelectedTheme), AvailableThemes, "Dark"),
+            MakeCombo(StyleManager.SettingKey, "IDE Style", "How the IDE looks. The color theme is a separate setting.", "Workbench", nameof(SelectedStyle), AvailableStyles, IdeStyle.Modern.Id),
             // D3: workbench.iconTheme intentionally omitted — no file-icon-theme feature exists yet.
             MakeCombo("workbench.startupEditor", "Startup Editor", "Controls which editor is shown at startup when no project session is restored.", "Workbench", nameof(StartupEditor), StartupEditors, "welcomePage"),
             MakeCombo("workbench.sideBar.location", "Side Bar Location", "Controls the location of the sidebar. Takes effect after restart. A project with a saved layout keeps its captured side until you run View → Reset Layout (the restored layout wins over this setting).", "Workbench", nameof(SideBarLocation), SideBarLocations, "left"),
@@ -1358,6 +1367,7 @@ public partial class SettingsViewModel : ViewModelBase
     {
         nameof(FontFamily) => FontFamily,
         nameof(SelectedTheme) => SelectedTheme,
+        nameof(SelectedStyle) => SelectedStyle,
         nameof(DefaultConfiguration) => DefaultConfiguration,
         nameof(RenderWhitespace) => RenderWhitespace,
         nameof(WordWrapMode) => WordWrapMode,
@@ -1387,6 +1397,7 @@ public partial class SettingsViewModel : ViewModelBase
         {
             case nameof(FontFamily): FontFamily = value; break;
             case nameof(SelectedTheme): SelectedTheme = value; break;
+            case nameof(SelectedStyle): SelectedStyle = value; break;
             case nameof(DefaultConfiguration): DefaultConfiguration = value; break;
             case nameof(RenderWhitespace): RenderWhitespace = value; break;
             case nameof(WordWrapMode): WordWrapMode = value; break;
@@ -1417,7 +1428,15 @@ public partial class SettingsViewModel : ViewModelBase
         {
             ThemeManager.Apply(SelectedTheme);
         }
+        else if (prop == nameof(SelectedStyle))
+        {
+            StyleManager.Apply(IdeStyle.FromId(SelectedStyle));
+        }
     }
+
+    /// <summary>Shows the style the store now asks for. Both scopes count: a workspace may override the user's.</summary>
+    private void ApplyEffectiveStyle() => StyleManager.Apply(IdeStyle.FromId(
+        _settingsService?.Get<string>(StyleManager.SettingKey, IdeStyle.Modern.Id, SettingsScope.Effective)));
 
     /// <summary>
     /// Immediately writes a changed setting to the SettingsService (live sync).
@@ -1487,6 +1506,7 @@ public partial class SettingsViewModel : ViewModelBase
         nameof(MinimapSide) => "editor.minimap.side",
         nameof(StickyScrollEnabled) => "editor.stickyScroll.enabled",
         nameof(SelectedTheme) => "workbench.colorTheme",
+        nameof(SelectedStyle) => StyleManager.SettingKey,
         nameof(StartupEditor) => "workbench.startupEditor",
         nameof(SideBarLocation) => "workbench.sideBar.location",
         nameof(TerminalFontFamily) => "terminal.integrated.fontFamily",
@@ -1575,6 +1595,7 @@ public partial class SettingsViewModel : ViewModelBase
     private void SnapshotForRevert()
     {
         _reverted = false;
+        _openStyle = StyleManager.Current;
         _openSnapshot.Clear();
         if (_settingsService == null) return;
 
@@ -1631,6 +1652,8 @@ public partial class SettingsViewModel : ViewModelBase
         // early-returns when Application.Current is null (unit tests); the try/catch only guards
         // a real theme-apply fault from blocking dialog close (same defensive pattern as startup).
         bool themeReverted = false;
+        try { StyleManager.Apply(_openStyle); } // does nothing when the style is unchanged
+        catch { }
         if (!string.Equals(ThemeManager.CurrentTheme, _openThemeName, StringComparison.Ordinal))
         {
             try
@@ -1752,6 +1775,7 @@ public partial class SettingsViewModel : ViewModelBase
             {
                 var effectiveTheme = _settingsService.Get<string>("workbench.colorTheme", "Dark", SettingsScope.Effective);
                 ThemeManager.Apply(effectiveTheme);
+                ApplyEffectiveStyle();
             }
             catch { }
         }
@@ -1791,6 +1815,7 @@ public partial class SettingsViewModel : ViewModelBase
         MinimapSide = _settingsService.Get("editor.minimap.side", "right", scope);
         StickyScrollEnabled = _settingsService.Get("editor.stickyScroll.enabled", true, scope);
         SelectedTheme = _settingsService.Get("workbench.colorTheme", "Dark", scope);
+        SelectedStyle = _settingsService.Get(StyleManager.SettingKey, IdeStyle.Modern.Id, scope);
         StartupEditor = _settingsService.Get("workbench.startupEditor", "welcomePage", scope);
         SideBarLocation = _settingsService.Get("workbench.sideBar.location", "left", scope);
         TerminalFontFamily = _settingsService.Get("terminal.integrated.fontFamily", "", scope);
