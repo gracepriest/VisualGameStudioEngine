@@ -5,7 +5,8 @@
   <!-- The IDE styles' SELECTORS only. Their COLOURS live in AppStyles.axaml's ThemeDictionaries:
        a palette put here loses silently to Light/Dark there (see SkinPaletteTests).
        Included just before AppStyles' High Contrast banner, so HC still wins.
-       ":is(Window)", not "Window": a floating panel's window is Dock's HostWindow, which "Window" does not match. -->
+       ":is(Window)", not "Window": a floating panel's window is Dock's HostWindow, which "Window" does not match.
+       It also matches Dock's see-through drag windows, so never give ":is(Window)" itself a background. -->
 
   <!-- ===== compact: type and density ===== -->
   <Style Selector=":is(Window).compact">
@@ -80,7 +81,7 @@
   </Style>
 
   <!-- ===== bevel: the 6.0 chrome ===== -->
-  <Style Selector=":is(Window).bevel">
+  <Style Selector="Window.bevel, idc|HostWindow.bevel">
     <Setter Property="Background" Value="{DynamicResource IdeBg}"/>
     <Setter Property="Foreground" Value="{DynamicResource IdeFg}"/>
   </Style>
@@ -89,8 +90,9 @@
     <Setter Property="BorderThickness" Value="0"/>
     <Setter Property="CornerRadius" Value="0"/>
   </Style>
-  <!-- Fluent's own button background is a translucent black, which greys the face down. -->
-  <Style Selector=":is(Window).bevel Button:not(.toolbarButton):not(.statusBarButton):not(.activityBarButton):not(.primary)">
+  <!-- Fluent's own button background is a translucent black, which greys the face down.
+       ownColors: a button whose dialog gives it a background and a text colour that only work as a pair. -->
+  <Style Selector=":is(Window).bevel Button:not(.toolbarButton):not(.statusBarButton):not(.activityBarButton):not(.primary):not(.ownColors)">
     <Setter Property="Background" Value="{DynamicResource SkinFace}"/>
   </Style>
   <Style Selector=":is(Window).bevel idc|ToolChromeControl /template/ Button">
@@ -102,6 +104,10 @@
   </Style>
   <Style Selector=":is(Window).bevel Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource IdeHoverBg}"/>
+  </Style>
+  <!-- The accent button keeps its white text under the mouse, so it keeps its blue too. -->
+  <Style Selector=":is(Window).bevel Button.accent:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AccentButtonBackground}"/>
   </Style>
   <Style Selector=":is(Window).bevel Button:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="BoxShadow" Value="{DynamicResource SkinSunken}"/>

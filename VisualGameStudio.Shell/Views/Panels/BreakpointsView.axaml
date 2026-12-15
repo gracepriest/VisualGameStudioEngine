@@ -13,7 +13,7 @@
       <!-- Function Breakpoints Header (shown first for visibility) -->
       <Border Classes="panelHeader">
         <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Grid.Column="0" Classes="panelTitle" Text="Function Breakpoints"/>
+          <TextBlock Grid.Column="0" Classes="sectionTitle" Text="Function Breakpoints"/>
           <Button Grid.Column="1" Classes="toolbarButton" Command="{Binding RemoveAllFunctionBreakpointsCommand}" ToolTip.Tip="Remove All"
                   AutomationProperties.Name="Remove All Function Breakpoints">
             <TextBlock Text="×" FontSize="16"/>
@@ -118,7 +118,7 @@
       <!-- Line Breakpoints Header -->
       <Border Classes="panelHeader" Margin="0,4,0,0">
         <Grid ColumnDefinitions="*,Auto,Auto,Auto">
-          <TextBlock Grid.Column="0" Classes="panelTitle" Text="Line Breakpoints"/>
+          <TextBlock Grid.Column="0" Classes="sectionTitle" Text="Line Breakpoints"/>
           <Button Grid.Column="1" Classes="toolbarButton" Command="{Binding EnableAllBreakpointsCommand}" ToolTip.Tip="Enable All"
                   AutomationProperties.Name="Enable All Breakpoints">
             <TextBlock Text="●" Foreground="#E51400"/>
@@ -226,7 +226,7 @@
       <!-- Data Breakpoints Header -->
       <Border Classes="panelHeader" Margin="0,4,0,0">
         <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Grid.Column="0" Classes="panelTitle" Text="Data Breakpoints"/>
+          <TextBlock Grid.Column="0" Classes="sectionTitle" Text="Data Breakpoints"/>
           <Button Grid.Column="1" Classes="toolbarButton" Command="{Binding RemoveAllDataBreakpointsCommand}" ToolTip.Tip="Remove All"
                   AutomationProperties.Name="Remove All Data Breakpoints">
             <TextBlock Text="x" FontSize="16"/>

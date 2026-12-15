@@ -20,8 +20,11 @@ public static class StyleManager
         SettingKey, "StyleManager.LoadFromSettings → theme variant + window classes");
 
     /// <summary>Startup only: picks the style before the first theme is applied. Applies nothing itself.</summary>
-    public static void LoadFromSettings(ISettingsService? service)
-        => Current = IdeStyle.FromId(service?.Get<string>(SettingKey, IdeStyle.Modern.Id));
+    public static void LoadFromSettings(ISettingsService? service) => Current = Saved(service);
+
+    /// <summary>The saved style. Always the user's own: a project's settings load after the style is needed.</summary>
+    public static IdeStyle Saved(ISettingsService? service)
+        => IdeStyle.FromId(service?.Get<string>(SettingKey, IdeStyle.Modern.Id, SettingsScope.User));
 
     /// <summary>Switches live. Re-applying the current theme is what picks the new variant and re-stamps windows.</summary>
     public static void Apply(IdeStyle style)

@@ -66,8 +66,61 @@ public class ImportedThemeSkinTests
             StyleManager.Apply(IdeStyle.Modern);
             ThemeManager.Apply("Dark");
             app.Styles.Remove(styles);
+            ThemeManager.RemoveExtensionTheme("SkinProbe");
             app.RequestedThemeVariant = before;
             File.Delete(file);
+        }
+    }
+
+    /// <summary>Two imported themes in a row: what only the first one sets must not colour the second.</summary>
+    [AvaloniaTest]
+    public void AnImportedTheme_KeepsNothingOfTheOneBeforeIt() => WithThemes(() =>
+    {
+        ThemeManager.LoadVsCodeThemeFromJson("""{"type":"dark","colors":{"editor.background":"#101010","menu.background":"#880000"}}""", "SkinFirst");
+        ThemeManager.LoadVsCodeThemeFromJson("""{"type":"dark","colors":{"editor.background":"#101010"}}""", "SkinSecond");
+
+        ThemeManager.Apply("SkinSecond");
+        var alone = MenuColour();
+        ThemeManager.Apply("SkinFirst");
+        Assert.That(MenuColour(), Is.EqualTo("#ff880000"), "precondition");
+        ThemeManager.Apply("SkinSecond");
+
+        Assert.That(MenuColour(), Is.EqualTo(alone));
+
+        static string? MenuColour() =>
+            Application.Current!.Resources.TryGetValue("IdeMenuBg", out var brush) ? ((ISolidColorBrush)brush!).Color.ToString() : null;
+    }, "SkinFirst", "SkinSecond");
+
+    /// <summary>An imported High Contrast theme is as much an accessibility choice as the built-in one: no bevels.</summary>
+    [AvaloniaTest]
+    public void AnImportedHighContrastTheme_GetsNoBevels() => WithThemes(() =>
+    {
+        ThemeManager.RegisterExtensionTheme(new VisualGameStudio.Core.Models.Extensions.LoadedTheme
+        {
+            Label = "SkinHc", Type = VisualGameStudio.Core.Models.Extensions.ThemeType.HighContrastDark,
+            Colors = new() { ["menu.background"] = "#000000" }
+        });
+        StyleManager.Apply(IdeStyle.Workbench6);
+        ThemeManager.Apply("SkinHc");
+
+        var window = new Window();
+        ThemeManager.Register(window);
+
+        Assert.That(window.Classes, Does.Not.Contain("bevel").And.Contain("highContrast"));
+        Assert.That(Application.Current!.RequestedThemeVariant, Is.EqualTo(Avalonia.Styling.ThemeVariant.Dark));
+        Assert.That(SkinPalette.Keys.Where(k => Application.Current.Resources.ContainsKey(k)), Is.Empty);
+    }, "SkinHc");
+
+    private static void WithThemes(Action body, params string[] labels)
+    {
+        var before = Application.Current!.RequestedThemeVariant;
+        try { body(); }
+        finally
+        {
+            StyleManager.Apply(IdeStyle.Modern);
+            ThemeManager.Apply("Dark");
+            foreach (var label in labels) ThemeManager.RemoveExtensionTheme(label);
+            Application.Current.RequestedThemeVariant = before;
         }
     }
 }

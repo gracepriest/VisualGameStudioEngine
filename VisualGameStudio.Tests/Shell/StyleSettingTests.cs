@@ -122,4 +122,20 @@ public class StyleSettingTests
         Assert.That(StyleManager.Current, Is.SameAs(IdeStyle.Modern));
         Assert.That(vm.SelectedStyle, Is.EqualTo("modern"));
     });
+
+    /// <summary>The style is the user's, not the project's: a project opens after the style is chosen, so a saved one would not apply.</summary>
+    [AvaloniaTest]
+    public Task PickedOnTheWorkspaceTab_ItIsStillSavedForTheUser() => KeepingTheLook(() =>
+    {
+        var project = Path.Combine(_home, "project");
+        Directory.CreateDirectory(project);
+        _service.SetWorkspacePath(project);
+        var vm = new SettingsViewModel(_service) { ActiveScope = SettingsScope.Workspace };
+
+        Pick(vm, IdeStyle.Workbench6);
+
+        Assert.That(SavedStyle, Is.EqualTo("workbench6"));
+        Assert.That(_service.Has(StyleManager.SettingKey, SettingsScope.Workspace), Is.False);
+        return Task.CompletedTask;
+    });
 }

@@ -913,7 +913,7 @@ public partial class SettingsViewModel : ViewModelBase
         {
             ThemeManager.Apply(newTheme);
         }
-        ApplyEffectiveStyle();
+        ApplySavedStyle();
     }
 
     [RelayCommand]
@@ -1434,9 +1434,8 @@ public partial class SettingsViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Shows the style the store now asks for. Both scopes count: a workspace may override the user's.</summary>
-    private void ApplyEffectiveStyle() => StyleManager.Apply(IdeStyle.FromId(
-        _settingsService?.Get<string>(StyleManager.SettingKey, IdeStyle.Modern.Id, SettingsScope.Effective)));
+    /// <summary>Shows the style that is saved now, after something other than the style's own combo changed the settings.</summary>
+    private void ApplySavedStyle() => StyleManager.Apply(StyleManager.Saved(_settingsService));
 
     /// <summary>
     /// Immediately writes a changed setting to the SettingsService (live sync).
@@ -1453,7 +1452,10 @@ public partial class SettingsViewModel : ViewModelBase
         // debugger override is global toolchain config, not something that should silently split
         // across User/Workspace/Folder depending on which scope tab happens to be active in the
         // dialog. Force User regardless of ActiveScope; every other key keeps today's behavior.
-        var scope = key.StartsWith("cpp.toolchain.", StringComparison.Ordinal) ? SettingsScope.User : ActiveScope;
+        // The IDE style is the user's too: it is chosen at startup, before any project's settings load.
+        var scope = key.StartsWith("cpp.toolchain.", StringComparison.Ordinal) || key == StyleManager.SettingKey
+            ? SettingsScope.User
+            : ActiveScope;
 
         // Special transformations: a couple of bool toggles persist as VS Code enum strings.
         // These used to `return` right here, BEFORE the SettingsChanged broadcast below — so a
@@ -1775,7 +1777,7 @@ public partial class SettingsViewModel : ViewModelBase
             {
                 var effectiveTheme = _settingsService.Get<string>("workbench.colorTheme", "Dark", SettingsScope.Effective);
                 ThemeManager.Apply(effectiveTheme);
-                ApplyEffectiveStyle();
+                ApplySavedStyle();
             }
             catch { }
         }
@@ -1815,7 +1817,7 @@ public partial class SettingsViewModel : ViewModelBase
         MinimapSide = _settingsService.Get("editor.minimap.side", "right", scope);
         StickyScrollEnabled = _settingsService.Get("editor.stickyScroll.enabled", true, scope);
         SelectedTheme = _settingsService.Get("workbench.colorTheme", "Dark", scope);
-        SelectedStyle = _settingsService.Get(StyleManager.SettingKey, IdeStyle.Modern.Id, scope);
+        SelectedStyle = _settingsService.Get(StyleManager.SettingKey, IdeStyle.Modern.Id, SettingsScope.User);
         StartupEditor = _settingsService.Get("workbench.startupEditor", "welcomePage", scope);
         SideBarLocation = _settingsService.Get("workbench.sideBar.location", "left", scope);
         TerminalFontFamily = _settingsService.Get("terminal.integrated.fontFamily", "", scope);

@@ -354,7 +354,8 @@
     <Setter Property="Padding" Value="8,4"/>
   </Style>
 
-  <Style Selector="TextBlock.panelTitle">
+  <!-- sectionTitle: a heading inside a panel. A panelTitle only repeats the panel's name, so the compact style hides it. -->
+  <Style Selector="TextBlock.panelTitle, TextBlock.sectionTitle">
     <Setter Property="FontSize" Value="12"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
     <Setter Property="Foreground" Value="{DynamicResource IdeFg}"/>
