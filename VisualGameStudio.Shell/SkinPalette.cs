@@ -14,6 +14,7 @@ public static class SkinPalette
 
     public static IReadOnlyDictionary<string, object> Derive(Color face, Color caption)
     {
+        caption = Mix(face, caption, caption.A / 255.0);
         var light = Mix(face, Colors.White, 0.28);
         var shade = Mix(face, Colors.Black, 0.45);
         return new Dictionary<string, object>

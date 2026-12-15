@@ -614,6 +614,9 @@
     <Setter Property="Background" Value="#007ACC"/>
   </Style>
 
+  <!-- The IDE styles (compact / bevel / flat). ⛔ Above the High Contrast block: HC must win. -->
+  <StyleInclude Source="avares://VisualGameStudio/Resources/Styles/SkinStyles.axaml"/>
+
   <!-- ============================================================================ -->
   <!-- ========== HIGH CONTRAST THEME OVERRIDES — MUST STAY LAST ================== -->
   <!-- ============================================================================ -->

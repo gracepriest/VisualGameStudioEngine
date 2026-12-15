@@ -462,6 +462,7 @@ public static class ThemeManager
         SweepOpenWindows();
         ClearResourceOverrides(); // two imported themes in a row: the first one's extra keys must not survive
         ApplyResourceOverrides(theme);
+        if (skin == IdeSkin.Bevel) ApplyDerivedBevel();
 
         var tokenColorMap = _themeLoader.ExtractTokenColorMap(theme);
         EditorTheme.ApplyCustomColors(theme.Colors, tokenColorMap, IsDark);
@@ -499,6 +500,17 @@ public static class ThemeManager
         }
     }
 
+    /// <summary>An imported theme names no bevel colours; without these it would keep classic charcoal's.</summary>
+    private static void ApplyDerivedBevel()
+    {
+        var resources = Application.Current!.Resources;
+        if (resources.TryGetValue("IdeMenuBg", out var menu) && menu is ISolidColorBrush face)
+        {
+            var caption = resources.TryGetValue("IdeSelectionBg", out var sel) && sel is ISolidColorBrush s ? s.Color : face.Color;
+            foreach (var (key, value) in SkinPalette.Derive(face.Color, caption)) resources[key] = value;
+        }
+    }
+
     private static void ClearResourceOverrides()
     {
         if (Application.Current == null) return;
@@ -521,7 +533,7 @@ public static class ThemeManager
             "IdeDiffAddedBg", "IdeDiffRemovedBg"
         };
 
-        foreach (var key in keysToRemove)
+        foreach (var key in keysToRemove.Concat(SkinPalette.Keys))
         {
             Application.Current.Resources.Remove(key);
         }

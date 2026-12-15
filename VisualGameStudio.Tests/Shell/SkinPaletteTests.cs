@@ -58,4 +58,29 @@ public class SkinPaletteTests
             Assert.That(SkinPalette.Contrast(Color.Parse(palette[fg]!), Color.Parse(palette[bg]!)),
                 Is.GreaterThanOrEqualTo(4.5), $"{name}: {fg} on {bg}");
     }
+
+    /// <summary>⛔ Avalonia has no specificity: the last matching style wins, so High Contrast must come last.</summary>
+    [Test]
+    public void TheSkinStyles_AreIncludedAboveEveryHighContrastRule()
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
+        {
+            var file = Path.Combine(dir.FullName, "VisualGameStudio.Shell", "Resources", "Styles", "AppStyles.axaml");
+            if (!File.Exists(file)) continue;
+            var styles = XDocument.Load(file).Root!.Elements().ToList();
+            var include = styles.FindIndex(e => e.Attribute("Source")?.Value.EndsWith("SkinStyles.axaml") == true);
+            var firstHighContrast = styles.FindIndex(e => e.Attribute("Selector")?.Value.StartsWith("Window.highContrast") == true);
+            Assert.That(include, Is.InRange(0, firstHighContrast));
+            return;
+        }
+        Assert.Ignore("AppStyles.axaml not found from the test base directory.");
+    }
+
+    /// <summary>VS Code themes often use a see-through selection colour; a caption must not look like it at full strength.</summary>
+    [Test]
+    public void ASeeThroughSelection_GivesTheCaptionItShowsAsOnTheFace()
+    {
+        var caption = (LinearGradientBrush)SkinPalette.Derive(Color.Parse("#000000"), Color.Parse("#80FFFFFF"))["SkinCaption"];
+        Assert.That(caption.GradientStops[0].Color, Is.EqualTo(Color.Parse("#808080")));
+    }
 }

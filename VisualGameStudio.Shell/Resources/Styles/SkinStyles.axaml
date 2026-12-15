@@ -1,0 +1,140 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:idc="using:Dock.Avalonia.Controls">
+
+  <!-- The IDE styles' SELECTORS only. Their COLOURS live in AppStyles.axaml's ThemeDictionaries:
+       a palette put here loses silently to Light/Dark there (see SkinPaletteTests).
+       Included just before AppStyles' High Contrast banner, so HC still wins. -->
+
+  <!-- ===== compact: type and density ===== -->
+  <Style Selector="Window.compact">
+    <Setter Property="FontFamily" Value="Tahoma, Segoe UI, DejaVu Sans, sans-serif"/>
+    <Setter Property="FontSize" Value="11"/>
+  </Style>
+  <Style Selector="Window.compact MenuItem">
+    <Setter Property="FontSize" Value="11"/>
+    <Setter Property="Padding" Value="7,2"/>
+    <Setter Property="MinHeight" Value="0"/>
+  </Style>
+  <Style Selector="Window.compact Button">
+    <Setter Property="FontSize" Value="11"/>
+    <Setter Property="Padding" Value="8,2"/>
+    <Setter Property="MinHeight" Value="0"/>
+    <Setter Property="CornerRadius" Value="0"/>
+  </Style>
+  <!-- Dock's own pin/menu/close buttons are 13px glyph buttons: the padding above crushes the glyph
+       to nothing, so give them their room back. -->
+  <!-- /template/ matters: a tool window's CONTENT is also a descendant of ToolChromeControl, so
+       "ToolChromeControl Button" would restyle every button inside every panel. -->
+  <Style Selector="Window.compact idc|ToolChromeControl /template/ Button">
+    <Setter Property="Padding" Value="1"/>
+  </Style>
+  <Style Selector="Window.compact idc|ToolTabStrip Button">
+    <Setter Property="Padding" Value="1"/>
+  </Style>
+  <Style Selector="Window.compact idc|DocumentTabStrip Button">
+    <Setter Property="Padding" Value="1"/>
+  </Style>
+  <Style Selector="Window.compact TextBox">
+    <Setter Property="FontSize" Value="11"/>
+    <Setter Property="Padding" Value="4,2"/>
+    <Setter Property="MinHeight" Value="20"/>
+    <Setter Property="CornerRadius" Value="0"/>
+  </Style>
+  <Style Selector="Window.compact ComboBox">
+    <Setter Property="FontSize" Value="11"/>
+    <Setter Property="Padding" Value="4,1"/>
+    <Setter Property="MinHeight" Value="20"/>
+    <Setter Property="CornerRadius" Value="0"/>
+  </Style>
+  <Style Selector="Window.compact TreeViewItem">
+    <Setter Property="FontSize" Value="11"/>
+    <Setter Property="MinHeight" Value="17"/>
+    <Setter Property="Padding" Value="1,0"/>
+  </Style>
+  <Style Selector="Window.compact ListBoxItem">
+    <Setter Property="FontSize" Value="11"/>
+    <Setter Property="MinHeight" Value="0"/>
+    <Setter Property="Padding" Value="4,1"/>
+  </Style>
+  <Style Selector="Window.compact idc|ToolTabStripItem">
+    <Setter Property="FontSize" Value="11"/>
+    <Setter Property="MinHeight" Value="0"/>
+    <Setter Property="Padding" Value="6,2"/>
+  </Style>
+  <Style Selector="Window.compact idc|DocumentTabStripItem">
+    <Setter Property="FontSize" Value="11"/>
+    <Setter Property="MinHeight" Value="0"/>
+  </Style>
+  <!-- Dock already draws the panel's name in its caption; the view's own copy is the duplicate. -->
+  <Style Selector="Window.compact idc|ToolControl TextBlock.panelTitle">
+    <Setter Property="IsVisible" Value="False"/>
+  </Style>
+  <Style Selector="Window.compact idc|ToolControl Border.panelHeader">
+    <Setter Property="Padding" Value="2,1"/>
+  </Style>
+
+  <!-- ===== bevel: the 6.0 chrome ===== -->
+  <Style Selector="Window.bevel Button /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BoxShadow" Value="{DynamicResource SkinRaised}"/>
+    <Setter Property="BorderThickness" Value="0"/>
+  </Style>
+  <!-- Fluent's own button background is a translucent black, which greys the face down. -->
+  <Style Selector="Window.bevel Button:not(.toolbarButton):not(.statusBarButton):not(.activityBarButton):not(.primary)">
+    <Setter Property="Background" Value="{DynamicResource SkinFace}"/>
+  </Style>
+  <Style Selector="Window.bevel idc|ToolChromeControl /template/ Button">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Foreground" Value="{DynamicResource SkinCaptionFg}"/>
+  </Style>
+  <Style Selector="Window.bevel idc|DocumentTabStrip Button">
+    <Setter Property="Background" Value="Transparent"/>
+  </Style>
+  <Style Selector="Window.bevel Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource IdeHoverBg}"/>
+  </Style>
+  <Style Selector="Window.bevel Button:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BoxShadow" Value="{DynamicResource SkinSunken}"/>
+  </Style>
+  <!-- Coolbar buttons are flat until you point at them. -->
+  <Style Selector="Window.bevel Button.toolbarButton:not(:pointerover) /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BoxShadow" Value="none"/>
+  </Style>
+  <Style Selector="Window.bevel Button.statusBarButton /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BoxShadow" Value="none"/>
+  </Style>
+  <Style Selector="Window.bevel Button.activityBarButton /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BoxShadow" Value="none"/>
+  </Style>
+  <Style Selector="Window.bevel idc|ToolChromeControl /template/ Button /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BoxShadow" Value="none"/>
+  </Style>
+  <Style Selector="Window.bevel idc|DocumentTabStrip Button /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BoxShadow" Value="none"/>
+  </Style>
+  <Style Selector="Window.bevel TextBox /template/ Border#PART_BorderElement">
+    <Setter Property="BoxShadow" Value="{DynamicResource SkinSunken}"/>
+    <Setter Property="BorderThickness" Value="0"/>
+  </Style>
+  <Style Selector="Window.bevel ComboBox /template/ Border#Background">
+    <Setter Property="BoxShadow" Value="{DynamicResource SkinSunken}"/>
+    <Setter Property="BorderThickness" Value="0"/>
+  </Style>
+  <Style Selector="Window.bevel idc|ToolChromeControl /template/ Grid#PART_Grip">
+    <Setter Property="Background" Value="{DynamicResource SkinCaption}"/>
+  </Style>
+  <Style Selector="Window.bevel idc|ToolChromeControl /template/ TextBlock#PART_Title">
+    <Setter Property="Foreground" Value="{DynamicResource SkinCaptionFg}"/>
+  </Style>
+  <Style Selector="Window.bevel idc|ToolChromeControl /template/ Path">
+    <Setter Property="Fill" Value="{DynamicResource SkinCaptionFg}"/>
+  </Style>
+  <!-- Tabs: the selected one is raised and the same colour as the face; the rest sit back. -->
+  <Style Selector="Window.bevel idc|DocumentTabStripItem:selected /template/ Border#PART_TabBody">
+    <Setter Property="Background" Value="{DynamicResource SkinFace}"/>
+    <Setter Property="BoxShadow" Value="{DynamicResource SkinRaised}"/>
+  </Style>
+  <Style Selector="Window.bevel idc|DocumentTabStripItem">
+    <Setter Property="Foreground" Value="{DynamicResource IdeFg}"/>
+  </Style>
+</Styles>
