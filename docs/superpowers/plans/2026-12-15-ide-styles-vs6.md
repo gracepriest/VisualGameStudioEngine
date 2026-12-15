@@ -57,6 +57,8 @@
 
 Ships: "Workbench 6" in Settings, the View menu and the command palette. It changes the look only.
 
+**Built on `feat/ide-styles-phase1`.** ⚠ The shipped `SkinStyles.axaml` differs from the one in the assets folder: every rule starts with `:is(Window)`, because a floating panel's window is Dock's `HostWindow` and a plain `Window` selector does not match it. Write later phases' rules the same way. The file also fixes number boxes and squares off buttons that set their own corner radius.
+
 ### Task 0: Pre-flight
 
 - [ ] **Step 1: Branch in a worktree.** `git fetch origin`, then `git worktree add ..\vgs-ide-styles -b feat/ide-styles-1 origin/master`. ⛔ Not in the main checkout: other sessions use it.
