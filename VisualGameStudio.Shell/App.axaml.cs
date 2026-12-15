@@ -83,6 +83,10 @@ public partial class App : Application
         // back to Dark. Missing files are pruned. Must precede ApplyFromSettings.
         ReloadImportedThemesAtStartup(Services);
 
+        // The style decides which palette the theme below resolves to, so it is read first.
+        try { StyleManager.LoadFromSettings(Services.GetService<ISettingsService>()); }
+        catch (Exception ex) { LogCrash("STYLE_LOAD", ex); }
+
         // Apply the saved theme now that the single store is loaded and before any window is
         // constructed. (Moved out of Initialize(), which runs before the DI container exists —
         // reading the retired legacy %APPDATA% file there is exactly what split the two stores.)

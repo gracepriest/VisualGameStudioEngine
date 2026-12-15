@@ -148,24 +148,17 @@ public static class ThemeManager
         // Built-in theme
         CurrentVsCodeTheme = null;
 
-        ThemeVariant variant;
         switch (themeName)
         {
             case "Dark":
-                variant = ThemeVariant.Dark;
                 IsDark = true;
                 IsHighContrast = false;
                 break;
             case "Light":
-                variant = ThemeVariant.Light;
                 IsDark = false;
                 IsHighContrast = false;
                 break;
             case "High Contrast":
-                // Custom variant whose inheritance parent is Dark: keys defined in the
-                // HighContrast ThemeDictionary (AppStyles.axaml) win; everything else falls
-                // back to the Dark palette. (Proven in ThemeVariantFallbackSpikeTests.)
-                variant = AppThemes.HighContrast;
                 IsDark = true;
                 IsHighContrast = true;
                 break;
@@ -177,17 +170,16 @@ public static class ThemeManager
                 System.Diagnostics.Debug.WriteLine(
                     $"[ThemeManager] Unknown theme '{themeName}'; falling back to Dark.");
                 themeName = "Dark";
-                variant = ThemeVariant.Dark;
                 IsDark = true;
                 IsHighContrast = false;
                 break;
         }
 
         CurrentTheme = themeName;
-        Application.Current.RequestedThemeVariant = variant;
+        Application.Current.RequestedThemeVariant = VariantFor(StyleManager.Current.Skin, IsDark, IsHighContrast);
 
-        // Apply High Contrast overrides via style classes on the top-level window
-        SweepOpenWindowsHighContrastClass();
+        // Apply High Contrast overrides and the IDE style via style classes on the top-level windows
+        SweepOpenWindows();
 
         // Clear any custom resource overrides from a previous extension theme
         ClearResourceOverrides();
@@ -200,6 +192,18 @@ public static class ThemeManager
         {
             ThemeChanged?.Invoke(null, IsDark);
         }
+    }
+
+    /// <summary>
+    /// The one place a theme and a skin become an Avalonia variant. High Contrast beats every skin: it is a custom
+    /// variant whose parent is Dark, so the keys its dictionary in AppStyles.axaml defines win and the rest fall back
+    /// to the Dark palette. (Proven in ThemeVariantFallbackSpikeTests.)
+    /// </summary>
+    public static ThemeVariant VariantFor(IdeSkin skin, bool isDark, bool isHighContrast)
+    {
+        if (isHighContrast) return AppThemes.HighContrast;
+        if (skin == IdeSkin.Bevel) return isDark ? AppThemes.ClassicDark : AppThemes.ClassicLight;
+        return isDark ? ThemeVariant.Dark : ThemeVariant.Light;
     }
 
     /// <summary>
@@ -405,9 +409,9 @@ public static class ThemeManager
     }
 
     /// <summary>
-    /// Stamps (or removes) the <c>highContrast</c> style class on a single <paramref name="window"/>
-    /// to match the current <see cref="IsHighContrast"/> state. Invoked by the global Loaded hook
-    /// (see <see cref="EnsureGlobalWindowClassHook"/>) for every window, and directly at the main
+    /// Stamps (or removes) the <c>highContrast</c> class and the IDE style's classes on a single
+    /// <paramref name="window"/> to match the current <see cref="IsHighContrast"/> and
+    /// <see cref="StyleManager.Current"/>. Invoked by the global Loaded hook (see <see cref="EnsureGlobalWindowClassHook"/>) for every window, and directly at the main
     /// window and Dock <c>HostWindow</c> creation sites so the class is already present before the
     /// window's first render.
     /// </summary>
@@ -415,6 +419,7 @@ public static class ThemeManager
     {
         if (window == null) return;
         ApplyHighContrastClass(window.Classes, IsHighContrast);
+        StyleManager.ApplyStyleClasses(window.Classes, StyleManager.Current, IsHighContrast);
     }
 
     /// <summary>
@@ -451,8 +456,11 @@ public static class ThemeManager
         IsHighContrast = theme.Type == ThemeType.HighContrastDark || theme.Type == ThemeType.HighContrastLight;
         CurrentTheme = theme.Label;
 
-        Application.Current.RequestedThemeVariant = IsDark ? ThemeVariant.Dark : ThemeVariant.Light;
-        SweepOpenWindowsHighContrastClass();
+        // An imported High Contrast theme keeps the plain variant and its own colours, without bevels.
+        var skin = IsHighContrast ? IdeSkin.Modern : StyleManager.Current.Skin;
+        Application.Current.RequestedThemeVariant = VariantFor(skin, IsDark, isHighContrast: false);
+        SweepOpenWindows();
+        ClearResourceOverrides(); // two imported themes in a row: the first one's extra keys must not survive
         ApplyResourceOverrides(theme);
 
         var tokenColorMap = _themeLoader.ExtractTokenColorMap(theme);
@@ -525,19 +533,19 @@ public static class ThemeManager
     }
 
     /// <summary>
-    /// Re-stamps the <c>highContrast</c> class across all currently open windows to match the active
-    /// theme. Runs at theme-switch time (from <see cref="Apply"/>/<see cref="ApplyVsCodeTheme"/>) to
+    /// Re-stamps the <c>highContrast</c> and IDE style classes across all currently open windows to match the
+    /// active theme. Runs at theme-switch time (from <see cref="Apply"/>/<see cref="ApplyVsCodeTheme"/>) to
     /// update windows that are already open; windows opened later are handled by the global Loaded
     /// hook (see <see cref="EnsureGlobalWindowClassHook"/>). Removes the class when leaving High
     /// Contrast, so switching out is covered too.
     /// </summary>
-    private static void SweepOpenWindowsHighContrastClass()
+    private static void SweepOpenWindows()
     {
         if (Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
         {
             foreach (var window in desktop.Windows)
             {
-                ApplyHighContrastClass(window.Classes, IsHighContrast);
+                Register(window);
             }
         }
     }

@@ -1,0 +1,64 @@
+using Avalonia;
+using Avalonia.Media;
+
+namespace VisualGameStudio.Shell;
+
+/// <summary>
+/// Bevel colours for an imported VS Code theme. The built-in palettes name theirs in AppStyles.axaml; an
+/// imported theme has no such colours, so they are mixed from its own menu and selection colours.
+/// </summary>
+public static class SkinPalette
+{
+    public static readonly IReadOnlyList<string> Keys =
+        new[] { "SkinFace", "SkinRaised", "SkinSunken", "SkinCaption", "SkinCaptionFg" };
+
+    public static IReadOnlyDictionary<string, object> Derive(Color face, Color caption)
+    {
+        var light = Mix(face, Colors.White, 0.28);
+        var shade = Mix(face, Colors.Black, 0.45);
+        return new Dictionary<string, object>
+        {
+            ["SkinFace"] = new SolidColorBrush(face),
+            ["SkinRaised"] = Bevel(light, shade),
+            ["SkinSunken"] = Bevel(shade, light),
+            ["SkinCaption"] = new LinearGradientBrush
+            {
+                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+                EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative),
+                GradientStops =
+                {
+                    new GradientStop(caption, 0),
+                    new GradientStop(Mix(caption, face, 0.5), 1)
+                }
+            },
+            ["SkinCaptionFg"] = new SolidColorBrush(
+                Contrast(caption, Colors.White) >= Contrast(caption, Colors.Black) ? Colors.White : Colors.Black)
+        };
+    }
+
+    /// <summary>WCAG contrast ratio, 1 to 21.</summary>
+    public static double Contrast(Color a, Color b)
+    {
+        double la = Luminance(a), lb = Luminance(b);
+        return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
+    }
+
+    private static BoxShadows Bevel(Color topLeft, Color bottomRight) => new(
+        new BoxShadow { IsInset = true, OffsetX = 1, OffsetY = 1, Color = topLeft },
+        new[] { new BoxShadow { IsInset = true, OffsetX = -1, OffsetY = -1, Color = bottomRight } });
+
+    private static Color Mix(Color a, Color b, double t) => Color.FromRgb(
+        (byte)Math.Round(a.R + (b.R - a.R) * t),
+        (byte)Math.Round(a.G + (b.G - a.G) * t),
+        (byte)Math.Round(a.B + (b.B - a.B) * t));
+
+    private static double Luminance(Color c)
+    {
+        static double Channel(byte v)
+        {
+            var x = v / 255.0;
+            return x <= 0.03928 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4);
+        }
+        return 0.2126 * Channel(c.R) + 0.7152 * Channel(c.G) + 0.0722 * Channel(c.B);
+    }
+}
