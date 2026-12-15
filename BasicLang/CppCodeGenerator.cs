@@ -987,6 +987,7 @@ namespace BasicLang.Compiler.CodeGen.CPlusPlus
             // enclosing Finally.
             var savedSuffix = _regionLabelSuffix;
             var savedRegionBlocks = _currentRegionBlocks;
+            var savedOpenRegions = _openRegions;
             var savedFinallyFrames = new List<(IRTryCatch Try, HashSet<BasicBlock> Owned)>(_finallyFrames);
 
             try
@@ -995,6 +996,7 @@ namespace BasicLang.Compiler.CodeGen.CPlusPlus
                 _indentLevel = 0;
                 _regionLabelSuffix = "";
                 _currentRegionBlocks = null;
+            _openRegions = new();
                 _finallyFrames.Clear();
                 // A #line directive inside an inlined lambda body would land mid-expression
                 // and break the compile — suppress for the whole capture (nesting-safe).
@@ -1044,6 +1046,7 @@ namespace BasicLang.Compiler.CodeGen.CPlusPlus
                 _catchVariablesInScope.AddRange(savedCatchScope);
                 _regionLabelSuffix = savedSuffix;
                 _currentRegionBlocks = savedRegionBlocks;
+                _openRegions = savedOpenRegions;
                 _finallyFrames.Clear();
                 _finallyFrames.AddRange(savedFinallyFrames);
             }
@@ -3013,11 +3016,23 @@ namespace BasicLang.Compiler.CodeGen.CPlusPlus
         /// </summary>
         private HashSet<BasicBlock> _currentRegionBlocks;
 
-        /// <summary>The label a goto to <paramref name="target"/> must name from here.</summary>
-        private string GotoLabel(BasicBlock target) =>
-            _currentRegionBlocks != null && !_currentRegionBlocks.Contains(target)
-                ? EndLabelName(target)
-                : LabelName(target.Name);
+        /// <summary>
+        /// Every inline region open right now, innermost LAST, each with the label suffix it is
+        /// being emitted under. An Exit or Continue may leave the innermost one and still land in
+        /// another: <c>Exit Do</c> from a For Each inside a Do, all inside a Catch body's copy,
+        /// whose labels carry that copy's suffix.
+        /// </summary>
+        private List<(HashSet<BasicBlock> Blocks, string Suffix)> _openRegions = new();
+
+        /// <summary>The label a goto to <paramref name="target"/> must name from here: as the
+        /// innermost open region holding it writes it, or the top-level walker (unsuffixed).</summary>
+        private string GotoLabel(BasicBlock target)
+        {
+            for (var k = _openRegions.Count - 1; k >= 0; k--)
+                if (_openRegions[k].Blocks.Contains(target))
+                    return EndLabelName(target) + _openRegions[k].Suffix;
+            return EndLabelName(target);
+        }
 
         /// <summary>
         /// The Trys WITH A FINALLY whose try or catch body is being emitted right now, innermost
@@ -3197,17 +3212,17 @@ namespace BasicLang.Compiler.CodeGen.CPlusPlus
             bool OwnedByOuterConstruct(BasicBlock b) =>
                 entryIndex >= 0 && creationIndex.TryGetValue(b, out var bi) && bi < entryIndex;
 
-            // An Exit out of a loop whose body this region does not contain LEAVES the region (MSIL's
+            // An Exit or Continue of a loop whose body this region does not contain LEAVES the region (MSIL's
             // #226 rule, MSILCodeGenerator.CollectRegionBlocks; IRLoops.BodyRegion's too). The
             // creation-order test above cannot see it when the region's entry was created AFTER the
             // loop's end block, which is exactly ClosureLowering's per-iteration try (ADR-0014 A1):
             // its entry block is inserted into an existing loop body, so the walk followed the Exit
             // into everything after the loop and wrote it inside the try ("cannot jump from this goto
             // statement to its label", measured on t172 E06/E07 under #140).
-            var loopByEnd = IRLoops.ByEnd(IRLoops.Of(_currentFunction));
+            var loopByJumpTarget = IRLoops.ByJumpTarget(IRLoops.Of(_currentFunction));
             bool LeavesRegion(BasicBlock from, BasicBlock to) =>
-                from.GetTerminator() is IRBranch { IsLoopExit: true } exit && ReferenceEquals(exit.Target, to)
-                && loopByEnd.TryGetValue(to, out var exited) && exited.Body != null && !region.Contains(exited.Body);
+                from.GetTerminator() is IRBranch jump && (jump.IsLoopExit || jump.IsLoopContinue) && ReferenceEquals(jump.Target, to)
+                && loopByJumpTarget.TryGetValue(to, out var left) && left.Body != null && !region.Contains(left.Body);
 
             var stack = new Stack<BasicBlock>();
             stack.Push(entry);

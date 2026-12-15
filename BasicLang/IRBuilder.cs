@@ -4844,7 +4844,7 @@ namespace BasicLang.Compiler.IR
             EmitInstruction(new IRConditionalBranch(cond, bodyBlock, endBlock));
 
             // Push loop context (Continue goes to inc block)
-            _loopStack.Push(new LoopContext(incBlock, endBlock, bodyBlock, _currentFunction));
+            _loopStack.Push(new LoopContext("For", incBlock, endBlock, bodyBlock, _currentFunction));
 
             // Body block
             _currentBlock = bodyBlock;
@@ -4999,7 +4999,7 @@ namespace BasicLang.Compiler.IR
             // Body block
             _currentBlock = bodyBlock;
 
-            _loopStack.Push(new LoopContext(endBlock, endBlock, bodyBlock, _currentFunction));  // Continue goes to end (next iteration handled by foreach)
+            _loopStack.Push(new LoopContext("For", endBlock, endBlock, bodyBlock, _currentFunction));  // Continue goes to end (next iteration handled by foreach)
 
             // ⭐ #169 (ADR-0013 D5): the variable the IRForEach declares is REGISTERED for the body,
             // under the name it was declared with — the loop's own `x` (`As`, or a fresh name),
@@ -5076,7 +5076,7 @@ namespace BasicLang.Compiler.IR
 
             // Body block
             _currentBlock = bodyBlock;
-            _loopStack.Push(new LoopContext(condBlock, endBlock, bodyBlock, _currentFunction));
+            _loopStack.Push(new LoopContext("While", condBlock, endBlock, bodyBlock, _currentFunction));
             node.Body.Accept(this);
             _loopStack.Pop();
 
@@ -5115,7 +5115,7 @@ namespace BasicLang.Compiler.IR
 
                 // Body block
                 _currentBlock = bodyBlock;
-                _loopStack.Push(new LoopContext(condBlock, endBlock, bodyBlock, _currentFunction));
+                _loopStack.Push(new LoopContext("Do", condBlock, endBlock, bodyBlock, _currentFunction));
                 node.Body.Accept(this);
                 _loopStack.Pop();
 
@@ -5131,7 +5131,7 @@ namespace BasicLang.Compiler.IR
 
                 // Body block
                 _currentBlock = bodyBlock;
-                _loopStack.Push(new LoopContext(condBlock, endBlock, bodyBlock, _currentFunction));
+                _loopStack.Push(new LoopContext("Do", condBlock, endBlock, bodyBlock, _currentFunction));
                 node.Body.Accept(this);
                 _loopStack.Pop();
 
@@ -5878,18 +5878,14 @@ namespace BasicLang.Compiler.IR
                 case ExitKind.For:
                 case ExitKind.Do:
                 case ExitKind.While:
-                    // Jump to the break target of the current loop
-                    if (_loopStack.Count == 0)
-                    {
-                        throw new Exception($"Exit {node.Kind} outside of loop");
-                    }
-                    var loopContext = _loopStack.Peek();
+                    // Jump to the break target of the nearest loop of the kind the statement names
+                    var loopContext = LoopNamed(node.Kind.ToString(), "Exit", out var leavesInner);
                     // ⛔ IsLoopExit is the whole point. This branch and the one that ends an
                     // ordinary iteration both target BreakTarget and are otherwise identical, so
                     // this is the ONLY place the distinction still exists. Dropping it forced
                     // every backend to guess it back from block position — and the C++ backend
                     // guessed `continue;`, turning Exit For into Continue For (task_4cc381f1).
-                    EmitInstruction(new IRBranch(loopContext.BreakTarget) { IsLoopExit = true });
+                    EmitInstruction(new IRBranch(loopContext.BreakTarget) { IsLoopExit = true, LeavesInnerLoop = leavesInner });
                     break;
 
                 case ExitKind.Sub:
@@ -5905,14 +5901,27 @@ namespace BasicLang.Compiler.IR
         public void Visit(ContinueStatementNode node)
         {
             TrackSourceLine(node);
-            if (_loopStack.Count == 0)
-            {
-                throw new Exception($"Continue {node.Kind} outside of loop");
-            }
-            var loopContext = _loopStack.Peek();
+            var loopContext = LoopNamed(node.Kind.ToString(), "Continue", out var leavesInner);
             // Not a loop exit: the CFG is an ordinary iteration end's. The flag is for the
             // structured backends, which otherwise cannot tell the two apart.
-            EmitInstruction(new IRBranch(loopContext.ContinueTarget) { IsLoopContinue = true });
+            EmitInstruction(new IRBranch(loopContext.ContinueTarget) { IsLoopContinue = true, LeavesInnerLoop = leavesInner });
+        }
+
+        /// <summary>
+        /// The nearest enclosing loop an <c>Exit</c> or <c>Continue</c> names: <c>Exit Do</c> inside
+        /// a For inside a Do leaves both. <paramref name="leavesInner"/> says whether a loop of
+        /// another kind lies in between. The analyzer has already refused a statement with no such loop.
+        /// </summary>
+        private LoopContext LoopNamed(string keyword, string statement, out bool leavesInner)
+        {
+            leavesInner = false;
+            foreach (var loop in _loopStack)   // innermost first
+            {
+                if (!ReferenceEquals(loop.Function, _currentFunction)) break;   // a lambda's creator's loops
+                if (loop.Keyword == keyword) return loop;
+                leavesInner = true;
+            }
+            throw new Exception($"{statement} {keyword} outside of a {keyword} loop");
         }
 
 
@@ -8608,8 +8617,13 @@ namespace BasicLang.Compiler.IR
             /// only (ADR-0014 D3), so the innermost loop counts only when it is this function's.</summary>
             public IRFunction Function { get; }
 
-            public LoopContext(BasicBlock continueTarget, BasicBlock breakTarget, BasicBlock body, IRFunction function)
+            /// <summary><c>For</c> (a For Each too), <c>While</c> or <c>Do</c> — what an <c>Exit</c>
+            /// or <c>Continue</c> calls the loop.</summary>
+            public string Keyword { get; }
+
+            public LoopContext(string keyword, BasicBlock continueTarget, BasicBlock breakTarget, BasicBlock body, IRFunction function)
             {
+                Keyword = keyword;
                 ContinueTarget = continueTarget;
                 BreakTarget = breakTarget;
                 Body = body;
@@ -8699,13 +8713,13 @@ namespace BasicLang.Compiler.IR
                 // it is some other storage of the same spelling (a class member read bare, another
                 // declaration's leftovers), which a per-iteration declaration would take away from it.
                 var loops = IRLoops.Of(function);
-                var byEnd = IRLoops.ByEnd(loops);
+                var byJumpTarget = IRLoops.ByJumpTarget(loops);
                 var regions = new Dictionary<BasicBlock, HashSet<BasicBlock>>(ReferenceEqualityComparer.Instance);
                 HashSet<string> MentionedOutside(BasicBlock body)
                 {
                     var loop = loops.FirstOrDefault(l => ReferenceEquals(l.Body, body));
                     if (loop == null) return null;
-                    if (!regions.TryGetValue(body, out var region)) regions[body] = region = IRLoops.BodyRegion(loop, byEnd);
+                    if (!regions.TryGetValue(body, out var region)) regions[body] = region = IRLoops.BodyRegion(loop, byJumpTarget);
                     var outside = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                     foreach (var block in function.Blocks)
                         if (!region.Contains(block))

@@ -605,6 +605,13 @@ namespace BasicLang.Compiler.IR
         /// </summary>
         public bool IsLoopContinue { get; set; }
 
+        /// <summary>
+        /// True for an <c>Exit</c> or <c>Continue</c> naming a loop that is not the innermost one:
+        /// <c>Exit Do</c> inside a For inside a Do. A target language's own <c>break</c> or
+        /// <c>continue</c> would act on the inner loop, so a structured backend needs a label.
+        /// </summary>
+        public bool LeavesInnerLoop { get; set; }
+
         public IRBranch(BasicBlock target)
         {
             Target = target;

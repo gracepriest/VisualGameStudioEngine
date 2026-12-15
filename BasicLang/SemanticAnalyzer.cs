@@ -11230,21 +11230,36 @@ namespace BasicLang.Compiler.SemanticAnalysis
             // Exit For/Do/While should be inside a loop
             else if (node.Kind == ExitKind.For || node.Kind == ExitKind.Do || node.Kind == ExitKind.While)
             {
-                var loopScope = _currentScope.GetLoopScope();
-                if (loopScope == null)
+                if (!IsInsideLoop(node.Kind.ToString()))
                 {
-                    Error($"Exit {node.Kind} must be inside a loop", node.Line, node.Column);
+                    var code = node.Kind switch { ExitKind.Do => "BC30089", ExitKind.For => "BC30096", _ => "BC30097" };
+                    VbCodedError(code, $"'Exit {node.Kind}' can only appear inside a '{node.Kind}' statement.", node);
                 }
             }
+        }
+
+        /// <summary>
+        /// Whether a <c>Do</c> / <c>For</c> (or <c>For Each</c>) / <c>While</c> loop of THIS
+        /// procedure encloses the statement being visited. A lambda is a procedure of its own:
+        /// it cannot leave the loop that created it.
+        /// </summary>
+        private bool IsInsideLoop(string keyword)
+        {
+            for (var scope = _currentScope; scope != null; scope = scope.Parent)
+            {
+                if (scope.Kind is ScopeKind.Function or ScopeKind.Subroutine) return false;
+                if (scope.Kind == ScopeKind.Loop && scope.Name.StartsWith(keyword, StringComparison.Ordinal)) return true;
+            }
+            return false;
         }
 
         public void Visit(ContinueStatementNode node)
         {
             // Continue For/Do/While should be inside a loop
-            var loopScope = _currentScope.GetLoopScope();
-            if (loopScope == null)
+            if (!IsInsideLoop(node.Kind.ToString()))
             {
-                Error($"Continue {node.Kind} must be inside a loop", node.Line, node.Column);
+                var code = node.Kind switch { ContinueKind.Do => "BC30782", ContinueKind.For => "BC30783", _ => "BC30784" };
+                VbCodedError(code, $"'Continue {node.Kind}' can only appear inside a '{node.Kind}' statement.", node);
             }
         }
 

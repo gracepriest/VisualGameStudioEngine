@@ -240,6 +240,23 @@ namespace BasicLang.Compiler.CodeGen.JavaScript
         private static string ContinueLabel(BasicBlock rest) =>
             "__next_" + new string(rest.Name.Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray());
 
+        /// <summary>The name of the loop <paramref name="block"/> belongs to: its blocks share one prefix.</summary>
+        private static string LoopLabel(BasicBlock block) =>
+            "__loop_" + new string(block.Name.Split('.')[0].Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray());
+
+        /// <summary>
+        /// <c>label: </c> for a loop some <c>Exit</c> or <c>Continue</c> names from inside another
+        /// loop, where a bare <c>break</c> or <c>continue</c> would act on the inner one; nothing
+        /// for every other loop.
+        /// </summary>
+        private string LoopLabelPrefix(BasicBlock block)
+        {
+            var label = LoopLabel(block);
+            var named = _currentFunction?.Blocks?.Any(b =>
+                b.GetTerminator() is IRBranch { LeavesInnerLoop: true } br && LoopLabel(br.Target) == label) == true;
+            return named ? label + ": " : "";
+        }
+
         /// <summary>
         /// A block is a loop header when it is a loop's condition block. Matched on the
         /// `.cond` SUFFIX — only loops create one.
@@ -367,7 +384,7 @@ namespace BasicLang.Compiler.CodeGen.JavaScript
             if (_emitted.Contains(body))
                 throw NotYet("a loop whose body was emitted before its header");
 
-            Line("while (true) {");
+            Line($"{LoopLabelPrefix(header)}while (true) {{");
             _indentLevel++;
 
             // Header instructions FIRST, then the test: Expr renders an operand by name only
@@ -503,7 +520,7 @@ namespace BasicLang.Compiler.CodeGen.JavaScript
                     throw NotYet("a post-test loop header with neither a conditional nor an unconditional back-edge");
             }
 
-            Line("while (true) {");
+            Line($"{LoopLabelPrefix(header)}while (true) {{");
             _indentLevel++;
 
             // ADR-0014: this iteration's captured locals, copied forward from their carriers, and the
@@ -791,6 +808,7 @@ namespace BasicLang.Compiler.CodeGen.JavaScript
         private void EmitBranch(IRBranch br)
         {
             if (br.Target == null) return;
+            var loop = br.LeavesInnerLoop ? " " + LoopLabel(br.Target) : "";
 
             // Continue. First: every test below reads its target as an ordinary iteration's end.
             if (br.IsLoopContinue)
@@ -799,7 +817,7 @@ namespace BasicLang.Compiler.CodeGen.JavaScript
                 // For's step and a post-test condition are the last text IN the braces, so those
                 // leave the labelled block in front of them instead.
                 var rest = _pendingMerges.Contains(br.Target);
-                Line(rest ? $"break {ContinueLabel(br.Target)};" : "continue;");
+                Line(rest ? $"break {ContinueLabel(br.Target)};" : $"continue{loop};");
                 return;
             }
 
@@ -814,13 +832,13 @@ namespace BasicLang.Compiler.CodeGen.JavaScript
             // pin that the shipping passes carry it through.
             if (_forEachEnds.Contains(br.Target))
             {
-                if (br.IsLoopExit) Line("break;");
+                if (br.IsLoopExit) Line($"break{loop};");
                 return;
             }
 
             if (_loopEnds.Contains(br.Target))
             {
-                Line("break;");
+                Line($"break{loop};");
                 return;
             }
 
@@ -2251,7 +2269,7 @@ namespace BasicLang.Compiler.CodeGen.JavaScript
         public void Visit(IRForEach forEach)
         {
             var variable = SanitizeName(forEach.VariableName);
-            Line($"for (const {variable} of {Expr(forEach.Collection)}) {{");
+            Line($"{LoopLabelPrefix(forEach.EndBlock)}for (const {variable} of {Expr(forEach.Collection)}) {{");
             _indentLevel++;
 
             var body = forEach.BodyBlock;

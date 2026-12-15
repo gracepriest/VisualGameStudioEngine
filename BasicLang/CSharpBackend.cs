@@ -2621,6 +2621,7 @@ namespace BasicLang.Compiler.CodeGen.CSharp
                 if (loop.ContinueLabelled)
                     EmitBottomTestedCondition(loop);   // ...but a Continue jumps to it
             }
+            EmitLoopContinueLabelIfNeeded(cond);
 
             if (_openBottomTested.Count == 0 || !ReferenceEquals(_openBottomTested.Pop(), loop))
                 throw new InvalidOperationException($"CSharpBackend: bottom-tested loop '{body.Name}' was closed out of order (#227).");
@@ -3538,6 +3539,10 @@ namespace BasicLang.Compiler.CodeGen.CSharp
             instruction is IRAssignment or IRStore or IRFieldStore or IRIndexerStore
             || instruction is IRValue { NamedAfterVariable: true };
 
+        /// <summary>The block a <c>Continue</c> of the While or Do with this body branches to.</summary>
+        private BasicBlock ConditionOf(BasicBlock body) =>
+            IRLoops.Of(_currentFunction).FirstOrDefault(l => ReferenceEquals(l.Body, body))?.Continue;
+
         /// <param name="exitTest">#256: null for <c>while (condition) {</c>. Otherwise the loop's
         /// <c>while (true) {</c> and its condition are already written (<see cref="OpensReentrantLoop"/>)
         /// and this is the <c>break</c> that ends it, written where the <c>while</c> would have been.</param>
@@ -3623,6 +3628,7 @@ namespace BasicLang.Compiler.CodeGen.CSharp
                 _processedBlocks.Add(incBlock);
                 EmitBlockInstructions(incBlock);
             }
+            EmitLoopContinueLabelIfNeeded(ConditionOf(bodyBlock));
 
             Unindent();
             WriteLine("}");
@@ -3871,12 +3877,13 @@ namespace BasicLang.Compiler.CodeGen.CSharp
         /// switch, and it is emitted ONLY in that case so the ordinary loops keep reading as
         /// ordinary loops.</para>
         /// </summary>
-        private void EmitLoopExit(BasicBlock endBlock) => WriteLine(LoopExitStatement(endBlock));
+        private void EmitLoopExit(BasicBlock endBlock, bool leavesInner) =>
+            WriteLine(LoopExitStatement(endBlock, leavesInner));
 
         /// <summary>The statement <see cref="EmitLoopExit"/> writes (and the label it books).</summary>
-        private string LoopExitStatement(BasicBlock endBlock)
+        private string LoopExitStatement(BasicBlock endBlock, bool leavesInner = false)
         {
-            if (_loopSwitchDepths.Count > 0 && _switchDepth > _loopSwitchDepths.Peek())
+            if (leavesInner || (_loopSwitchDepths.Count > 0 && _switchDepth > _loopSwitchDepths.Peek()))
             {
                 _labelledLoopEnds.Add(endBlock);
                 return $"goto {LoopExitLabel(endBlock)};";
@@ -3904,7 +3911,7 @@ namespace BasicLang.Compiler.CodeGen.CSharp
 
             if (_forEachEndBlocks.Contains(target))
             {
-                if (branch.IsLoopExit) EmitLoopExit(target);
+                if (branch.IsLoopExit) EmitLoopExit(target, branch.LeavesInnerLoop);
                 return true;
             }
 
@@ -3912,7 +3919,7 @@ namespace BasicLang.Compiler.CodeGen.CSharp
             // to its end block is always a real exit and needs no flag to prove it.
             if (IsLoopEndBlock(target))
             {
-                EmitLoopExit(target);
+                EmitLoopExit(target, branch.LeavesInnerLoop);
                 return true;
             }
 
@@ -3925,7 +3932,8 @@ namespace BasicLang.Compiler.CodeGen.CSharp
         /// <c>foreach</c>, a <c>while</c>, a <c>do … while</c>. Otherwise the text that must run
         /// next is the LAST thing in the braces, and <c>continue</c> would skip it: a counted For's
         /// step, and the test of a bottom-tested loop written as <c>while (true)</c>. Those get a
-        /// <c>goto</c> to a label on it.
+        /// <c>goto</c> to a label on it. So does a <c>Continue</c> naming a loop that is not the
+        /// innermost: C#'s would act on the inner one.
         /// </summary>
         private bool TryEmitLoopContinue(IRBranch branch)
         {
@@ -3938,15 +3946,30 @@ namespace BasicLang.Compiler.CodeGen.CSharp
                 return true;
             }
 
-            if (IsOpenBottomTestedCondition(target) && _openBottomTested.Peek() is { PlainTest: null } bottom)
+            if (_openBottomTested.FirstOrDefault(l => ReferenceEquals(l.Cond, target)) is { PlainTest: null } bottom)
             {
                 bottom.ContinueLabelled = true;
                 WriteLine($"goto {LoopIncrementLabel(target)};");
                 return true;
             }
 
+            if (branch.LeavesInnerLoop)
+            {
+                _labelledLoopIncs.Add(target);
+                WriteLine($"goto {LoopIncrementLabel(target)};");
+                return true;
+            }
+
             WriteLine("continue;");
             return true;
+        }
+
+        /// <summary>The label a <c>Continue</c> in an inner loop jumps to, written as the last thing
+        /// in the body of the loop it names.</summary>
+        private void EmitLoopContinueLabelIfNeeded(BasicBlock target)
+        {
+            if (target != null && _labelledLoopIncs.Remove(target))
+                WriteLine($"{LoopIncrementLabel(target)}: ;");
         }
 
         /// <summary>Write the <c>goto</c> target for a loop that needed one, after its closing brace.</summary>

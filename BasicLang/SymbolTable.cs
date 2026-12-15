@@ -798,16 +798,6 @@ public class TypeInfo
             return null;
         }
 
-        public Scope GetLoopScope()
-        {
-            if (Kind == ScopeKind.Loop)
-                return this;
-
-            if (Parent != null)
-                return Parent.GetLoopScope();
-
-            return null;
-        }
 
         public override string ToString()
         {

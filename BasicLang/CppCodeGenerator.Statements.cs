@@ -1779,6 +1779,8 @@ namespace BasicLang.Compiler.CodeGen.CPlusPlus
             // A `Continue For` inside a Try (so not at the top of the loop's own region, where
             // EmitRegionEnd writes it): the For Each's end block is where its LOOP ends, and only
             // C++'s own `continue` starts the next element.
+            // Any loop between the two is a While or a Do (a For would take the Continue), and those
+            // are gotos here, so the innermost C++ loop is always the For Each it names.
             var nextElement = branch.IsLoopContinue && _forEachEnds.Contains(branch.Target);
             EmitGoto(branch.Target, nextElement ? "continue;" : null);
         }
@@ -3422,12 +3424,14 @@ namespace BasicLang.Compiler.CodeGen.CPlusPlus
             var region = ComputeInlineRegion(entry, endBlock);
             var savedRegionBlocks = _currentRegionBlocks;
             _currentRegionBlocks = new HashSet<BasicBlock>(region);
+            _openRegions.Add((_currentRegionBlocks, _regionLabelSuffix));
             try
             {
                 EmitInlineRegionBlocks(entry, endBlock, endMode, endLabel, region);
             }
             finally
             {
+                _openRegions.RemoveAt(_openRegions.Count - 1);
                 _currentRegionBlocks = savedRegionBlocks;
             }
         }
