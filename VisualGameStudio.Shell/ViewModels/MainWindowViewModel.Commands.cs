@@ -310,6 +310,12 @@ public partial class MainWindowViewModel : ViewModelBase
 
         if (string.IsNullOrEmpty(filePath)) return;
 
+        await OpenSolutionFileAsync(filePath);
+    }
+
+    /// <summary>Opens a <c>.blsln</c> by path: File ▸ Open Solution, and a solution picked from the recent list.</summary>
+    private async Task OpenSolutionFileAsync(string filePath)
+    {
         try
         {
             SetBusy(true, "Opening solution...");
@@ -605,6 +611,13 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (!string.IsNullOrEmpty(projectPath) && File.Exists(projectPath))
         {
+            // The recent list holds solutions too, and the project loader refuses one, after closing the open project.
+            if (FileExtensions.IsSolutionFile(projectPath))
+            {
+                await OpenSolutionFileAsync(projectPath);
+                return;
+            }
+
             try
             {
                 await _projectService.OpenProjectAsync(projectPath);

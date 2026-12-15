@@ -963,6 +963,60 @@ public class DockFactory : Factory
         };
     }
 
+    /// <summary>
+    /// Builds the default layout again and moves the open document tabs into it, wherever they are now: the main tab
+    /// well, a split, or a floating window. The tabs are MOVED, never closed and reopened, so a document keeps its unsaved
+    /// text and undo history, and nothing raises <see cref="DocumentClosed"/>.
+    /// </summary>
+    public IRootDock ResetToDefaultLayout()
+    {
+        var active = _documentDock?.ActiveDockable;
+        var windows = _rootDock?.Windows?.ToList() ?? new List<IDockWindow>();
+        var tabs = DocumentTabs(_rootDock).Concat(windows.SelectMany(w => DocumentTabs(w.Layout))).Distinct().ToList();
+
+        // ⛔ Out of the old tree before anything in it closes: closing a floating window closes what is still inside it.
+        foreach (var tab in tabs)
+        {
+            RemoveDockable(tab, collapse: false);
+        }
+
+        foreach (var window in windows)
+        {
+            RemoveWindow(window);
+        }
+
+        _isBottomPanelMaximized = false;
+        var root = CreateLayout();
+        InitLayout(root);
+
+        foreach (var tab in tabs)
+        {
+            AddDockable(_documentDock!, tab);
+        }
+
+        if (active == null || !tabs.Contains(active))
+        {
+            active = _documentDock!.ActiveDockable ?? tabs.LastOrDefault();
+        }
+
+        if (active != null)
+        {
+            SetActiveDockable(active);
+            SetFocusedDockable(_documentDock!, active);
+        }
+
+        return root;
+    }
+
+    /// <summary>The editor and web view tabs under <paramref name="dockable"/>, in tab order. Not the Start Page:
+    /// <see cref="CreateLayout"/> makes its own.</summary>
+    private static IEnumerable<IDockable> DocumentTabs(IDockable? dockable) => dockable switch
+    {
+        CodeEditorDocument or WebViewDocument => new[] { dockable },
+        IDock { VisibleDockables: { } children } => children.SelectMany(DocumentTabs),
+        _ => Enumerable.Empty<IDockable>()
+    };
+
     /// <summary>Captures the current layout tree as a serializable DTO (documents excluded).</summary>
     public Core.Models.DockNode? SerializeCurrentLayout()
     {

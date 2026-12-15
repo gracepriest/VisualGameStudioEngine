@@ -1,0 +1,152 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia.Controls;
+using Avalonia.Markup.Xaml.Styling;
+using Avalonia.Threading;
+using Moq;
+using VisualGameStudio.Core.Abstractions.Services;
+using VisualGameStudio.Core.Events;
+using VisualGameStudio.ProjectSystem.Services;
+using VisualGameStudio.Shell;
+using VisualGameStudio.Shell.Dock;
+using VisualGameStudio.Shell.ViewModels;
+using VisualGameStudio.Shell.ViewModels.Documents;
+using DockControl = Dock.Avalonia.Controls.DockControl;
+
+namespace VisualGameStudio.Tests.Shell;
+
+/// <summary>
+/// The REAL <see cref="MainWindowViewModel"/>, built through its own constructor, so a test drives the command a menu
+/// binds and not a copy of it. Every service is a stub unless a test supplies a real one with <see cref="Use"/>; view
+/// models and other concrete dependencies are constructed for real over those same stubs. Nothing reads or writes the
+/// user's profile: settings, recents and workspace state are all stubs. Use it from an <c>[AvaloniaTest]</c>.
+/// </summary>
+internal sealed class MainWindowRig : IDisposable
+{
+    private readonly Dictionary<Type, object> _services = new();
+    private readonly Dictionary<Type, Mock> _mocks = new();
+    private readonly List<StyleInclude> _appStyles = new();
+    private MainWindowViewModel? _shell;
+
+    public MainWindowRig()
+    {
+        Use<IEventAggregator>(new EventAggregator());
+
+        // The four the container builds by hand (ServiceConfiguration). Constructing them starts nothing.
+        Use(new OpenVsxClient());
+        Use(new ClangdInstaller());
+        Use(new LldbDapInstaller());
+        Use(new WebPreviewServer());
+
+        Mock<ISettingsService>().DefaultValue = DefaultValue.Empty;
+
+        Mock<IFileService>().Setup(f => f.ReadFileAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns((string path, CancellationToken _) => File.ReadAllTextAsync(path));
+    }
+
+    /// <summary>The stub behind <typeparamref name="T"/>, for setups and verifications.</summary>
+    public Mock<T> Mock<T>() where T : class
+    {
+        if (!_mocks.TryGetValue(typeof(T), out var mock))
+        {
+            mock = new Mock<T> { DefaultValue = DefaultValue.Mock };
+            _mocks[typeof(T)] = mock;
+            _services[typeof(T)] = mock.Object;
+        }
+
+        return (Mock<T>)mock;
+    }
+
+    /// <summary>Supplies a real service instead of a stub. Call before <see cref="Shell"/> is first read.</summary>
+    public void Use<T>(T service) where T : class => _services[typeof(T)] = service;
+
+    public MainWindowViewModel Shell => _shell ??= (MainWindowViewModel)Resolve(typeof(MainWindowViewModel))!;
+
+    public DockFactory Dock => (DockFactory)Resolve(typeof(DockFactory))!;
+
+    public WelcomeDocumentViewModel StartPage => (WelcomeDocumentViewModel)Resolve(typeof(WelcomeDocumentViewModel))!;
+
+    public List<CodeEditorDocumentViewModel> OpenTabs =>
+        Dock.GetAllDocuments().OfType<CodeEditorDocumentViewModel>().ToList();
+
+    /// <summary>Opens a file through the shell's own file-open route.</summary>
+    public async Task<CodeEditorDocumentViewModel> OpenAsync(string path)
+    {
+        var open = typeof(MainWindowViewModel).GetMethod("OpenFileAsync",
+            BindingFlags.Instance | BindingFlags.NonPublic, new[] { typeof(string) })!;
+        await (Task)open.Invoke(Shell, new object[] { path })!;
+        return OpenTabs.Single(d => string.Equals(d.FilePath, path, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>The main window's document area: the real dock control over the shell's layout, with the real views.</summary>
+    public Window ShowDock()
+    {
+        // ⚠ Styles first: a control looks its theme up once when it is attached, and keeps "none".
+        foreach (var source in new[]
+                 {
+                     "avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml",
+                     "avares://Dock.Avalonia.Themes.Fluent/DockFluentTheme.axaml",
+                     "avares://VisualGameStudio/Resources/Styles/AppStyles.axaml"
+                 })
+        {
+            var style = new StyleInclude(new Uri(source)) { Source = new Uri(source) };
+            Avalonia.Application.Current!.Styles.Add(style);
+            _appStyles.Add(style);
+        }
+
+        var control = new DockControl { DataContext = Shell };
+        control.Bind(DockControl.LayoutProperty, new Avalonia.Data.Binding(nameof(MainWindowViewModel.Layout)));
+        var window = new Window { Width = 1200, Height = 800, Content = control };
+        window.DataTemplates.Add(new ViewLocator());
+        window.Show();
+        Pump(window);
+        return window;
+    }
+
+    public static void Pump(Window window)
+    {
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private object? Resolve(Type type)
+    {
+        if (_services.TryGetValue(type, out var known)) return known;
+
+        if (type.IsInterface)
+        {
+            typeof(MainWindowRig).GetMethod(nameof(Mock))!.MakeGenericMethod(type).Invoke(this, null);
+            return _services[type];
+        }
+
+        // As the container does: the constructor it can satisfy with the most parameters.
+        var ctor = type.GetConstructors().Where(c => c.GetParameters().All(CanSupply)).OrderByDescending(c => c.GetParameters().Length).FirstOrDefault()
+                   ?? throw new InvalidOperationException($"MainWindowRig cannot build {type.FullName}: supply it with Use.");
+        var args = ctor.GetParameters()
+            .Select(p => p.HasDefaultValue && !p.ParameterType.IsInterface ? p.DefaultValue : Resolve(p.ParameterType))
+            .ToArray();
+        return _services[type] = ctor.Invoke(args);
+    }
+
+    private bool CanSupply(System.Reflection.ParameterInfo p) =>
+        p.HasDefaultValue || p.ParameterType.IsInterface || _services.ContainsKey(p.ParameterType) ||
+        (p.ParameterType is { IsClass: true, IsAbstract: false } && p.ParameterType.Namespace!.StartsWith("VisualGameStudio"));
+
+    public void Dispose()
+    {
+        // The headless application is shared by every [AvaloniaTest]; leave it as it was found.
+        foreach (var style in _appStyles) Avalonia.Application.Current?.Styles.Remove(style);
+
+        foreach (var service in _services.Values.OfType<IDisposable>())
+        {
+            try { service.Dispose(); } catch { /* a stub's or a half-used service's teardown is not under test */ }
+        }
+    }
+}

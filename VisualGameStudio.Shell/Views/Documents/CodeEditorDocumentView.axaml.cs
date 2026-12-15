@@ -357,6 +357,14 @@ public partial class CodeEditorDocumentView : UserControl
         // settings event. Re-apply now that the editor is real so the user's values win. Safe to
         // run twice: the method only reads effective values and sets them (idempotent).
         ApplyEditorSettings();
+
+        // A new view over a document that was already open starts at line 1; the document knows where the user was.
+        // After layout, or there is nothing to scroll yet.
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (_subscribedVm is { } vm && (vm.CaretLine, vm.CaretColumn) != (1, 1))
+                MainEditor?.SetCaretPosition(vm.CaretLine, vm.CaretColumn);
+        }, Avalonia.Threading.DispatcherPriority.Loaded);
     }
 
     /// <summary>

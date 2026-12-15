@@ -1853,9 +1853,12 @@ public partial class MainWindowViewModel : ViewModelBase
     /// <summary>
     /// Resets the current project's layout to the default (VS Code's "Reset View Locations"),
     /// keeping open documents. Clears any saved layout so the reset persists.
+    ///
+    /// <para>⛔ Not <see cref="ApplyLayoutAndDocumentsAsync"/>: that closes every document and reopens it from disk, which is
+    /// right for switching projects and would silently discard unsaved edits here.</para>
     /// </summary>
     [RelayCommand]
-    private async Task ResetLayout()
+    private void ResetLayout()
     {
         var project = _projectService.CurrentProject;
         if (project != null)
@@ -1863,14 +1866,18 @@ public partial class MainWindowViewModel : ViewModelBase
             _workspaceStateStore.Clear(project.ProjectDirectory);
         }
 
-        var docs = _dockFactory.GetAllDocuments()
-            .OfType<CodeEditorDocumentViewModel>()
-            .Where(d => !string.IsNullOrEmpty(d.FilePath))
-            .Select(d => new OpenDocumentState { Path = d.FilePath!, CaretLine = d.CaretLine, CaretColumn = d.CaretColumn })
-            .ToList();
-        var activePath = (_dockFactory.GetActiveDocument() as CodeEditorDocumentViewModel)?.FilePath;
+        _restoringLayout = true;
+        try
+        {
+            // Cancel any debounced save that could otherwise fire against the outgoing tree.
+            _layoutSaveCts?.Cancel();
+            Layout = _dockFactory.ResetToDefaultLayout();
+        }
+        finally
+        {
+            _restoringLayout = false;
+        }
 
-        await ApplyLayoutAndDocumentsAsync(null, docs, activePath);
         StatusText = "Layout reset to default";
     }
 
