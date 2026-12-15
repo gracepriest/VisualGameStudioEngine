@@ -10,9 +10,9 @@ namespace VisualGameStudio.Tests.Compiler;
 ///
 /// <para><b>Why not <see cref="FourBackends.RunsOnEveryBackend"/> everywhere.</b> That helper
 /// bundles all FOUR backends into one <c>Assert.Multiple</c> against one expected string — right
-/// for a shape all four agree on, wrong for one where JavaScript's refusal is the DESIGNED
-/// answer (a <c>Char</c> local or a <c>Char</c> literal, BL7004 — JavaScript has no character
-/// type). <see cref="RunOnCSharpCppMsil"/> is the same three-of-four combination with JavaScript
+/// for a shape all four agree on, wrong for one written while JavaScript still refused
+/// <c>Char</c> (a local or a literal, BL7004; it lowers now, pinned by
+/// S1AndS5). <see cref="RunOnCSharpCppMsil"/> is the same three-of-four combination with JavaScript
 /// left out, for exactly those shapes.</para>
 ///
 /// <para>Expected strings below are transcribed from the probes' own <c>.exp</c> files
@@ -157,7 +157,7 @@ public class ForEachOverStringExecutionTests
 
     /// <summary>S5 — `ch = "a"c` inside a Function, counting matches. C#, C++ and MSIL: before
     /// this fix C# was CS0019 (object == char), C++ did not compile, and MSIL compared
-    /// references and printed 0. JavaScript keeps its BL7004 literal refusal (pinned below).</summary>
+    /// references and printed 0. JavaScript has its own test, below.</summary>
     [Test]
     public void S5_CharComparison_OnCSharpCppAndMsil()
         => RunOnCSharpCppMsil(
@@ -173,33 +173,27 @@ public class ForEachOverStringExecutionTests
             "End Sub",
             "3");
 
-    /// <summary>
-    /// The BL7004 refusal text, pinned ONCE for each of its two shapes so a future JavaScript
-    /// Char change is visible here rather than only in a probe matrix. S1's shape (a DECLARED Char
-    /// local) and S5's shape (a bare Char LITERAL, which reaches the generator with no declared
-    /// position at all — <c>JsCapabilityChecker.BannedConstantRejection</c>) are deliberately
-    /// different code paths and get different messages.
-    /// </summary>
+    /// <summary>S1's shape (a DECLARED Char local) and S5's (a bare Char LITERAL) on JavaScript,
+    /// which refused both as BL7004 until Char was lowered there.</summary>
     [Test]
-    public void S1AndS5_JavaScript_KeepTheirDesignedBL7004Refusals()
+    public void S1AndS5_JavaScript_RunACharLocalAndACharLiteral()
     {
         Assert.Multiple(() =>
         {
             Assert.That(
-                Reject(
+                FourBackends.Norm(JavaScriptExecutionTests.RunJs(
                     "Sub Main()\n" +
                     " Dim c As Char\n" +
+                    " Dim s As String = \"\"\n" +
                     " For Each c In \"xyz\"\n" +
-                    "  Console.Write(c)\n" +
+                    "  s = s & c\n" +
                     " Next\n" +
-                    "End Sub"),
-                Is.EqualTo(
-                    "BL7004: 'Char' cannot be lowered to JavaScript — JavaScript has no character " +
-                    "type. Use String. (found as local variable 'c' in Sub 'Main'.)"),
-                "S1 (a declared Char local)");
+                    " Console.WriteLine(s)\n" +
+                    "End Sub")),
+                Is.EqualTo("xyz"), "S1 (a declared Char local)");
 
             Assert.That(
-                Reject(
+                FourBackends.Norm(JavaScriptExecutionTests.RunJs(
                     "Function CountA(s As String) As Integer\n" +
                     " Dim n As Integer = 0\n" +
                     " For Each ch In s\n" +
@@ -209,22 +203,10 @@ public class ForEachOverStringExecutionTests
                     "End Function\n" +
                     "Sub Main()\n" +
                     " Console.WriteLine(CountA(\"banana\"))\n" +
-                    "End Sub"),
-                Is.EqualTo(
-                    "BL7004: the literal 'a' is a Char, which cannot be lowered to JavaScript — " +
-                    "JavaScript has no character type. Use String."),
-                "S5 (a bare Char literal)");
+                    "End Sub")),
+                Is.EqualTo("3"), "S5 (a bare Char literal)");
         });
     }
-
-    private static string Reject(string source)
-    {
-        var module = JsTestSupport.BuildModule(source);
-        var ex = Assert.Throws<ForeignFeatureException>(
-            () => new BasicLang.Compiler.CodeGen.JavaScript.JavaScriptCodeGenerator().Generate(module));
-        return ex!.Message;
-    }
-
     /// <summary>S7 — a String FUNCTION RESULT concatenated back together, on all four backends.
     /// Before this fix MSIL printed garbage (the Char operand of `&amp;` reaching
     /// <c>String::Concat</c> raw); also the killing test for (b2) alongside the C1 repro below.</summary>

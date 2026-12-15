@@ -5,7 +5,7 @@ namespace VisualGameStudio.Tests.ILReader;
 [TestFixture]
 public class ILCppVirtualDispatchTests
 {
-    [Test]
+    [Test, Category("Integration")]
     public void E2E_VirtualDispatch_PrintsOverriddenResult()
     {
         var output = ILCppHarness.CompileAndRun(

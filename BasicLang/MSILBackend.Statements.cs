@@ -1841,7 +1841,7 @@ namespace BasicLang.Compiler.CodeGen.MSIL
             // ITERATION — and the loop head is always inside whatever region encloses it, so the
             // region test below must not see this target at all. Without this arm an `If` inside
             // a loop body branches out of the loop on its first true test.
-            if (IsIterationBranch(trueTarget, out var trueIterationHead))
+            if (IsIterationBranch(trueTarget, out var trueIterationHead) && !IterationHeadIsOutsideRegion(trueTarget))
             {
                 WriteLine($"    brtrue {trueIterationHead}");
                 EmitRegionAwareBranch(falseTarget);
@@ -1886,6 +1886,14 @@ namespace BasicLang.Compiler.CodeGen.MSIL
         }
 
         /// <summary>
+        /// Whether the loop head of the iteration ending at <paramref name="target"/> is OUTSIDE the
+        /// region being emitted: a <c>Continue For</c> in a Try inside the loop. Such an edge must
+        /// <c>leave</c>; every other iteration branch is inside the same region as its head.
+        /// </summary>
+        private bool IterationHeadIsOutsideRegion(BasicBlock target) =>
+            _regionBlocks != null && !ReferenceEquals(_regionBlocks, _foreachRegions.GetValueOrDefault(target));
+
+        /// <summary>
         /// An unconditional transfer to <paramref name="target"/>, spelled the way the CURRENT
         /// region allows: <c>br</c> within the region (or outside any), <c>leave</c> out of a
         /// try/catch, and <c>endfinally</c> out of a finally — where the target is implicit,
@@ -1903,7 +1911,8 @@ namespace BasicLang.Compiler.CodeGen.MSIL
             // is only the next iteration of a loop inside it.
             if (!isLoopExit && IsIterationBranch(target, out var iterationHead))
             {
-                WriteLine($"    br {iterationHead}");
+                if (!IterationHeadIsOutsideRegion(target)) WriteLine($"    br {iterationHead}");
+                else WriteLine(_regionIsFinally ? "    endfinally" : $"    leave {iterationHead}");
                 return;
             }
 
@@ -4381,13 +4390,21 @@ namespace BasicLang.Compiler.CodeGen.MSIL
         {
             var ordered = new List<BasicBlock>();
             var seen = new HashSet<BasicBlock>();
-            Dictionary<BasicBlock, IRLoop> loopByEnd = null;
+            Dictionary<BasicBlock, IRLoop> loopByEnd = null, loopByContinue = null;
             if (stopAtOuterLoopExits && entry?.ParentFunction != null)
-                loopByEnd = IRLoops.ByEnd(IRLoops.Of(entry.ParentFunction));
+            {
+                var loops = IRLoops.Of(entry.ParentFunction);
+                loopByEnd = IRLoops.ByEnd(loops);
+                loopByContinue = IRLoops.ByContinue(loops);
+            }
 
-            // An exit out of a loop whose body this walk has not reached leaves the region.
+            // An Exit or a Continue of a loop whose body this walk has not reached leaves the region.
+            // ⛔ A Continue followed instead goes round the loop and back to the Try being collected:
+            // ExcludedExits then recurses on itself until the compiler overflows its stack.
             bool LeavesThisArm(BasicBlock target) =>
-                loopByEnd != null && loopByEnd.TryGetValue(target, out var exited) && !seen.Contains(exited.Body);
+                loopByEnd != null
+                && ((loopByEnd.TryGetValue(target, out var exited) && !seen.Contains(exited.Body))
+                    || (loopByContinue.TryGetValue(target, out var continued) && !seen.Contains(continued.Body)));
 
             // The ENTRY is exempt from the boundary test. Every arm's own entry block is in the
             // boundary set — that is what stops the try body walking into the catch — so testing
@@ -4421,7 +4438,8 @@ namespace BasicLang.Compiler.CodeGen.MSIL
                 foreach (var successor in block.Successors)
                 {
                     if (nestedArms.Contains(successor)) continue;
-                    if (exit != null && exit.IsLoopExit && ReferenceEquals(exit.Target, successor) && LeavesThisArm(successor))
+                    if (exit != null && (exit.IsLoopExit || exit.IsLoopContinue)
+                        && ReferenceEquals(exit.Target, successor) && LeavesThisArm(successor))
                     {
                         excludedExits?.Add(successor);
                         continue;
@@ -4661,6 +4679,7 @@ namespace BasicLang.Compiler.CodeGen.MSIL
 
             var hadRedirect = _foreachContinueLabels.TryGetValue(forEach.EndBlock, out var previousHead);
             _foreachContinueLabels[forEach.EndBlock] = loopHead;
+            _foreachRegions[forEach.EndBlock] = _regionBlocks;
 
             foreach (var block in blocks)
             {

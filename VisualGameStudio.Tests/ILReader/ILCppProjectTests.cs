@@ -7,7 +7,7 @@ namespace VisualGameStudio.Tests.ILReader;
 [TestFixture]
 public class ILCppProjectTests
 {
-    [Test]
+    [Test, Category("Integration")]
     public void E2E_Project_PrintsCorrectResult()
     {
         // The CLI's IL2CPP project pipeline compiles MSIL -> IL reader -> C++ -> native, so it

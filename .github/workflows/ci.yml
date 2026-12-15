@@ -19,7 +19,12 @@ jobs:
         with:
           dotnet-version: 8.0.x
       - name: Fast subset (Windows)
-        run: dotnet test VisualGameStudio.Tests/VisualGameStudio.Tests.csproj -c Release --filter "TestCategory!=Integration" --nologo -v q
+        run: dotnet test VisualGameStudio.Tests/VisualGameStudio.Tests.csproj -c Release --filter "TestCategory!=Integration" --nologo -v q --logger "console;verbosity=minimal" --logger trx --results-directory TestResults
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-results-windows
+          path: TestResults/*.trx
 
   fast-linux:
     runs-on: ubuntu-latest
@@ -28,8 +33,17 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-      # Native C++ tiers skip on Linux (no MSVC); JS execution tiers need node.
-      - name: Install node
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends nodejs g++ clang++
+      # MSVC-only tiers skip on Linux; the JS execution tiers need node.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # The package is `clang`: apt reads `clang++` as a regex and matches every clang package.
+      - name: Install C++ compilers
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends g++ clang
       - name: Fast subset (Linux)
-        run: dotnet test VisualGameStudio.Tests/VisualGameStudio.Tests.csproj -c Release --filter "TestCategory!=Integration" --nologo -v q
+        run: dotnet test VisualGameStudio.Tests/VisualGameStudio.Tests.csproj -c Release --filter "TestCategory!=Integration" --nologo -v q --logger "console;verbosity=minimal" --logger trx --results-directory TestResults
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-results-linux
+          path: TestResults/*.trx

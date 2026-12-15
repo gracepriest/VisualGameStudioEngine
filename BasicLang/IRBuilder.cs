@@ -5910,8 +5910,9 @@ namespace BasicLang.Compiler.IR
                 throw new Exception($"Continue {node.Kind} outside of loop");
             }
             var loopContext = _loopStack.Peek();
-            // An ordinary branch (not a loop exit) to the loop's continue target.
-            EmitInstruction(new IRBranch(loopContext.ContinueTarget));
+            // Not a loop exit: the CFG is an ordinary iteration end's. The flag is for the
+            // structured backends, which otherwise cannot tell the two apart.
+            EmitInstruction(new IRBranch(loopContext.ContinueTarget) { IsLoopContinue = true });
         }
 
 

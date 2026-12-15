@@ -80,6 +80,13 @@ public static class CppCompile
             catch { /* not on PATH */ }
         }
 
+        return FindMsvc();
+    }
+
+    /// <summary>MSVC via vswhere + vcvars64.bat, in <see cref="FindRunCompiler"/>'s shape; null when
+    /// it is not installed. For code that only MSVC is meant to build.</summary>
+    public static (string exe, string argsTemplate)? FindMsvc()
+    {
         var vswhere = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
             "Microsoft Visual Studio", "Installer", "vswhere.exe");

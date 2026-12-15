@@ -2679,6 +2679,7 @@ namespace BasicLang.Compiler.LSP
                 ("Const", "Constant declaration", "Const ${1:NAME} As ${2:Integer} = ${3:0}"),
                 ("Return", "Return statement", "Return ${1:value}"),
                 ("Exit", "Exit statement", "Exit ${1|For,While,Do,Sub,Function|}"),
+                ("Continue", "Continue statement", "Continue ${1|For,While,Do|}"),
                 ("Try", "Try-Catch block", "Try\n\t$0\nCatch ex As Exception\n\t\nEnd Try"),
                 ("Property", "Property declaration", "Property ${1:Name} As ${2:Integer}\n\tGet\n\t\tReturn ${3:_value}\n\tEnd Get\n\tSet(value As ${2:Integer})\n\t\t${3:_value} = value\n\tEnd Set\nEnd Property"),
 

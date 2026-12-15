@@ -595,6 +595,16 @@ namespace BasicLang.Compiler.IR
         /// </summary>
         public bool IsLoopExit { get; set; }
 
+        /// <summary>
+        /// True when this branch is an explicit <c>Continue For/Do/While</c>, rather than the
+        /// branch that ends an ordinary iteration. Both go to the same block, so a backend that
+        /// uses gotos (C++, MSIL) may ignore this. One that rebuilds structure (C#, JavaScript)
+        /// may not: to it an ordinary iteration's end means "emit nothing, the braces do it",
+        /// and emitting nothing for a <c>Continue</c> inside an <c>If</c> runs the statements
+        /// the user skipped. Set only by <c>IRBuilder.Visit(ContinueStatementNode)</c>.
+        /// </summary>
+        public bool IsLoopContinue { get; set; }
+
         public IRBranch(BasicBlock target)
         {
             Target = target;

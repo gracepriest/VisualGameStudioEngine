@@ -212,6 +212,35 @@ namespace BasicLang.Compiler.CodeGen.JavaScript
         private IRFunction _currentFunction;
 
         /// <summary>
+        /// Opens a labelled block around a loop body when a <c>Continue</c> in it has text left to
+        /// run inside the braces: a counted For's step, or a post-test loop's condition. A JS
+        /// <c>continue</c> would skip that text (the step: an endless loop), so the Continue is
+        /// <c>break label;</c>, which lands right on it. Returns false, and writes nothing, for
+        /// every body with no such Continue.
+        /// </summary>
+        /// <param name="rest">The block holding the text that must still run.</param>
+        private bool OpenContinueBlock(BasicBlock rest)
+        {
+            if (rest == null || _currentFunction?.Blocks == null) return false;
+            if (!_currentFunction.Blocks.Any(b => b.GetTerminator() is IRBranch { IsLoopContinue: true } br && br.Target == rest))
+                return false;
+
+            Line($"{ContinueLabel(rest)}: {{");
+            _indentLevel++;
+            return true;
+        }
+
+        private void CloseContinueBlock()
+        {
+            _indentLevel--;
+            Line("}");
+        }
+
+        /// <summary>Derived from the block name, which IRBuilder makes unique; a JS label is its own namespace.</summary>
+        private static string ContinueLabel(BasicBlock rest) =>
+            "__next_" + new string(rest.Name.Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray());
+
+        /// <summary>
         /// A block is a loop header when it is a loop's condition block. Matched on the
         /// `.cond` SUFFIX — only loops create one.
         ///
@@ -351,9 +380,23 @@ namespace BasicLang.Compiler.CodeGen.JavaScript
             // try the rest of the body runs in (A1).
             OpenIteration(body);
 
+            // A counted For's step follows the labelled block; as a pending merge, the body's own
+            // branch to it emits nothing.
+            var step = FindSibling(header, "inc");
+            var labelled = OpenContinueBlock(step);
+            if (labelled) _pendingMerges.Push(step);
+
             _loopEnds.Push(end);
             EmitStructured(body);
             _loopEnds.Pop();
+
+            if (labelled)
+            {
+                _pendingMerges.Pop();
+                CloseContinueBlock();
+                // Deferred (ADR-0014 A1): CloseIteration writes it, after the finally.
+                if (!_perIter.IsDeferredStep(step)) EmitStructured(step);
+            }
 
             // ADR-0014 A1: the finally that writes the carriers however the body was left, then a
             // counted For's step.
@@ -431,9 +474,9 @@ namespace BasicLang.Compiler.CodeGen.JavaScript
         /// <para>The body's own terminator is the branch to the header; it is pushed as a
         /// pending merge so that branch emits nothing and control simply falls into the
         /// condition. <c>Exit Do</c> branches to the <c>.end</c> block, which is on
-        /// <see cref="_loopEnds"/> and so becomes <c>break</c>. Nothing else targets the header:
-        /// BasicLang has no <c>Continue</c> statement, so a <c>continue</c> that would skip the
-        /// condition instructions cannot arise.</para>
+        /// <see cref="_loopEnds"/> and so becomes <c>break</c>. A <c>Continue Do</c> also branches
+        /// to the header; it leaves a labelled block around the body instead of being a JS
+        /// <c>continue</c>, which would skip the condition (<see cref="OpenContinueBlock"/>).</para>
         /// </summary>
         private void EmitPostTestLoop(BasicBlock body, BasicBlock header)
         {
@@ -470,6 +513,8 @@ namespace BasicLang.Compiler.CodeGen.JavaScript
             _loopEnds.Push(end);
             _pendingMerges.Push(header);
 
+            var labelled = OpenContinueBlock(header);
+
             EmitInstructions(body);
             switch (body.GetTerminator())
             {
@@ -477,6 +522,8 @@ namespace BasicLang.Compiler.CodeGen.JavaScript
                 case IRBranch br: EmitBranch(br); break;
                 case IRSwitch sw: EmitSelectCase(sw); break;
             }
+
+            if (labelled) CloseContinueBlock();
 
             _pendingMerges.Pop();
 
@@ -744,6 +791,17 @@ namespace BasicLang.Compiler.CodeGen.JavaScript
         private void EmitBranch(IRBranch br)
         {
             if (br.Target == null) return;
+
+            // Continue. First: every test below reads its target as an ordinary iteration's end.
+            if (br.IsLoopContinue)
+            {
+                // `continue` re-enters a for-of, or a pre-test loop at its condition. A counted
+                // For's step and a post-test condition are the last text IN the braces, so those
+                // leave the labelled block in front of them instead.
+                var rest = _pendingMerges.Contains(br.Target);
+                Line(rest ? $"break {ContinueLabel(br.Target)};" : "continue;");
+                return;
+            }
 
             // For Each: fall-through and Exit For are the same branch to the same block.
             // IRBranch.IsLoopExit (chip task_4cc381f1) is the ONLY thing that tells them apart

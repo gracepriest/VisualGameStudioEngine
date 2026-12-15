@@ -5,6 +5,8 @@ using System.Reflection.Metadata;
 using System.Reflection.Metadata.Ecma335;
 using System.Reflection.PortableExecutable;
 using System.Text;
+using System.Linq;
+using Cil = System.Reflection.Emit;
 
 namespace BasicLang.Compiler.ILReader
 {
@@ -46,12 +48,9 @@ namespace BasicLang.Compiler.ILReader
     public bool ComponentMode { get; set; }
         private int _indent;
         private byte[] _il;
-    private bool _emitMain;
 
     /// <summary>The C++ return type of the function currently being emitted ("void", "int", …).
-    /// A void <c>ret</c> opcode emits <c>return;</c> only in a void function — <c>int main()</c>
-    /// rejects a bare <c>return;</c> (MSVC C2561) and gets its <c>return 0;</c> appended after
-    /// the body.</summary>
+    /// A <c>ret</c> with nothing on the stack emits <c>return;</c> only in a void function.</summary>
     private string _currentEmittedReturnType = "void";
         private int _localCounter;
         private bool _isInstanceMethod;
@@ -379,6 +378,9 @@ namespace BasicLang.Compiler.ILReader
                     }
                     catch (Exception ex)
                     {
+                        // The rest of this body is missing. Say so in the C++: without this the
+                        // truncated function may well compile.
+                        _sb.AppendLine($"#error \"IL2CPP: {typeName}.{methodName} could not be emitted: {ex.GetType().Name}\"");
                     }
 
                     // Set vtable in constructor for classes with virtual methods
@@ -415,10 +417,8 @@ namespace BasicLang.Compiler.ILReader
             }
             catch (Exception ex)
             {
-                // Deliberately swallowed: a failed type has no method bodies to emit and the
-                // generated C++ should still be returned (the C++ compiler reports it).
-                // Never write diagnostics to a machine-specific path.
-                _ = ex;
+                // The methods after this point are missing; make the C++ compiler say so.
+                _sb.AppendLine($"#error \"IL2CPP: emission stopped early: {ex.GetType().Name}\"");
             }
 
             // Emit vtable instances for classes with virtual methods (after methods are defined).
@@ -436,7 +436,7 @@ namespace BasicLang.Compiler.ILReader
             }
 
             // Emit Main method.
-            byte[] ilBytes = null;
+            string entryCall = null;
             foreach (var th in userTypes)
             {
                 var td = _mr.GetTypeDefinition(th);
@@ -446,124 +446,124 @@ namespace BasicLang.Compiler.ILReader
                     var name = _mr.GetString(md.Name);
                     if (name == "Main" && md.RelativeVirtualAddress != 0)
                     {
-                        _methodBody = peReader.GetMethodBody(md.RelativeVirtualAddress);
-                        ilBytes = _methodBody.GetILBytes();
+                        var sig = md.DecodeSignature(new SimpleTypeProvider(_mr), default);
+                        var args = string.Join(", ", sig.ParameterTypes.Select(_ => "{}"));
+                        entryCall = $"{_mr.GetString(td.Name)}_Main({args})";
+                        if (ILTypeMapper.Map(sig.ReturnType) != "void") entryCall = "return " + entryCall;
                         break;
                     }
                 }
-                if (ilBytes != null) break;
+                if (entryCall != null) break;
             }
 
-            if (ilBytes == null)
+            if (entryCall == null)
             {
                 if (!ComponentMode)
                     throw new InvalidOperationException("Main method not found or has no body.");
                 // Component mode: no entry point needed; skip main() emission.
             }
 
-            _emitMain = ilBytes != null;
-            _il = ilBytes;
-            if (_emitMain)
-            {
-                // Fresh per-function state for the main() emission: the per-method loop above
-                // already emitted M_Main once (with its predeclared locals), and its leftover
-                // _locals/_localTypes/_branchTargets must not bleed into the second emission.
-                _locals.Clear();
-                _localTypes.Clear();
-                _branchTargets.Clear();
-                ParseLocalTypes(_methodBody);
-                IdentifyBranchTargets();
-                PredeclarePrimitiveLocals();
-            }
-
-            // Map method calls: Box.GetX → Box_GetX
-            // (handled in ResolveMethodName via type name)
-
-            if (_emitMain)
+            // The program's Main is already emitted, once, by the per-method loop above; main()
+            // only calls it. It used to be a second COPY of the body, and the copy was wrong
+            // twice: a `ret` in it wrote nothing (a bare `return;` is C2561 in an int function),
+            // so an If's then-arm ran on into its else, and its locals were declared before the
+            // opening brace, as globals.
+            if (entryCall != null)
             {
                 _sb.AppendLine("int main()");
                 _sb.AppendLine("{");
-                _indent = 1;
-                _currentEmittedReturnType = "int";
-
-                // Same primitive-local hoist as the per-method loop: before any goto can
-                // jump over a first-store declaration. Must run after the opening brace.
-                PredeclarePrimitiveLocals();
-
-                try
-                {
-                    EmitMethodBody();
-                }
-                catch (Exception ex)
-                {
-                    // A method body the emitter cannot lower must not kill the whole output:
-                    // the C++ compiler reports whatever is missing. Never write diagnostics
-                    // to a machine-specific path.
-                    _ = ex;
-                }
-
+                _sb.AppendLine($"    {entryCall};");
                 _sb.AppendLine("    return 0;");
                 _sb.AppendLine("}");
             }
             return _sb.ToString();
         }
 
+        /// <summary>Every CIL opcode by its encoding (two-byte ones as 0xFExx) — the runtime's own
+        /// table, so an operand size is never a guess.</summary>
+        private static readonly Dictionary<int, Cil.OpCode> OpCodesByValue = BuildOpCodeTable();
+
+        private static Dictionary<int, Cil.OpCode> BuildOpCodeTable()
+        {
+            var table = new Dictionary<int, Cil.OpCode>();
+            foreach (var field in typeof(Cil.OpCodes).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static))
+                if (field.GetValue(null) is Cil.OpCode op)
+                    table[(ushort)op.Value] = op;
+            return table;
+        }
+
+        /// <summary>
+        /// The opcode at <paramref name="at"/>, where its operand starts, and where the next
+        /// instruction does. ⛔ Every walk over <see cref="_il"/> steps by this. A hand-written
+        /// list of operand sizes missed most of the set, and a missed size does not fail: the
+        /// operand's bytes are read as opcodes, and the rest of the method is garbage that may
+        /// still compile.
+        /// </summary>
+        private (Cil.OpCode Op, int Operand, int Next) Decode(int at)
+        {
+            int key = _il[at], operand = at + 1;
+            if (key == 0xFE) { key = 0xFE00 | _il[at + 1]; operand = at + 2; }
+            if (!OpCodesByValue.TryGetValue(key, out var op))
+                throw new InvalidOperationException($"0x{key:X2} at IL offset {at} is not a CIL opcode.");
+
+            var size = op.OperandType switch
+            {
+                Cil.OperandType.InlineNone => 0,
+                Cil.OperandType.ShortInlineBrTarget or Cil.OperandType.ShortInlineI or Cil.OperandType.ShortInlineVar => 1,
+                Cil.OperandType.InlineVar => 2,
+                Cil.OperandType.InlineI8 or Cil.OperandType.InlineR => 8,
+                Cil.OperandType.InlineSwitch => 4 + 4 * BitConverter.ToInt32(_il, operand),
+                _ => 4,
+            };
+            return (op, operand, operand + size);
+        }
+
+        /// <summary>The offsets the branch at <paramref name="at"/> can jump to; empty for anything
+        /// else, and for <c>leave</c>, which the emitter writes as falling out of the block.</summary>
+        private List<int> BranchTargets(int at)
+        {
+            var (op, operand, next) = Decode(at);
+            var targets = new List<int>();
+            if (op == Cil.OpCodes.Leave || op == Cil.OpCodes.Leave_S) return targets;
+            switch (op.OperandType)
+            {
+                case Cil.OperandType.ShortInlineBrTarget:
+                    targets.Add(next + (sbyte)_il[operand]);
+                    break;
+                case Cil.OperandType.InlineBrTarget:
+                    targets.Add(next + BitConverter.ToInt32(_il, operand));
+                    break;
+                case Cil.OperandType.InlineSwitch:
+                    for (int k = 0, n = BitConverter.ToInt32(_il, operand); k < n; k++)
+                        targets.Add(next + BitConverter.ToInt32(_il, operand + 4 + 4 * k));
+                    break;
+            }
+            return targets;
+        }
+
         private void IdentifyBranchTargets()
         {
-            int i = 0;
-            while (i < _il.Length)
-            {
-                byte op = _il[i++];
-                switch (op)
-                {
-                    case 0x2B: case 0x2C: case 0x2D: case 0x2E: case 0x2F:
-                    case 0x30: case 0x31: case 0x32: case 0x33:
-                        {
-                            sbyte offset = (sbyte)_il[i];
-                            int target = i + 1 + offset;
-                            _branchTargets.Add(target);
-                            i += 1;
-                            break;
-                        }
-                    case 0x38: case 0x39: case 0x3A:
-                        {
-                            int target = BitConverter.ToInt32(_il, i);
-                            int absTarget = i + 4 + target;
-                            _branchTargets.Add(absTarget);
-                            i += 4;
-                            break;
-                        }
-                    case 0x1F: i += 1; break;
-                    case 0x20: i += 4; break;
-                    case 0x21: i += 8; break;
-                    case 0x22: i += 4; break;
-                    case 0x23: i += 8; break;
-                    case 0x72: i += 4; break;
-                    case 0x28: i += 4; break;
-                    case 0x6F: i += 4; break;
-                    case 0x73: i += 4; break;
-                    case 0x7B: i += 4; break;
-                    case 0x7D: i += 4; break;
-                    case 0x7E: i += 4; break;
-                    case 0x80: i += 4; break;
-                    case 0x8C: i += 4; break;
-                    case 0x79: i += 4; break;
-                    case 0x8D: i += 4; break;
-                    case 0x74: i += 4; break;
-                    case 0x75: i += 4; break;
-                    case 0x11: i += 1; break;
-                    case 0x13: i += 1; break;
-                    case 0x14: i += 1; break;
-                    case 0x0E: i += 1; break;
-                    case 0x0F: i += 1; break;
-                    case 0x10: i += 1; break;
-                    case 0xFE:
-                        i += 1; // skip second byte
-                        break;
-                    default:
-                        break;
-                }
-            }
+            for (int at = 0; at < _il.Length; at = Decode(at).Next)
+                _branchTargets.UnionWith(BranchTargets(at));
+        }
+
+        /// <summary>Pop two operands and write <c>if (l op r) goto target;</c>.</summary>
+        private void EmitCompareBranch(string cppOperator, int target)
+        {
+            var right = _stack.Pop();
+            var left = _stack.Pop();
+            Indent();
+            _sb.AppendLine($"if ({left} {cppOperator} {right}) goto label_{target};");
+        }
+
+        private void PushCast(string opening) =>
+            _stack.Push(opening + _stack.Pop() + new string(')', opening.Count(c => c == '(')));
+
+        private void PushBinary(string cppOperator)
+        {
+            var right = _stack.Pop();
+            var left = _stack.Pop();
+            _stack.Push($"({left} {cppOperator} {right})");
         }
 
         private void EmitMethodBody()
@@ -652,6 +652,8 @@ namespace BasicLang.Compiler.ILReader
                     _sb.AppendLine($"label_{i}:;");
                 }
 
+                var opcode = Decode(i);
+                var targets = BranchTargets(i);
                 byte op = _il[i++];
                 switch (op)
                 {
@@ -707,12 +709,11 @@ namespace BasicLang.Compiler.ILReader
                             EmitLocalStore(idx, val);
                             break;
                         }
-                    case 0x14:
-                        {
-                            int idx = _il[i++];
-                            _stack.Push(GetLocal(idx));
-                            break;
-                        }
+                    case 0x12: // ldloca.s
+                        _stack.Push($"&{GetLocal(_il[i])}");
+                        break;
+                    case 0x14: _stack.Push("nullptr"); break; // ldnull
+                    case 0x15: _stack.Push("-1"); break;      // ldc.i4.m1
                     case 0x16: _stack.Push("0"); break;
                     case 0x17: _stack.Push("1"); break;
                     case 0x18: _stack.Push("2"); break;
@@ -1660,9 +1661,19 @@ namespace BasicLang.Compiler.ILReader
                             break;
                         }
 
-                    case 0x67: case 0x68: case 0x69: case 0x6A:
-                    case 0x6B: case 0x6C: case 0x6D: case 0x6E:
-                        break;
+                    // conv.*: dropping one changes the answer (an Integer division where VB divides
+                    // Doubles). The 8- and 16-bit ones leave an int32, as IL does — and as an
+                    // int8_t the value would PRINT as a character.
+                    case 0x67: PushCast("static_cast<int32_t>(static_cast<int8_t>("); break;    // conv.i1
+                    case 0x68: PushCast("static_cast<int32_t>(static_cast<int16_t>("); break;   // conv.i2
+                    case 0x69: PushCast("static_cast<int32_t>("); break;                        // conv.i4
+                    case 0x6A: PushCast("static_cast<int64_t>("); break;                        // conv.i8
+                    case 0x6B: PushCast("static_cast<float>("); break;                          // conv.r4
+                    case 0x6C: PushCast("static_cast<double>("); break;                         // conv.r8
+                    case 0x6D: PushCast("static_cast<uint32_t>("); break;                       // conv.u4
+                    case 0x6E: PushCast("static_cast<uint64_t>("); break;                       // conv.u8
+                    case 0xD1: PushCast("static_cast<int32_t>(static_cast<uint16_t>("); break;  // conv.u2
+                    case 0xD2: PushCast("static_cast<int32_t>(static_cast<uint8_t>("); break;   // conv.u1
 
                     case 0x74: // castclass
                         i += 4;
@@ -1705,8 +1716,7 @@ namespace BasicLang.Compiler.ILReader
                         {
                             // A VOID ret is still a control-flow barrier: emitting nothing here
                             // made the merge label of an If fall through into the else arm —
-                            // "big" AND "small" from `If x > 3 Then` (measured). Only in a void
-                            // function, though: `int main()` rejects a bare `return;` (C2561).
+                            // "big" AND "small" from `If x > 3 Then` (measured).
                             Indent();
                             _sb.AppendLine("return;");
                         }
@@ -1799,12 +1809,47 @@ namespace BasicLang.Compiler.ILReader
                             _stack.Push($"({left} / {right})");
                             break;
                         }
-                    case 0x60: // neg
+                    case 0x5D: PushBinary("%"); break;  // rem
+                    case 0x5F: PushBinary("&"); break;  // and
+                    case 0x60: PushBinary("|"); break;  // or
+                    case 0x61: PushBinary("^"); break;  // xor
+                    case 0x62: PushBinary("<<"); break; // shl
+                    case 0x63: PushBinary(">>"); break; // shr
+                    case 0x65: // neg
                         {
                             string val = _stack.Pop();
-                            _stack.Push($"(-{val})");
+                            _stack.Push($"(-({val}))");
                             break;
                         }
+                    case 0x66: // not
+                        {
+                            string val = _stack.Pop();
+                            _stack.Push($"(~{val})");
+                            break;
+                        }
+
+                    // Compare-and-branch, short and long. The unsigned/unordered forms are
+                    // left to the `#error` below rather than given the signed answer.
+                    case 0x2E: case 0x3B: EmitCompareBranch("==", targets[0]); break; // beq
+                    case 0x2F: case 0x3C: EmitCompareBranch(">=", targets[0]); break; // bge
+                    case 0x30: case 0x3D: EmitCompareBranch(">", targets[0]); break;  // bgt
+                    case 0x31: case 0x3E: EmitCompareBranch("<=", targets[0]); break; // ble
+                    case 0x32: case 0x3F: EmitCompareBranch("<", targets[0]); break;  // blt
+                    case 0x33: case 0x40: EmitCompareBranch("!=", targets[0]); break; // bne.un
+
+                    case 0x45: // switch
+                        {
+                            var subject = _stack.Pop();
+                            for (int k = 0; k < targets.Count; k++)
+                            {
+                                Indent();
+                                _sb.AppendLine($"if ({subject} == {k}) goto label_{targets[k]};");
+                            }
+                            break;
+                        }
+
+                    case 0xDE: // leave.s: like leave, control falls out of the block
+                        break;
                     case 0xFE: // two-byte opcode
                         {
                             byte op2 = _il[i++];
@@ -1837,16 +1882,26 @@ namespace BasicLang.Compiler.ILReader
                                         _sb.AppendLine("throw;");
                                         break;
                                     }
+                                case 0x13: // volatile.
+                                case 0x14: // tail.
+                                case 0x1E: // readonly.
+                                    break;   // prefixes: nothing to write
                                 default:
+                                    _sb.AppendLine($"#error \"IL2CPP: the IL opcode '{opcode.Op.Name}' is not supported\"");
                                     break;
                             }
                             break;
                         }
 
                     default:
-                        // Unknown opcode — skip (spike limitation)
+                        // Refused, in the generated C++, rather than skipped: a skipped opcode
+                        // leaves the stack wrong and a program that builds and answers wrongly.
+                        _sb.AppendLine($"#error \"IL2CPP: the IL opcode '{opcode.Op.Name}' is not supported\"");
                         break;
                 }
+
+                // Whatever an arm above consumed, the next instruction is where the opcode says.
+                i = opcode.Next;
             }
 
             // Close try block if exception regions were present.

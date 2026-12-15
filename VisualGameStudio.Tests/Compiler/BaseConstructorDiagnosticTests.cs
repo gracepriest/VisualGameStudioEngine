@@ -483,7 +483,7 @@ public class BaseConstructorDiagnosticTests
     /// three modes) — closing <c>MsilBaseConstructorTests.AComputedBaseArgument_IsRefused_NotSilentlyZero</c>'s
     /// sibling gap too, as this pin's own old comment predicted.</para>
     /// </summary>
-    [Test]
+    [Test, Category("Integration")] // runs a C++ compiler
     public void ANonLiteralOptionalDefault_RunsOnEveryBackend()
     {
         const string program = """

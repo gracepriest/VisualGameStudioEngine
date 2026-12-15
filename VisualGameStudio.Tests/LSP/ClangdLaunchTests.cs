@@ -113,6 +113,11 @@ public class ClangdLaunchTests
     /// Asserts BOTH fields real clangd sends: the standard <c>capabilities.positionEncoding</c> and
     /// clangd's own top-level <c>offsetEncoding</c>.
     /// <para>
+    /// clangd before 21 does not read <c>general.positionEncodings</c>: it reports neither field and
+    /// uses utf-16, so an absent <c>offsetEncoding</c> is right (GitHub's Windows image has 20.1.8).
+    /// That this client SENDS the pin is <c>CapabilityNegotiationTests</c>' to hold.
+    /// </para>
+    /// <para>
     /// ⚠ This test is <b>not</b> vacuous, and that was verified rather than assumed: adding
     /// <c>--offset-encoding=utf-8</c> to the launch arguments makes real clangd answer utf-8 in
     /// BOTH fields and this fixture fails (the client refuses the handshake outright, so
@@ -142,7 +147,7 @@ public class ClangdLaunchTests
                 Assert.That(caps!.PositionEncoding, Is.EqualTo("utf-16"),
                     "clangd defaults to utf-8 — if this is not utf-16, the general.positionEncodings " +
                     "pin has been weakened and every position on every non-ASCII line is now wrong");
-                Assert.That(caps.OffsetEncoding, Is.EqualTo("utf-16"),
+                Assert.That(caps.OffsetEncoding, Is.Null.Or.EqualTo("utf-16"),
                     "clangd's own offsetEncoding must agree; a stray --offset-encoding flag would " +
                     "override the negotiation the pin won and show up here first");
                 Assert.That(LanguageService.DescribeEncodingMismatch(caps), Is.Null);
