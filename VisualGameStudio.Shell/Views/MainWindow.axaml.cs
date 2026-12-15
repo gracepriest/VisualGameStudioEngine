@@ -51,6 +51,9 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
 
+        // One question about everything unsaved: by default each floating window would be asked before this one.
+        ClosingBehavior = WindowClosingBehavior.OwnerWindowOnly;
+
         DataContextChanged += OnDataContextChanged;
 
         // Auto-save (onWindowChange): saving all dirty documents when the IDE
@@ -76,6 +79,20 @@ public partial class MainWindow : Window
             ScreenReaderService.Instance.Initialize(politeRegion, assertiveRegion);
         }
     }
+
+    /// <summary>The window's X, Alt+F4 and the taskbar: unsaved work is asked about before anything closes.</summary>
+    protected override void OnClosing(WindowClosingEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel vm && !vm.ReadyToExit())
+        {
+            e.Cancel = true;
+            return;
+        }
+
+        base.OnClosing(e);
+    }
+
+    private void OnExitRequested(object? sender, EventArgs e) => Close();
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
@@ -116,6 +133,7 @@ public partial class MainWindow : Window
             _subscribedVm.ZoomLevelChanged -= OnZoomLevelChanged;
             _subscribedVm.CompareViewRequested -= OnCompareViewRequested;
             _subscribedVm.CompareWithClipboardRequested -= OnCompareWithClipboardRequested;
+            _subscribedVm.ExitRequested -= OnExitRequested;
             _subscribedVm = null;
         }
 
@@ -130,6 +148,7 @@ public partial class MainWindow : Window
             vm.ZoomLevelChanged += OnZoomLevelChanged;
             vm.CompareViewRequested += OnCompareViewRequested;
             vm.CompareWithClipboardRequested += OnCompareWithClipboardRequested;
+            vm.ExitRequested += OnExitRequested;
             _subscribedVm = vm;
 
             // Reflect the current debug state on the status bar class (in case the VM is

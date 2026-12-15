@@ -290,23 +290,28 @@ public partial class MainWindowViewModel : ViewModelBase
     /// </summary>
     private async Task<bool> OpenProjectFileAsync(string projectPath)
     {
-        if (!await ConfirmProjectSwitchAsync()) return false;
+        if (!await ConfirmUnsavedAsync(UnsavedDocuments(), includeProject: true, "opening another project")) return false;
 
         await _projectService.OpenProjectAsync(projectPath);
         return true;
     }
 
+    /// <summary>The documents with unsaved edits, wherever their tabs are.</summary>
+    private List<CodeEditorDocumentViewModel> UnsavedDocuments() => _openDocuments.Values.Where(d => d.IsDirty).ToList();
+
     /// <summary>
-    /// Offers to save unsaved work before another project opens. True only when the user said no, or said yes and
-    /// everything really is saved: closing the question with its X answers <see cref="DialogResult.None"/>.
+    /// Offers to save unsaved work that <paramref name="action"/> would lose. True only when there is none, the user said
+    /// no, or the user said yes and everything really is saved. Closing the question with its X answers
+    /// <see cref="DialogResult.None"/>, which means "do nothing" and not "go ahead".
     /// </summary>
-    private async Task<bool> ConfirmProjectSwitchAsync()
+    private async Task<bool> ConfirmUnsavedAsync(
+        IReadOnlyList<CodeEditorDocumentViewModel> unsaved, bool includeProject, string action)
     {
-        var unsaved = _openDocuments.Values.Where(d => d.IsDirty).ToList();
-        if (unsaved.Count == 0 && !_projectService.HasUnsavedChanges) return true;
+        bool ProjectIsUnsaved() => includeProject && _projectService.HasUnsavedChanges;
+        if (unsaved.Count == 0 && !ProjectIsUnsaved()) return true;
 
         var answer = await _dialogService.ShowMessageAsync("Unsaved Changes",
-            $"Save changes to {DescribeUnsaved(unsaved)} before opening another project?",
+            $"Save changes to {DescribeUnsaved(unsaved)} before {action}?",
             DialogButtons.YesNoCancel, DialogIcon.Question);
         if (answer == DialogResult.No) return true;
         if (answer != DialogResult.Yes) return false;
@@ -314,24 +319,25 @@ public partial class MainWindowViewModel : ViewModelBase
         var reason = "";
         try
         {
-            // An untitled document's path is a bare name: saving it plainly would write into the IDE's working folder.
-            foreach (var untitled in unsaved.Where(d => !Path.IsPathRooted(d.FilePath)))
+            foreach (var document in unsaved)
             {
-                if (!await SaveDocumentAsAsync(untitled)) return false;
+                // An untitled document's path is a bare name: saving it plainly would write into the IDE's working folder.
+                if (Path.IsPathRooted(document.FilePath)) await SaveDocumentCoreAsync(document);
+                else if (!await SaveDocumentAsAsync(document)) return false;
             }
 
-            await SaveAllAsync();
+            if (ProjectIsUnsaved()) await _projectService.SaveProjectAsync();
         }
         catch (Exception ex)
         {
             reason = $" {ex.Message}";
         }
 
-        unsaved = _openDocuments.Values.Where(d => d.IsDirty).ToList();
-        if (unsaved.Count == 0 && !_projectService.HasUnsavedChanges) return true;
+        var left = unsaved.Where(d => d.IsDirty).ToList();
+        if (left.Count == 0 && !ProjectIsUnsaved()) return true;
 
         await _dialogService.ShowMessageAsync("Unsaved Changes",
-            $"Could not save {DescribeUnsaved(unsaved)}, so the project was not opened.{reason}",
+            $"Could not save {DescribeUnsaved(left)}, so nothing was closed.{reason}",
             DialogButtons.Ok, DialogIcon.Error);
         return false;
     }
@@ -348,13 +354,8 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (_projectService.CurrentProject != null)
         {
-            if (_projectService.HasUnsavedChanges)
-            {
-                var result = await _dialogService.ShowMessageAsync("Close Project",
-                    "Save changes before closing?", DialogButtons.YesNoCancel, DialogIcon.Question);
-                if (result == DialogResult.Cancel) return;
-                if (result == DialogResult.Yes) await SaveAllAsync();
-            }
+            // The open files stay open, so only the project file can be lost.
+            if (!await ConfirmUnsavedAsync(Array.Empty<CodeEditorDocumentViewModel>(), includeProject: true, "closing the project")) return;
 
             await _projectService.CloseProjectAsync();
             Title = "Visual Game Studio";
@@ -500,21 +501,16 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (!_solutionService.HasSolution) return;
 
-        // Check for unsaved changes
-        var unsavedDocs = _openDocuments.Values.Where(d => d.IsDirty).ToList();
-        if (unsavedDocs.Any())
-        {
-            var result = await _dialogService.ShowMessageAsync("Close Solution",
-                "Save changes before closing?", DialogButtons.YesNoCancel, DialogIcon.Question);
-            if (result == DialogResult.Cancel) return;
-            if (result == DialogResult.Yes) await SaveAllAsync();
-        }
+        if (!await ConfirmUnsavedAsync(UnsavedDocuments(), includeProject: false, "closing the solution")) return;
 
         // Close all open documents
-        foreach (var doc in _openDocuments.Values.ToList())
+        _dockFactory.CloseWithoutAsking(() =>
         {
-            _dockFactory.CloseActiveDocument();
-        }
+            foreach (var doc in _openDocuments.Values.ToList())
+            {
+                _dockFactory.CloseActiveDocument();
+            }
+        });
         _openDocuments.Clear();
 
         await _solutionService.CloseSolutionAsync();

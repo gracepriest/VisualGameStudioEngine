@@ -86,7 +86,20 @@ internal sealed class MainWindowRig : IDisposable
     /// <summary>The main window's document area: the real dock control over the shell's layout, with the real views.</summary>
     public Window ShowDock()
     {
-        // ⚠ Styles first: a control looks its theme up once when it is attached, and keeps "none".
+        UseTheme();
+        var control = new DockControl { DataContext = Shell };
+        control.Bind(DockControl.LayoutProperty, new Avalonia.Data.Binding(nameof(MainWindowViewModel.Layout)));
+        var window = new Window { Width = 1200, Height = 800, Content = control };
+        window.DataTemplates.Add(new ViewLocator());
+        window.Show();
+        Pump(window);
+        return window;
+    }
+
+    /// <summary>The application's styles. ⚠ Before a control is created: it looks its theme up once when it is attached,
+    /// and keeps "none".</summary>
+    public void UseTheme()
+    {
         foreach (var source in new[]
                  {
                      "avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml",
@@ -98,14 +111,6 @@ internal sealed class MainWindowRig : IDisposable
             Avalonia.Application.Current!.Styles.Add(style);
             _appStyles.Add(style);
         }
-
-        var control = new DockControl { DataContext = Shell };
-        control.Bind(DockControl.LayoutProperty, new Avalonia.Data.Binding(nameof(MainWindowViewModel.Layout)));
-        var window = new Window { Width = 1200, Height = 800, Content = control };
-        window.DataTemplates.Add(new ViewLocator());
-        window.Show();
-        Pump(window);
-        return window;
     }
 
     public static void Pump(Window window)

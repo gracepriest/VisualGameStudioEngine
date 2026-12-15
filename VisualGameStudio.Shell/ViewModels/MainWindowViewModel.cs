@@ -560,6 +560,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         // Subscribe to document close event
         SubscribeToDocumentClose();
+        AskBeforeLosingUnsavedWork();
 
         // Auto-save (onFocusChange): switching document tabs counts as an editor
         // focus change in VS Code semantics.
@@ -1284,6 +1285,25 @@ public partial class MainWindowViewModel : ViewModelBase
     /// (<c>FormHandlerGestureTests.ClosingTheTabThroughTheDockFactory_StopsAQueuedGesture</c>).
     /// </summary>
     private void SubscribeToDocumentClose() => _dockFactory.DocumentClosed += OnDocumentClosed;
+
+    /// <summary>Closing a tab or a floating window with unsaved files in it asks first.</summary>
+    private void AskBeforeLosingUnsavedWork() =>
+        _dockFactory.ConfirmClose = documents => ConfirmUnsavedAsync(documents, includeProject: false, "closing");
+
+    /// <summary>The main window closes itself on this, and the application ends with it.</summary>
+    public event EventHandler? ExitRequested;
+
+    /// <summary>
+    /// For anything about to take the IDE down: the main window's X, or Windows signing out. False means stop;
+    /// the question is on screen, and the IDE exits by itself if the answer allows it.
+    /// </summary>
+    public bool ReadyToExit()
+    {
+        if (_dockFactory.CloseIsConfirmed || (!UnsavedDocuments().Any() && !_projectService.HasUnsavedChanges)) return true;
+
+        if (ExitCommand.CanExecute(null)) ExitCommand.Execute(null);
+        return false;
+    }
 
     private void OnDocumentClosed(object? sender, string filePath)
     {
@@ -3535,28 +3555,20 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private async Task ExitAsync()
     {
-        // Check for unsaved changes
-        var unsavedDocs = _openDocuments.Values.Where(d => d.IsDirty).ToList();
-        if (unsavedDocs.Any() || _projectService.HasUnsavedChanges)
-        {
-            var result = await _dialogService.ShowMessageAsync(
-                "Unsaved Changes",
-                "You have unsaved changes. Save before exiting?",
-                DialogButtons.YesNoCancel,
-                DialogIcon.Question);
+        if (!await ConfirmUnsavedAsync(UnsavedDocuments(), includeProject: true, "exiting")) return;
 
-            if (result == DialogResult.Cancel) return;
-            if (result == DialogResult.Yes)
+        _dockFactory.CloseWithoutAsking(() =>
+        {
+            ExitRequested?.Invoke(this, EventArgs.Empty);
+
+            // The application ends with its last window. ⛔ Not Shutdown(): it skips ShutdownRequested, which saves the
+            // layout and stops the language servers (App).
+            if (Avalonia.Application.Current?.ApplicationLifetime is
+                Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime { Windows.Count: > 0 } lifetime)
             {
-                await SaveAllAsync();
+                lifetime.TryShutdown();
             }
-        }
-
-        if (Avalonia.Application.Current?.ApplicationLifetime is
-            Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime lifetime)
-        {
-            lifetime.Shutdown();
-        }
+        });
     }
 
     partial void OnCurrentConfigurationChanged(string value)

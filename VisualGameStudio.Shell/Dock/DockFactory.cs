@@ -432,7 +432,7 @@ public class DockFactory : Factory
             // renders (the global Loaded hook also covers it, but this stamps it at creation time).
             [nameof(IDockWindow)] = () =>
             {
-                var hostWindow = new global::Dock.Avalonia.Controls.HostWindow();
+                var hostWindow = new FloatingWindow(this);
                 ThemeManager.Register(hostWindow);
                 return hostWindow;
             }
@@ -514,8 +514,100 @@ public class DockFactory : Factory
         }
     }
 
+    /// <summary>
+    /// Asks about unsaved documents that are about to close. True lets them close, saved or not. Without it nothing asks.
+    /// </summary>
+    public Func<IReadOnlyList<CodeEditorDocumentViewModel>, Task<bool>>? ConfirmClose { get; set; }
+
+    /// <summary>True while a close that has already been answered runs: nothing may ask a second time.</summary>
+    public bool CloseIsConfirmed { get; private set; }
+
+    private readonly List<(object Closing, CodeEditorDocumentViewModel[] Unsaved, Action Close)> _closeRequests = new();
+    private bool _asking;
+
+    /// <summary>Runs a close the user has already answered for.</summary>
+    public void CloseWithoutAsking(Action close)
+    {
+        var outer = CloseIsConfirmed;
+        CloseIsConfirmed = true;
+        try
+        {
+            close();
+        }
+        finally
+        {
+            CloseIsConfirmed = outer;
+        }
+    }
+
+    /// <summary>
+    /// Holds a close back when it would take unsaved documents with it, and runs <paramref name="close"/> later if the
+    /// user agrees. Requests made by one gesture share one question: the tab menu's Close All closes tab by tab.
+    /// </summary>
+    private bool MustAskFirst(object closing, IEnumerable<IDockable?> contents, Action close)
+    {
+        if (CloseIsConfirmed || ConfirmClose == null) return false;
+
+        var unsaved = contents.SelectMany(DocumentTabs).OfType<CodeEditorDocument>()
+            .Select(tab => tab.ViewModel).OfType<CodeEditorDocumentViewModel>()
+            .Where(document => document.IsDirty).ToArray();
+        if (unsaved.Length == 0) return false;
+
+        if (_closeRequests.All(request => request.Closing != closing))
+        {
+            _closeRequests.Add((closing, unsaved, close));
+            if (!_asking) _ = AskAndCloseAsync();
+        }
+
+        return true;
+    }
+
+    private async Task AskAndCloseAsync()
+    {
+        _asking = true;
+        try
+        {
+            // Let the gesture finish first: it may reach more tabs.
+            await Task.Yield();
+
+            while (_closeRequests.Count > 0)
+            {
+                var asked = _closeRequests.ToArray();
+                var agreed = await ConfirmClose!(asked.SelectMany(request => request.Unsaved).Distinct().ToList());
+                _closeRequests.RemoveAll(request => asked.Any(a => a.Closing == request.Closing));
+                if (!agreed) continue;
+
+                CloseWithoutAsking(() =>
+                {
+                    foreach (var request in asked) request.Close();
+                });
+            }
+        }
+        finally
+        {
+            _closeRequests.Clear();
+            _asking = false;
+        }
+    }
+
+    /// <summary>
+    /// Whether a floating window may close now. A window torn off another one closes with it and is asked first, so it
+    /// answers for both.
+    /// </summary>
+    internal bool MayClose(FloatingWindow window, bool withItsOwner)
+    {
+        if (withItsOwner && window.Owner is FloatingWindow owner) window = owner;
+
+        return !MustAskFirst(window, Contents(window), window.Close);
+
+        static IEnumerable<IDockable?> Contents(FloatingWindow w) =>
+            w.OwnedWindows.OfType<FloatingWindow>().SelectMany(Contents).Prepend(w.Window?.Layout);
+    }
+
     public override void CloseDockable(IDockable dockable)
     {
+        if (MustAskFirst(dockable, new[] { dockable }, () => CloseDockable(dockable))) return;
+
         // Fire DocumentClosed event before closing if it's a code editor document
         if (dockable is CodeEditorDocument editorDoc && editorDoc.ViewModel?.FilePath != null)
         {
