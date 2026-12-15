@@ -658,6 +658,28 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
+    /// <summary>The style in use, for the View menu's check marks.</summary>
+    public string IdeStyleId => StyleManager.Current.Id;
+
+    [RelayCommand]
+    private void SetIdeStyle(string? id)
+    {
+        var style = IdeStyle.FromId(id);
+        StyleManager.Apply(style);
+        _settingsService?.Set(StyleManager.SettingKey, style.Id, SettingsScope.User);
+        StatusText = $"IDE style: {style.DisplayName}";
+    }
+
+    [RelayCommand]
+    private async Task OpenIdeStyleAsync()
+    {
+        if (App.MainWindow == null) return;
+        var styles = IdeStyle.All;
+        var selected = await _dialogService.ShowListSelectionAsync(
+            "IDE Style", "Select a style:", styles.Select(s => s.DisplayName).ToList());
+        if (selected >= 0 && selected < styles.Count) SetIdeStyle(styles[selected].Id);
+    }
+
     private async Task ImportVsCodeThemeAsync()
     {
         try

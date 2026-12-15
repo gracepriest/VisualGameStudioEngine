@@ -561,6 +561,9 @@ public partial class MainWindowViewModel : ViewModelBase
         // Subscribe to document close event
         SubscribeToDocumentClose();
 
+        // The View menu's check marks follow the style, whoever changes it (the menu, the palette or Settings).
+        StyleManager.StyleChanged += (_, _) => OnPropertyChanged(nameof(IdeStyleId));
+
         // Auto-save (onFocusChange): switching document tabs counts as an editor
         // focus change in VS Code semantics.
         _dockFactory.ActiveDockableChanged += OnActiveDockableChangedForAutoSave;
