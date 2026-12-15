@@ -3581,12 +3581,21 @@ namespace BasicLang.Compiler.CodeGen.MSIL
                 GenerateBasicBlock(successor, visited);
             }
 
-            // #226 / ADR-0014 A1: where an Exit inside a Try in this block leaves it, see
-            // ExcludedExits. Nothing for a block with no such Try.
-            foreach (var nested in block.Instructions.OfType<IRTryCatch>())
-                foreach (var escaped in ExcludedExits(nested))
+            // #226 / ADR-0014 A1: where an Exit inside a Try or a For Each in this block leaves it,
+            // see ExcludedExits. Nothing for a block with neither.
+            foreach (var instruction in block.Instructions)
+            {
+                var escapes = instruction switch
+                {
+                    IRTryCatch nested => ExcludedExits(nested),
+                    IRForEach loop => ExcludedExits(loop),
+                    _ => null,
+                };
+                if (escapes == null) continue;
+                foreach (var escaped in escapes)
                     if (!visited.Contains(escaped))
                         GenerateBasicBlock(escaped, visited);
+            }
         }
 
         /// <summary>

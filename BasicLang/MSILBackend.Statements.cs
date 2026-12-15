@@ -4381,7 +4381,7 @@ namespace BasicLang.Compiler.CodeGen.MSIL
         /// which <see cref="EmitRegionAwareBranch"/> spells <c>leave</c>. An exit is inside the body
         /// of the loop it leaves, so for a loop nested INSIDE the arm its body block has already been
         /// walked, and its exit is followed as before (ADR-0014's <see cref="IRLoops.BodyRegion"/>
-        /// uses the same rule). A For Each body's own walk keeps the old behaviour.
+        /// uses the same rule). A For Each body's own walk stops at them too.
         /// </param>
         /// <param name="excludedExits">Collects the exits <paramref name="stopAtOuterLoopExits"/>
         /// left unfollowed (see <see cref="ExcludedExits"/>).</param>
@@ -4491,6 +4491,17 @@ namespace BasicLang.Compiler.CodeGen.MSIL
             if (tryCatch.FinallyBlock != null)
                 CollectRegionBlocks(tryCatch.FinallyBlock, boundaries, stopAtOuterLoopExits: true, excludedExits: excluded);
             return excluded.Distinct().Where(b => !boundaries.Contains(b)).ToList();
+        }
+
+        /// <summary>The same for a For Each: where an <c>Exit</c> or <c>Continue</c> in its body goes
+        /// when it names a loop that encloses this one.</summary>
+        private List<BasicBlock> ExcludedExits(IRForEach forEach)
+        {
+            var excluded = new List<BasicBlock>();
+            if (forEach?.BodyBlock != null)
+                CollectRegionBlocks(forEach.BodyBlock, new HashSet<BasicBlock> { forEach.EndBlock },
+                    stopAtOuterLoopExits: true, excludedExits: excluded);
+            return excluded;
         }
 
         /// <summary>
@@ -4671,8 +4682,10 @@ namespace BasicLang.Compiler.CodeGen.MSIL
         /// </summary>
         private void EmitForEachBody(IRForEach forEach, int varIndex, string loopHead)
         {
+            // An Exit or Continue of a loop that encloses this one is not followed: its target is
+            // that loop's text (ExcludedExits).
             var blocks = CollectRegionBlocks(
-                forEach.BodyBlock, new HashSet<BasicBlock> { forEach.EndBlock });
+                forEach.BodyBlock, new HashSet<BasicBlock> { forEach.EndBlock }, stopAtOuterLoopExits: true);
 
             var hadName = _localIndices.TryGetValue(forEach.VariableName, out var previousIndex);
             _localIndices[forEach.VariableName] = varIndex;

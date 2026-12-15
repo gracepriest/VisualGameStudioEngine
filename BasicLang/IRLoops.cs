@@ -115,6 +115,14 @@ namespace BasicLang.Compiler.IR
             return byEnd;
         }
 
+        /// <summary>Each loop by the blocks an <c>Exit</c> or a <c>Continue</c> of it branches to.</summary>
+        public static Dictionary<BasicBlock, IRLoop> ByJumpTarget(IReadOnlyCollection<IRLoop> loops)
+        {
+            var byTarget = ByEnd(loops);
+            foreach (var (target, loop) in ByContinue(loops)) byTarget.TryAdd(target, loop);
+            return byTarget;
+        }
+
         /// <summary>
         /// Each loop by the block a <c>Continue</c> branches to: its continue block, or — where
         /// <see cref="ClosureLowering"/> has wrapped the body in a per-iteration Try (ADR-0014 A1) —
@@ -134,12 +142,13 @@ namespace BasicLang.Compiler.IR
 
         /// <summary>
         /// The blocks of <paramref name="loop"/>'s body: everything reachable from its body block
-        /// without passing its continue block or its end, and without following an <c>Exit</c> out of
-        /// a loop that ENCLOSES it (an <c>Exit Do</c> inside a For inside a Do leaves both). An exit is
-        /// inside the body of the loop it leaves, so when that loop is nested in this one its body
-        /// block has already been reached by the time the exit is.
+        /// without passing its continue block or its end, and without following an <c>Exit</c> or a
+        /// <c>Continue</c> of a loop that ENCLOSES it (an <c>Exit Do</c> inside a For inside a Do
+        /// leaves both). Such a jump is inside the body of the loop it names, so when that loop is
+        /// nested in this one its body block has already been reached by the time the jump is.
         /// </summary>
-        public static HashSet<BasicBlock> BodyRegion(IRLoop loop, IReadOnlyDictionary<BasicBlock, IRLoop> byEnd)
+        /// <param name="byJumpTarget"><see cref="ByJumpTarget"/> of the function's loops.</param>
+        public static HashSet<BasicBlock> BodyRegion(IRLoop loop, IReadOnlyDictionary<BasicBlock, IRLoop> byJumpTarget)
         {
             var region = new HashSet<BasicBlock>(ReferenceEqualityComparer.Instance);
             var stack = new Stack<BasicBlock>();
@@ -148,11 +157,11 @@ namespace BasicLang.Compiler.IR
             {
                 var b = stack.Pop();
                 if (b == null || ReferenceEquals(b, loop.Continue) || ReferenceEquals(b, loop.End) || !region.Add(b)) continue;
-                var exit = b.GetTerminator() as IRBranch;
+                var jump = b.GetTerminator() as IRBranch;
                 foreach (var s in ControlFlowGraph.SuccessorsOf(b))
                 {
-                    if (exit != null && exit.IsLoopExit && ReferenceEquals(exit.Target, s)
-                        && byEnd.TryGetValue(s, out var left) && !ReferenceEquals(left, loop) && !region.Contains(left.Body))
+                    if (jump != null && (jump.IsLoopExit || jump.IsLoopContinue) && ReferenceEquals(jump.Target, s)
+                        && byJumpTarget.TryGetValue(s, out var left) && !ReferenceEquals(left, loop) && !region.Contains(left.Body))
                         continue;
                     stack.Push(s);
                 }
@@ -216,14 +225,14 @@ namespace BasicLang.Compiler.IR
             if (OptimizationPass.LambdaReferences(function).Count == 0) return result;
 
             var loops = Of(function);
-            Dictionary<BasicBlock, IRLoop> byEnd = null;
+            Dictionary<BasicBlock, IRLoop> byJumpTarget = null;
             foreach (var loop in loops)
             {
                 var perIter = loop.Body.BodyLocals
                     .Where(v => v?.Name != null && IsCaptured(module, function, v.Name)).ToList();
                 if (perIter.Count == 0) continue;
-                byEnd ??= ByEnd(loops);
-                result.Add((loop, BodyRegion(loop, byEnd), perIter));
+                byJumpTarget ??= ByJumpTarget(loops);
+                result.Add((loop, BodyRegion(loop, byJumpTarget), perIter));
             }
             return result;
         }

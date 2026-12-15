@@ -1244,6 +1244,7 @@ namespace BasicLang.Compiler.CodeGen.CSharp
 
             // ADR-0014 A1: the finally that writes the carriers, however the body was left.
             CloseIteration(forEach.BodyBlock);
+            EmitLoopContinueLabelIfNeeded(forEach.EndBlock);
 
             Unindent();
             WriteLine("}");

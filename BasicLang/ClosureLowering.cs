@@ -1343,36 +1343,19 @@ namespace BasicLang.Compiler.IR
                                 ctx.CatchVars[clause.VariableName] = null;   // conflicting types: refused if captured
                             else ctx.CatchVars.TryAdd(clause.VariableName, type);
                         }
-                    if (inst is IRForEach fe && fe.BodyBlock != null)
-                        ctx.Loops.Add((fe, LoopRegion(fe)));
+
                 }
 
                 var loops = IRLoops.Of(g);
-                var byEnd = IRLoops.ByEnd(loops);
+                var byJumpTarget = IRLoops.ByJumpTarget(loops);
                 foreach (var loop in loops)
-                    ctx.AllLoops.Add((loop, loop.ForEach != null
-                        ? ctx.Loops.First(l => ReferenceEquals(l.Loop, loop.ForEach)).Region
-                        : IRLoops.BodyRegion(loop, byEnd)));
+                {
+                    var region = IRLoops.BodyRegion(loop, byJumpTarget);
+                    ctx.AllLoops.Add((loop, region));
+                    if (loop.ForEach != null) ctx.Loops.Add((loop.ForEach, region));
+                }
             }
 
-            /// <summary>
-            /// The blocks a For Each's body runs: everything reachable from its body block without
-            /// passing its continuation — the same walk <c>MSILCodeGenerator.EmitForEachBody</c>
-            /// emits the body from, so the two agree on which blocks are "inside the loop".
-            /// </summary>
-            private static HashSet<BasicBlock> LoopRegion(IRForEach fe)
-            {
-                var region = new HashSet<BasicBlock>(ReferenceEqualityComparer.Instance);
-                var stack = new Stack<BasicBlock>();
-                stack.Push(fe.BodyBlock);
-                while (stack.Count > 0)
-                {
-                    var b = stack.Pop();
-                    if (b == null || ReferenceEquals(b, fe.EndBlock) || !region.Add(b)) continue;
-                    foreach (var s in ControlFlowGraph.SuccessorsOf(b)) stack.Push(s);
-                }
-                return region;
-            }
 
             private bool IsDeclaringLoop(FunctionContext ctx, IRForEach fe) =>
                 !string.IsNullOrEmpty(fe.VariableName)
