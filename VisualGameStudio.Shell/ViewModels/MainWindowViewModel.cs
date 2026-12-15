@@ -1960,7 +1960,8 @@ public partial class MainWindowViewModel : ViewModelBase
             if (!string.Equals(_projectService.CurrentProject?.FilePath, projectPath,
                     StringComparison.OrdinalIgnoreCase))
             {
-                await _projectService.OpenProjectAsync(projectPath);
+                // Building another project means opening it. If the user keeps what is open, there is nothing to build.
+                if (!await OpenProjectFileAsync(projectPath)) return;
             }
 
             await BuildAsync();
@@ -2354,8 +2355,8 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             try
             {
-                await _projectService.OpenProjectAsync(result.ProjectPath);
-                StatusText = $"Project created: {Path.GetFileNameWithoutExtension(result.ProjectPath)}";
+                var opened = await OpenProjectFileAsync(result.ProjectPath);
+                StatusText = $"Project created{(opened ? "" : ", not opened")}: {Path.GetFileNameWithoutExtension(result.ProjectPath)}";
             }
             catch (Exception ex)
             {
@@ -2383,7 +2384,7 @@ public partial class MainWindowViewModel : ViewModelBase
         try
         {
             SetBusy(true, "Opening project...");
-            await _projectService.OpenProjectAsync(filePath);
+            await OpenProjectFileAsync(filePath);
         }
         catch (Exception ex)
         {
