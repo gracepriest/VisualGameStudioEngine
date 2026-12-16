@@ -526,7 +526,7 @@ public static class ThemeManager
             // Task 1.6 surface keys — kept in sync so imported VS Code themes can retint and
             // cleanly release editor/accent/muted/overlay/activity-bar/semantic surfaces.
             "IdeEditorBg", "IdeAccent", "IdeFgMuted", "IdeFgSubtle", "IdeOverlayBg",
-            "IdeActivityBarBg", "IdeActivityBarFg",
+            "IdeActivityBarBg", "IdeActivityBarFg", "IdeIconLine",
             "IdeWarningBg", "IdeWarningBorder", "IdeWarningFg",
             "IdeSuccessBg", "IdeSuccessBorder", "IdeSuccessFg",
             "IdeErrorBg", "IdeErrorBorder", "IdeErrorFg",

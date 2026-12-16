@@ -8,6 +8,9 @@
   <!-- ========== DARK THEME ========== -->
   <Styles.Resources>
     <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://VisualGameStudio/Resources/Icons/IdeIcons.axaml"/>
+      </ResourceDictionary.MergedDictionaries>
       <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Dark">
           <SolidColorBrush x:Key="IdeBg" Color="#1E1E1E"/>
@@ -43,6 +46,7 @@
           <SolidColorBrush x:Key="IdeOverlayBg" Color="#E8252526"/>
           <SolidColorBrush x:Key="IdeActivityBarBg" Color="#333333"/>
           <SolidColorBrush x:Key="IdeActivityBarFg" Color="#CCCCCC"/>
+          <SolidColorBrush x:Key="IdeIconLine" Color="#D0D0D0"/>
           <SolidColorBrush x:Key="IdeWarningBg" Color="#3D2C1E"/>
           <SolidColorBrush x:Key="IdeWarningBorder" Color="#A67C52"/>
           <SolidColorBrush x:Key="IdeWarningFg" Color="#CCA700"/>
@@ -89,6 +93,7 @@
           <SolidColorBrush x:Key="IdeOverlayBg" Color="#E8F6F6F6"/>
           <SolidColorBrush x:Key="IdeActivityBarBg" Color="#2C2C2C"/>
           <SolidColorBrush x:Key="IdeActivityBarFg" Color="#FFFFFF"/>
+          <SolidColorBrush x:Key="IdeIconLine" Color="#333333"/>
           <SolidColorBrush x:Key="IdeWarningBg" Color="#FFF8E1"/>
           <SolidColorBrush x:Key="IdeWarningBorder" Color="#E6C200"/>
           <SolidColorBrush x:Key="IdeWarningFg" Color="#7A5D00"/>
@@ -141,6 +146,7 @@
           <SolidColorBrush x:Key="IdeOverlayBg" Color="#000000"/>
           <SolidColorBrush x:Key="IdeActivityBarBg" Color="#000000"/>
           <SolidColorBrush x:Key="IdeActivityBarFg" Color="#FFFFFF"/>
+          <SolidColorBrush x:Key="IdeIconLine" Color="#FFFFFF"/>
           <SolidColorBrush x:Key="IdeWarningBg" Color="#000000"/>
           <SolidColorBrush x:Key="IdeWarningBorder" Color="#FFFF00"/>
           <SolidColorBrush x:Key="IdeWarningFg" Color="#FFFF00"/>
@@ -187,6 +193,7 @@
           <SolidColorBrush x:Key="IdeOverlayBg" Color="#F5D4D0C8"/>
           <SolidColorBrush x:Key="IdeActivityBarBg" Color="#2C2C2C"/>
           <SolidColorBrush x:Key="IdeActivityBarFg" Color="#FFFFFF"/>
+          <SolidColorBrush x:Key="IdeIconLine" Color="#333333"/>
           <SolidColorBrush x:Key="IdeWarningBg" Color="#FFF8E1"/>
           <SolidColorBrush x:Key="IdeWarningBorder" Color="#B59A00"/>
           <SolidColorBrush x:Key="IdeWarningFg" Color="#5C4600"/>
@@ -240,6 +247,7 @@
           <SolidColorBrush x:Key="IdeOverlayBg" Color="#F53B3C40"/>
           <SolidColorBrush x:Key="IdeActivityBarBg" Color="#2A2B2F"/>
           <SolidColorBrush x:Key="IdeActivityBarFg" Color="#E4E4E4"/>
+          <SolidColorBrush x:Key="IdeIconLine" Color="#D0D0D0"/>
           <SolidColorBrush x:Key="IdeWarningBg" Color="#3D2C1E"/>
           <SolidColorBrush x:Key="IdeWarningBorder" Color="#A67C52"/>
           <SolidColorBrush x:Key="IdeWarningFg" Color="#E0B84A"/>

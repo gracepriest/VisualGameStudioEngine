@@ -267,12 +267,25 @@ public partial class MainWindowViewModel : ViewModelBase
     /// <summary>Status bar visibility, including Zen mode's forced hide.</summary>
     public bool IsStatusBarVisible => ShowStatusBar && !IsZenMode;
 
+    /// <summary>The text toolbar. Modern only.</summary>
+    public bool IsModernToolbarVisible => !StyleManager.Current.IsCompact && !IsZenMode;
+
+    /// <summary>The icon toolbars every 6.0-flavoured style shares.</summary>
+    public bool IsClassicToolbarVisible => StyleManager.Current.IsCompact && !IsZenMode;
+
+    private void NotifyToolbarVisibility()
+    {
+        OnPropertyChanged(nameof(IsModernToolbarVisible));
+        OnPropertyChanged(nameof(IsClassicToolbarVisible));
+    }
+
     partial void OnShowMenuBarChanged(bool value) => OnPropertyChanged(nameof(IsMenuBarVisible));
     partial void OnShowStatusBarChanged(bool value) => OnPropertyChanged(nameof(IsStatusBarVisible));
     partial void OnIsZenModeChanged(bool value)
     {
         OnPropertyChanged(nameof(IsMenuBarVisible));
         OnPropertyChanged(nameof(IsStatusBarVisible));
+        NotifyToolbarVisibility();
     }
 
     // ── Activity Bar Badge Counts ──
@@ -561,8 +574,12 @@ public partial class MainWindowViewModel : ViewModelBase
         // Subscribe to document close event
         SubscribeToDocumentClose();
 
-        // The View menu's check marks follow the style, whoever changes it (the menu, the palette or Settings).
-        StyleManager.StyleChanged += (_, _) => OnPropertyChanged(nameof(IdeStyleId));
+        // The View menu's check marks and the toolbar follow the style, whoever changes it (the menu, the palette or Settings).
+        StyleManager.StyleChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(IdeStyleId));
+            NotifyToolbarVisibility();
+        };
 
         // Auto-save (onFocusChange): switching document tabs counts as an editor
         // focus change in VS Code semantics.
