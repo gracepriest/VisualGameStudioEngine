@@ -23,7 +23,7 @@ public static class EditorTheme
     public static bool IsHighContrast { get; private set; }
 
     /// <summary>
-    /// Gets whether a custom VS Code theme is currently active (overriding built-in colors).
+    /// Gets whether custom colors (a VS Code theme's, or the IDE's classic look) override the built-in ones.
     /// </summary>
     public static bool IsCustomTheme { get; private set; }
 

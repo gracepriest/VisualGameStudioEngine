@@ -186,7 +186,10 @@ public static class ThemeManager
 
         // Update editor colors (Editor project doesn't reference Shell,
         // so we bridge via the static EditorTheme class)
-        EditorTheme.SetTheme(IsDark, IsHighContrast);
+        if (StyleManager.Current.Skin == IdeSkin.Bevel && !IsHighContrast)
+            ClassicEditorColors.Apply(IsDark);
+        else
+            EditorTheme.SetTheme(IsDark, IsHighContrast);
 
         if (raiseEvent)
         {
