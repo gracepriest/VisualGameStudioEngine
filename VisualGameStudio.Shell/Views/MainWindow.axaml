@@ -602,9 +602,7 @@
 
       <!-- Activity Bar (VS Code-style icon strip with badges). Strip stays dark in Light
            (IdeActivityBarBg Light == #2C2C2C, by design) and goes true black in HC.
-           The dimmed rest-state icon color (#808080, in the activityBarButton style) and
-           the green Debug glyph (#89D185) are left literal — they read correctly on the
-           always-dark bar and are not dark-identical to IdeActivityBarFg. -->
+           The icons' colours are chosen for a dark bar (see IdeIcons.axaml). -->
       <Border Grid.Column="0" Background="{DynamicResource IdeActivityBarBg}" Width="48"
               IsVisible="{Binding !IsZenMode}"
               AutomationProperties.Name="Activity Bar">
@@ -616,8 +614,7 @@
                   ToolTip.Tip="Explorer"
                   AutomationProperties.Name="Explorer">
             <Panel>
-              <TextBlock Text="&#x1F4C1;" FontSize="20"
-                         HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              <Image Source="{DynamicResource IconFolder}"/>
             </Panel>
           </Button>
 
@@ -627,8 +624,7 @@
                   ToolTip.Tip="Search"
                   AutomationProperties.Name="Search">
             <Panel>
-              <TextBlock Text="&#x1F50D;" FontSize="18"
-                         HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              <Image Source="{DynamicResource IconSearch}"/>
             </Panel>
           </Button>
 
@@ -638,9 +634,7 @@
                   ToolTip.Tip="Source Control"
                   AutomationProperties.Name="Source Control">
             <Panel>
-              <TextBlock Text="&#x2442;" FontSize="22"
-                         HorizontalAlignment="Center" VerticalAlignment="Center"
-                         Foreground="{DynamicResource IdeActivityBarFg}"/>
+              <Image Source="{DynamicResource IconGit}"/>
               <controls:BadgeControl Count="{Binding SourceControlBadgeCount}"
                                      Kind="Info"
                                      HorizontalAlignment="Right"
@@ -655,9 +649,7 @@
                   ToolTip.Tip="Run and Debug"
                   AutomationProperties.Name="Run and Debug">
             <Panel>
-              <TextBlock Text="&#x25B6;" FontSize="18"
-                         HorizontalAlignment="Center" VerticalAlignment="Center"
-                         Foreground="#89D185"/>
+              <Image Source="{DynamicResource IconDebug}"/>
             </Panel>
           </Button>
 
@@ -667,8 +659,7 @@
                   ToolTip.Tip="Problems"
                   AutomationProperties.Name="Problems">
             <Panel>
-              <TextBlock Text="&#x26A0;" FontSize="18"
-                         HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              <Image Source="{DynamicResource IconProblems}"/>
               <controls:BadgeControl Count="{Binding ProblemsBadgeCount}"
                                      Kind="Error"
                                      HorizontalAlignment="Right"
@@ -683,9 +674,7 @@
                   ToolTip.Tip="Extensions"
                   AutomationProperties.Name="Extensions">
             <Panel>
-              <TextBlock Text="&#x2B29;" FontSize="22"
-                         HorizontalAlignment="Center" VerticalAlignment="Center"
-                         Foreground="{DynamicResource IdeActivityBarFg}"/>
+              <Image Source="{DynamicResource IconExtensions}"/>
               <controls:BadgeControl Count="{Binding ExtensionsBadgeCount}"
                                      Kind="Info"
                                      HorizontalAlignment="Right"

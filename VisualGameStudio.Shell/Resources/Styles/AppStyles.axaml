@@ -396,6 +396,11 @@
     <Setter Property="Padding" Value="8,4"/>
   </Style>
 
+  <!-- quiet: a header in the panel's own colour. -->
+  <Style Selector="Border.panelHeader.quiet">
+    <Setter Property="Background" Value="{DynamicResource IdePanelBg}"/>
+  </Style>
+
   <!-- sectionTitle: a heading inside a panel. A panelTitle only repeats the panel's name, so the compact style hides it. -->
   <Style Selector="TextBlock.panelTitle, TextBlock.sectionTitle">
     <Setter Property="FontSize" Value="12"/>
@@ -638,6 +643,15 @@
     <Setter Property="Foreground" Value="#808080"/>
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="CornerRadius" Value="0"/>
+  </Style>
+
+  <Style Selector="Button.activityBarButton Image">
+    <Setter Property="Width" Value="24"/>
+    <Setter Property="Height" Value="24"/>
+    <Setter Property="Opacity" Value="0.8"/>
+  </Style>
+  <Style Selector="Button.activityBarButton:pointerover Image">
+    <Setter Property="Opacity" Value="1"/>
   </Style>
 
   <Style Selector="Button.activityBarButton:pointerover">

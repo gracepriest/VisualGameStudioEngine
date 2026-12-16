@@ -10,12 +10,12 @@
 
   <DockPanel>
     <!-- Header -->
-    <Border DockPanel.Dock="Top" Background="{DynamicResource IdePanelBg}" Padding="8,4">
+    <Border DockPanel.Dock="Top" Classes="panelHeader quiet">
       <Grid ColumnDefinitions="Auto,*,Auto,Auto">
         <TextBlock Grid.Column="0"
                    Text="Timeline"
-                   Foreground="{DynamicResource IdeFg}"
-                   FontWeight="SemiBold"
+                   Classes="panelTitle"
+                   FontSize="14"
                    VerticalAlignment="Center"/>
         <TextBlock Grid.Column="1"
                    Text="{Binding FileName, StringFormat='- {0}'}"
