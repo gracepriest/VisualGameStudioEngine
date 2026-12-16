@@ -83,7 +83,7 @@
 
     <!-- Buttons -->
     <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,16,0,0">
-      <Button Content="Add" Command="{Binding AddCommand}" IsDefault="True"/>
+      <Button Content="Add" Command="{Binding AddCommand}" Classes="ownColors" IsDefault="True"/>
       <Button Content="Cancel" Command="{Binding CancelCommand}" Classes="cancel" IsCancel="True"/>
     </StackPanel>
   </Grid>

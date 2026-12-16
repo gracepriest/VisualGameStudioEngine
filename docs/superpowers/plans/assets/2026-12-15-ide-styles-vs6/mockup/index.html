@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>IDE look directions</title>
+<meta name="claude:search" content="Clickable mockups of a desktop code editor in three visual directions: a faithful Visual Basic 6 layout, a Visual C++ 6 workbench, and a modern editor with a classic finish. Switch direction, code or form view, and light or dark; try Quick Open, split editors and the side bar views. Grey bevelled chrome on a teal desktop.">
+<link rel="stylesheet" href="mock.css">
+</head>
+<body>
+<header>
+ <h1>Three looks for the IDE</h1>
+ <div class="ctl">
+  <div class="seg" id="dirs" role="group" aria-label="Direction"></div>
+  <div class="seg" id="views" role="group" aria-label="What is open"></div>
+  <div class="seg" id="shade" role="group" aria-label="Light or dark"></div>
+ </div>
+</header>
+<div id="say"></div>
+<div class="stage"><div id="fit"><div id="ide"></div></div></div>
+<section class="foot">
+ <h2>The same in all three</h2>
+ <div class="cols">
+  <p><b>Works like VS Code</b>Quick Open, command palette, tabs, split editors, side bar views and a bottom panel. Click “Go to file or command” in the toolbar for Quick Open, and the split button next to it for two editors.</p>
+  <p><b>Feels like 6.0</b>Classic menus, dense icon toolbars, docked tool windows with caption bars, small text and tight rows.</p>
+  <p><b>Sample content</b>The project, files and output shown here are made up.</p>
+ </div>
+</section>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+<script src="mock.js"></script>
+</body>
+</html>

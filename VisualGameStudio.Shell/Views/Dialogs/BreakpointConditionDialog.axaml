@@ -157,7 +157,7 @@
     <!-- Buttons -->
     <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,12,0,0">
       <Button Content="Clear" Command="{Binding ClearConditionCommand}" Classes="clear" ToolTip.Tip="Remove all conditions"/>
-      <Button Content="OK" Command="{Binding SetConditionCommand}" IsDefault="True"/>
+      <Button Content="OK" Command="{Binding SetConditionCommand}" Classes="ownColors" IsDefault="True"/>
       <Button Content="Cancel" Command="{Binding CancelCommand}" Classes="cancel" IsCancel="True"/>
     </StackPanel>
   </Grid>

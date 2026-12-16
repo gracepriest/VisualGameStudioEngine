@@ -1134,6 +1134,9 @@ public class SettingsService : ISettingsService, IDisposable
             {
                 Prop("workbench.colorTheme", SettingsPropertyType.String, "Color Theme", "Dark", "Specifies the overall color theme.",
                     enumVals: new[] { "Dark", "Light", "High Contrast" }),
+                // ⚠ Same ids as IdeStyle.All (this project cannot see the Shell): StyleSettingTests pins the pair.
+                Prop("workbench.style", SettingsPropertyType.String, "IDE Style", "modern", "Controls how the IDE looks. The color theme is a separate setting.",
+                    enumVals: new[] { "modern", "workbench6" }),
                 Prop("workbench.iconTheme", SettingsPropertyType.String, "Icon Theme", "default", "Specifies the file icon theme.",
                     enumVals: new[] { "default", "minimal", "none" }),
                 Prop("workbench.startupEditor", SettingsPropertyType.String, "Startup Editor", "welcomePage", "Controls which editor is shown at startup when no project session is restored.",

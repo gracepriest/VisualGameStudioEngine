@@ -171,6 +171,7 @@ public static class KeyboardShortcutRegistry
         // ---- Tools / Preferences ----
         P("Tools", "Settings...", "SettingsCommand", ""),
         P("Tools", "Color Theme...", "OpenColorThemeCommand", ""),
+        P("Tools", "IDE Style...", "OpenIdeStyleCommand", ""),
     };
 
     /// <summary>All entries — real key bindings first, then palette/menu-only commands.</summary>

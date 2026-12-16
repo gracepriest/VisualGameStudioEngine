@@ -261,6 +261,18 @@
           <MenuItem Header="Error _List" Command="{Binding FocusErrorListCommand}" InputGesture="Ctrl+5"/>
           <MenuItem Header="_Variables" Command="{Binding FocusVariablesCommand}" InputGesture="Ctrl+0"/>
         </MenuItem>
+        <MenuItem Header="IDE _Style">
+          <MenuItem Header="_Modern" Command="{Binding SetIdeStyleCommand}" CommandParameter="modern">
+            <MenuItem.Icon>
+              <CheckBox IsChecked="{Binding IdeStyleId, Mode=OneWay, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=modern}" IsHitTestVisible="False" BorderThickness="0" Padding="0" MinWidth="0"/>
+            </MenuItem.Icon>
+          </MenuItem>
+          <MenuItem Header="_Workbench 6" Command="{Binding SetIdeStyleCommand}" CommandParameter="workbench6">
+            <MenuItem.Icon>
+              <CheckBox IsChecked="{Binding IdeStyleId, Mode=OneWay, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=workbench6}" IsHitTestVisible="False" BorderThickness="0" Padding="0" MinWidth="0"/>
+            </MenuItem.Icon>
+          </MenuItem>
+        </MenuItem>
         <!-- Appearance -->
         <MenuItem Header="_Appearance">
           <MenuItem Header="Show _Whitespace" Command="{Binding ToggleWhitespaceCommand}" InputGesture="Ctrl+Shift+W">
