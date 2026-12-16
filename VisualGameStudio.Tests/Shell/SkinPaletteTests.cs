@@ -69,7 +69,8 @@ public class SkinPaletteTests
             if (!File.Exists(file)) continue;
             var styles = XDocument.Load(file).Root!.Elements().ToList();
             var include = styles.FindIndex(e => e.Attribute("Source")?.Value.EndsWith("SkinStyles.axaml") == true);
-            var firstHighContrast = styles.FindIndex(e => e.Attribute("Selector")?.Value.StartsWith("Window.highContrast") == true);
+            var firstHighContrast = styles.FindIndex(e => e.Attribute("Selector")?.Value.Contains(".highContrast") == true);
+            Assert.That(firstHighContrast, Is.GreaterThan(0), "precondition: the High Contrast rules were found");
             Assert.That(include, Is.InRange(0, firstHighContrast));
             return;
         }
