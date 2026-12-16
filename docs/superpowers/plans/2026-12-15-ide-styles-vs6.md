@@ -845,6 +845,7 @@ Ships: Workbench 6 looks like the mockup from the menu bar down to the status ba
 - VS Code writes see-through colours as #RRGGBBAA. Read theme colours with `EditorTheme.TryParseVsCodeColor`, never `Color.Parse`.
 - Not changed, for Phase 8: Modern in the Light theme still gets the server's dark-theme colours (pale names on white), and a fresh start in it gets the dark syntax colours until the theme is switched (`UpdateForTheme` does not set `_isRegistered`).
 - For Phase 6: the File menu, the command palette and the Start Page name Ctrl+Shift+N and Ctrl+Shift+O, which nothing binds. The classic toolbar's tooltips leave them out.
+
 **Task 2.1: `IdeIcons.axaml`.** One 16×16 `DrawingImage` per command icon, drawn from the shapes in `assets/…/mockup/mock.js` (dictionary `I`). Line colours come from a brush that follows the theme, so dark works without a second set. ⛔ Nothing copied from Visual Studio.
 *Test:* every icon key used in AXAML exists; every icon renders something in light and dark (not blank, two icons are never identical).
 
