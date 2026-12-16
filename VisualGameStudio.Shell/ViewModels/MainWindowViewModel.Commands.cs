@@ -106,7 +106,7 @@ public partial class MainWindowViewModel : ViewModelBase
         var projectFiles = Directory.GetFiles(folderPath, "*.blproj", SearchOption.TopDirectoryOnly);
         if (projectFiles.Length > 0)
         {
-            await _projectService.OpenProjectAsync(projectFiles[0]);
+            await OpenProjectFileAsync(projectFiles[0]);
         }
         else
         {
@@ -222,9 +222,16 @@ public partial class MainWindowViewModel : ViewModelBase
         var activeDoc = _dockFactory.GetActiveDocument() as CodeEditorDocumentViewModel;
         if (activeDoc == null) return;
 
+        await SaveDocumentAsAsync(activeDoc);
+    }
+
+    /// <summary>Asks where to save <paramref name="document"/> and saves it there. False when the user cancels.</summary>
+    private async Task<bool> SaveDocumentAsAsync(CodeEditorDocumentViewModel document)
+    {
         var filePath = await _dialogService.ShowSaveFileDialogAsync(new FileDialogOptions
         {
             Title = "Save As",
+            InitialFileName = Path.GetFileName(document.FilePath),
             Filters = new List<FileDialogFilter>
             {
                 new("BasicLang Files", "bas", "bl"),
@@ -234,14 +241,14 @@ public partial class MainWindowViewModel : ViewModelBase
 
         if (!string.IsNullOrEmpty(filePath))
         {
-            await _fileService.WriteFileAsync(filePath, activeDoc.Text);
-            var oldPath = activeDoc.FilePath;
-            activeDoc.FilePath = filePath;
-            activeDoc.IsDirty = false;
+            await _fileService.WriteFileAsync(filePath, document.Text);
+            var oldPath = document.FilePath;
+            document.FilePath = filePath;
+            document.IsDirty = false;
 
             // KNOWN GAP (deferred past Phase 3a): the editor's folding is not re-routed after a
             // cross-language Save-As. Changing FilePath here does NOT re-derive
-            // activeDoc.LanguageService, and even if it did, the control caches the service via
+            // document.LanguageService, and even if it did, the control caches the service via
             // SetLanguageService (called once on DataContext bind, no property observer), so a
             // .bas -> .cpp Save-As leaves folding on the stale server. Only FOLDING is affected —
             // the VM's per-feature handlers re-route live via GetFor(document.FilePath) on every
@@ -261,11 +268,14 @@ public partial class MainWindowViewModel : ViewModelBase
                     _lastActiveEditorFilePath = filePath;
                 }
             }
-            _openDocuments[filePath] = activeDoc;
-            RegisterDocumentForAutoSave(activeDoc, filePath);
+            _openDocuments[filePath] = document;
+            RegisterDocumentForAutoSave(document, filePath);
 
             StatusText = $"Saved as: {Path.GetFileName(filePath)}";
+            return true;
         }
+
+        return false;
     }
 
     [RelayCommand]
@@ -274,18 +284,78 @@ public partial class MainWindowViewModel : ViewModelBase
         _dockFactory.CloseActiveDocument();
     }
 
+    /// <summary>
+    /// The one way the shell opens a project. Opening one replaces the open documents and drops the current project, so
+    /// unsaved work is asked about first. False when the user kept what is open; nothing has changed then.
+    /// </summary>
+    private async Task<bool> OpenProjectFileAsync(string projectPath)
+    {
+        if (!await ConfirmUnsavedAsync(UnsavedDocuments(), includeProject: true, "opening another project")) return false;
+
+        await _projectService.OpenProjectAsync(projectPath);
+        return true;
+    }
+
+    /// <summary>The documents with unsaved edits, wherever their tabs are.</summary>
+    private List<CodeEditorDocumentViewModel> UnsavedDocuments() => _openDocuments.Values.Where(d => d.IsDirty).ToList();
+
+    /// <summary>
+    /// Offers to save unsaved work that <paramref name="action"/> would lose. True only when there is none, the user said
+    /// no, or the user said yes and everything really is saved. Closing the question with its X answers
+    /// <see cref="DialogResult.None"/>, which means "do nothing" and not "go ahead".
+    /// </summary>
+    private async Task<bool> ConfirmUnsavedAsync(
+        IReadOnlyList<CodeEditorDocumentViewModel> unsaved, bool includeProject, string action)
+    {
+        bool ProjectIsUnsaved() => includeProject && _projectService.HasUnsavedChanges;
+        if (unsaved.Count == 0 && !ProjectIsUnsaved()) return true;
+
+        var answer = await _dialogService.ShowMessageAsync("Unsaved Changes",
+            $"Save changes to {DescribeUnsaved(unsaved)} before {action}?",
+            DialogButtons.YesNoCancel, DialogIcon.Question);
+        if (answer == DialogResult.No) return true;
+        if (answer != DialogResult.Yes) return false;
+
+        var reason = "";
+        try
+        {
+            foreach (var document in unsaved)
+            {
+                // An untitled document's path is a bare name: saving it plainly would write into the IDE's working folder.
+                if (Path.IsPathRooted(document.FilePath)) await SaveDocumentCoreAsync(document);
+                else if (!await SaveDocumentAsAsync(document)) return false;
+            }
+
+            if (ProjectIsUnsaved()) await _projectService.SaveProjectAsync();
+        }
+        catch (Exception ex)
+        {
+            reason = $" {ex.Message}";
+        }
+
+        var left = unsaved.Where(d => d.IsDirty).ToList();
+        if (left.Count == 0 && !ProjectIsUnsaved()) return true;
+
+        await _dialogService.ShowMessageAsync("Unsaved Changes",
+            $"Could not save {DescribeUnsaved(left)}, so nothing was closed.{reason}",
+            DialogButtons.Ok, DialogIcon.Error);
+        return false;
+    }
+
+    private static string DescribeUnsaved(IReadOnlyList<CodeEditorDocumentViewModel> documents) => documents.Count switch
+    {
+        0 => "the project file",
+        1 => Path.GetFileName(documents[0].FilePath) ?? "1 file",
+        _ => $"{documents.Count} files"
+    };
+
     [RelayCommand]
     private async Task CloseProjectAsync()
     {
         if (_projectService.CurrentProject != null)
         {
-            if (_projectService.HasUnsavedChanges)
-            {
-                var result = await _dialogService.ShowMessageAsync("Close Project",
-                    "Save changes before closing?", DialogButtons.YesNoCancel, DialogIcon.Question);
-                if (result == DialogResult.Cancel) return;
-                if (result == DialogResult.Yes) await SaveAllAsync();
-            }
+            // The open files stay open, so only the project file can be lost.
+            if (!await ConfirmUnsavedAsync(Array.Empty<CodeEditorDocumentViewModel>(), includeProject: true, "closing the project")) return;
 
             await _projectService.CloseProjectAsync();
             Title = "Visual Game Studio";
@@ -310,6 +380,12 @@ public partial class MainWindowViewModel : ViewModelBase
 
         if (string.IsNullOrEmpty(filePath)) return;
 
+        await OpenSolutionFileAsync(filePath);
+    }
+
+    /// <summary>Opens a <c>.blsln</c> by path: File ▸ Open Solution, and a solution picked from the recent list.</summary>
+    private async Task OpenSolutionFileAsync(string filePath)
+    {
         try
         {
             SetBusy(true, "Opening solution...");
@@ -425,21 +501,16 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (!_solutionService.HasSolution) return;
 
-        // Check for unsaved changes
-        var unsavedDocs = _openDocuments.Values.Where(d => d.IsDirty).ToList();
-        if (unsavedDocs.Any())
-        {
-            var result = await _dialogService.ShowMessageAsync("Close Solution",
-                "Save changes before closing?", DialogButtons.YesNoCancel, DialogIcon.Question);
-            if (result == DialogResult.Cancel) return;
-            if (result == DialogResult.Yes) await SaveAllAsync();
-        }
+        if (!await ConfirmUnsavedAsync(UnsavedDocuments(), includeProject: false, "closing the solution")) return;
 
         // Close all open documents
-        foreach (var doc in _openDocuments.Values.ToList())
+        _dockFactory.CloseWithoutAsking(() =>
         {
-            _dockFactory.CloseActiveDocument();
-        }
+            foreach (var doc in _openDocuments.Values.ToList())
+            {
+                _dockFactory.CloseActiveDocument();
+            }
+        });
         _openDocuments.Clear();
 
         await _solutionService.CloseSolutionAsync();
@@ -605,9 +676,16 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (!string.IsNullOrEmpty(projectPath) && File.Exists(projectPath))
         {
+            // The recent list holds solutions too, and the project loader refuses one, after closing the open project.
+            if (FileExtensions.IsSolutionFile(projectPath))
+            {
+                await OpenSolutionFileAsync(projectPath);
+                return;
+            }
+
             try
             {
-                await _projectService.OpenProjectAsync(projectPath);
+                await OpenProjectFileAsync(projectPath);
             }
             catch (Exception ex)
             {

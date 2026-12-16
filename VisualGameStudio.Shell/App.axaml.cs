@@ -135,6 +135,14 @@ public partial class App : Application
             // then dispose the DI container so singleton services run their teardown.
             desktop.ShutdownRequested += (s, e) =>
             {
+                // Windows signing out comes straight here, before any window is asked. Nothing below may run until the
+                // IDE really is going: it disposes the services.
+                if (!mainViewModel.ReadyToExit())
+                {
+                    e.Cancel = true;
+                    return;
+                }
+
                 try { mainViewModel.FlushWorkspaceStateForShutdown(); }
                 catch (Exception ex) { LogCrash("SHUTDOWN_SAVE", ex); }
 
