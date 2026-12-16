@@ -36,9 +36,13 @@ public static class SkinPalette
         };
     }
 
-    /// <summary>Whichever of the two is easier to read on <paramref name="background"/>.</summary>
-    public static Color BlackOrWhiteOn(Color background) =>
-        Contrast(background, Colors.White) >= Contrast(background, Colors.Black) ? Colors.White : Colors.Black;
+    /// <summary><paramref name="preferred"/> when it can be read on every background, else <see cref="BlackOrWhiteOn"/>.</summary>
+    public static Color ReadableOn(Color preferred, params Color[] backgrounds) =>
+        backgrounds.All(b => Contrast(b, preferred) >= 4.5) ? preferred : BlackOrWhiteOn(backgrounds);
+
+    /// <summary>Whichever of the two is easier to read on the worst of <paramref name="backgrounds"/>.</summary>
+    public static Color BlackOrWhiteOn(params Color[] backgrounds) =>
+        backgrounds.Min(b => Contrast(b, Colors.White)) >= backgrounds.Min(b => Contrast(b, Colors.Black)) ? Colors.White : Colors.Black;
 
     /// <summary>WCAG contrast ratio, 1 to 21.</summary>
     public static double Contrast(Color a, Color b)

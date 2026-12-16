@@ -483,23 +483,15 @@ public static class ThemeManager
         var ideResources = _themeLoader.MapToIdeResourceKeys(theme);
         foreach (var kvp in ideResources)
         {
-            try
-            {
-                var color = Color.Parse(kvp.Value);
+            if (EditorTheme.TryParseVsCodeColor(kvp.Value, out var color))
                 Application.Current.Resources[kvp.Key] = new SolidColorBrush(color);
-            }
-            catch { }
         }
 
         var detailedResources = _themeLoader.MapToResourceKeys(theme);
         foreach (var kvp in detailedResources)
         {
-            try
-            {
-                var color = Color.Parse(kvp.Value);
+            if (EditorTheme.TryParseVsCodeColor(kvp.Value, out var color))
                 Application.Current.Resources[kvp.Key] = new SolidColorBrush(color);
-            }
-            catch { }
         }
     }
 
@@ -511,11 +503,13 @@ public static class ThemeManager
         {
             var caption = resources.TryGetValue("IdeSelectionBg", out var sel) && sel is ISolidColorBrush s ? s.Color : face.Color;
             foreach (var (key, value) in SkinPalette.Derive(face.Color, caption)) resources[key] = value;
-            // The status bar is the face too; its text is the theme's own when that can be read there.
+            // The status bar is the face too, and orange while debugging. Its text is the theme's own when that can be
+            // read on both.
             resources["IdeStatusBarBg"] = new SolidColorBrush(face.Color);
             var text = resources.TryGetValue("IdeFg", out var fg) && fg is ISolidColorBrush f ? f.Color : face.Color;
-            resources["IdeStatusBarFg"] = new SolidColorBrush(
-                SkinPalette.Contrast(face.Color, text) >= 4.5 ? text : SkinPalette.BlackOrWhiteOn(face.Color));
+            var debug = Application.Current.TryGetResource("IdeStatusBarDebugBg", VariantFor(IdeSkin.Bevel, IsDark, false), out var bg)
+                && bg is ISolidColorBrush d ? d.Color : face.Color;
+            resources["IdeStatusBarFg"] = new SolidColorBrush(SkinPalette.ReadableOn(text, face.Color, debug));
         }
     }
 

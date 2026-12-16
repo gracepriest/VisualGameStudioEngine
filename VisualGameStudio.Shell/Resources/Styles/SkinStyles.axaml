@@ -98,6 +98,8 @@
     <Setter Property="Margin" Value="3,2"/>
   </Style>
   <Style Selector=":is(Window) Button.toolbarButton.icon">
+    <!-- Clicking Paste must leave the keyboard in the editor. Every command is also in the menus. -->
+    <Setter Property="Focusable" Value="False"/>
     <Setter Property="Width" Value="23"/>
     <Setter Property="Height" Value="22"/>
     <Setter Property="MinWidth" Value="0"/>

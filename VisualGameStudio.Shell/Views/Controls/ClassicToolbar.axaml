@@ -11,11 +11,11 @@
     <Border Classes="toolbarBand">
       <StackPanel Orientation="Horizontal">
         <Border Classes="toolbarGrip"/>
-        <Button Classes="toolbarButton icon" Command="{Binding NewProjectCommand}" ToolTip.Tip="New Project (Ctrl+Shift+N)"
+        <Button Classes="toolbarButton icon" Command="{Binding NewProjectCommand}" ToolTip.Tip="New Project"
                 AutomationProperties.Name="New Project">
           <Image Source="{DynamicResource IconNew}"/>
         </Button>
-        <Button Classes="toolbarButton icon" Command="{Binding OpenProjectCommand}" ToolTip.Tip="Open Project (Ctrl+Shift+O)"
+        <Button Classes="toolbarButton icon" Command="{Binding OpenProjectCommand}" ToolTip.Tip="Open Project"
                 AutomationProperties.Name="Open Project">
           <Image Source="{DynamicResource IconOpen}"/>
         </Button>
@@ -119,8 +119,12 @@
                 IsEnabled="{Binding IsPaused}" AutomationProperties.Name="Step Out">
           <Image Source="{DynamicResource IconStepOut}"/>
         </Button>
-        <TextBlock Text="{Binding DebugStatusText}" VerticalAlignment="Center" Margin="8,0,4,0" IsVisible="{Binding IsDebugging}"
-                   AutomationProperties.Name="Debug Status"/>
+        <!-- Its room is always there, so a session that starts cannot wrap the bar. -->
+        <Border Width="120" Margin="8,0,4,0">
+          <TextBlock Text="{Binding DebugStatusText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                     IsVisible="{Binding IsDebugging}" ToolTip.Tip="{Binding DebugStatusText}"
+                     AutomationProperties.Name="Debug Status"/>
+        </Border>
       </StackPanel>
     </Border>
   </WrapPanel>

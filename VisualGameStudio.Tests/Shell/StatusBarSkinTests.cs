@@ -88,6 +88,28 @@ public class StatusBarSkinTests
         Assert.That(texts.Single(t => t.Text == "5").Colour, Is.EqualTo(Color.Parse("#F0AD4E")));
     }
 
+    /// <summary>One text colour, two backgrounds: the theme's own face, and the built-in orange while debugging.</summary>
+    [AvaloniaTest]
+    public void AnImportedThemesStatusBar_IsReadable_WhileDebuggingToo(
+        [Values("#002B36 #839496", "#282C34 #ABB2BF", "#FDF6E3 #657B83")] string faceAndText, [Values] bool debugging)
+    {
+        var colours = faceAndText.Split(' ');
+        var type = colours[0] == "#FDF6E3" ? "light" : "dark";
+        ThemeManager.LoadVsCodeThemeFromJson(
+            $$$"""{"type":"{{{type}}}","colors":{"editor.background":"{{{colours[0]}}}","editor.foreground":"{{{colours[1]}}}","menu.background":"{{{colours[0]}}}"}}""", "BarProbe2");
+        try
+        {
+            using var rig = new MainWindowRig();
+            var window = rig.ShowMainWindow();
+            Fill(rig);
+            rig.Look("BarProbe2", IdeStyle.Workbench6);
+            rig.Shell.IsDebugging = debugging;
+            Assert.That(Texts(window).Where(t => SkinPalette.Contrast(t.Colour, Background(window)) < 4.5)
+                .Select(t => $"{t.Text}: {t.Colour} on {Background(window)}"), Is.Empty);
+        }
+        finally { ThemeManager.RemoveExtensionTheme("BarProbe2"); }
+    }
+
     /// <summary>An imported theme has its own face colour; a bar in the built-in grey would look pasted on.</summary>
     [AvaloniaTest]
     public void AnImportedTheme_GivesTheClassicBarItsOwnFace()

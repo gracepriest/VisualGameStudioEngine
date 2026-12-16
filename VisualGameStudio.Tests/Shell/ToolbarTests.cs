@@ -7,12 +7,15 @@ using System.Windows.Input;
 using System.Xml.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using NUnit.Framework;
 using VisualGameStudio.Shell;
 using VisualGameStudio.Shell.ViewModels;
 using VisualGameStudio.Shell.Views.Controls;
+using VisualGameStudio.Shell.ViewModels.Dialogs;
 
 namespace VisualGameStudio.Tests.Shell;
 
@@ -96,6 +99,70 @@ public class ToolbarTests
             Assert.That(running.Places, Is.EqualTo(idle.Places));
             Assert.That(paused.Places, Is.EqualTo(idle.Places));
         });
+    }
+
+    /// <summary>In a narrow window the bars wrap; starting to debug must not wrap them differently.</summary>
+    [AvaloniaTest]
+    public void StartingToDebug_DoesNotWrapTheClassicToolbarDifferently()
+    {
+        using var rig = new MainWindowRig();
+        rig.UseTheme();
+        var toolbar = new ClassicToolbar { DataContext = rig.Shell, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top };
+        var window = new Window { Height = 120, Content = toolbar };
+        window.Show();
+
+        double Height(double width, bool debugging, string text)
+        {
+            window.Width = width;
+            rig.Shell.IsDebugging = debugging;
+            rig.Shell.DebugStatusText = text;
+            MainWindowRig.Pump(window);
+            return toolbar.Bounds.Height;
+        }
+
+        var moved = Enumerable.Range(0, 45).Select(i => 500 + i * 20.0)
+            .Where(w => Height(w, false, "") is var idle
+                        && (Height(w, true, "Running: A Rather Long Game Name.exe") != idle || Height(w, true, "Paused") != idle)).ToList();
+        window.Close();
+        Assert.That(moved, Is.Empty, "window widths where the toolbar changes height");
+    }
+
+    /// <summary>Paste and go on typing: the button must not take the keyboard.</summary>
+    [AvaloniaTest]
+    public void ClickingAClassicToolbarButton_LeavesTheKeyboardWhereItWas()
+    {
+        using var rig = new MainWindowRig();
+        rig.UseTheme();
+        var toolbar = new ClassicToolbar { DataContext = rig.Shell };
+        var editor = new TextBox();
+        var window = new Window { Width = 1000, Height = 120, Content = new StackPanel { Children = { toolbar, editor } } };
+        window.Show();
+        MainWindowRig.Pump(window);
+        editor.Focus();
+
+        var stolen = new List<string?>();
+        foreach (var name in new[] { "Cut", "Copy", "Paste", "Undo", "Redo" })
+        {
+            var button = toolbar.GetVisualDescendants().OfType<Button>().Single(b => Avalonia.Automation.AutomationProperties.GetName(b) == name);
+            var at = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(at, MouseButton.Left);
+            window.MouseUp(at, MouseButton.Left);
+            if (!editor.IsFocused) stolen.Add(name);
+            editor.Focus();
+        }
+        window.Close();
+        Assert.That(stolen, Is.Empty);
+    }
+
+    /// <summary>A tooltip that names a key nothing listens to. The editor itself handles the five editing keys.</summary>
+    [TestCase("ModernToolbar"), TestCase("ClassicToolbar")]
+    public void EveryShortcutAToolbarNames_Works(string toolbar)
+    {
+        var real = KeyboardShortcutRegistry.Global.Select(s => s.DisplayGesture).Concat(new[] { "Ctrl+X", "Ctrl+C", "Ctrl+V", "Ctrl+Z", "Ctrl+Y" });
+        var named = Markup(toolbar).Descendants().Select(e => e.Attribute("ToolTip.Tip")?.Value).OfType<string>()
+            .SelectMany(t => Regex.Matches(t, @"\(([^)]+)\)")).Select(m => m.Groups[1].Value).ToList();
+        Assert.That(named, Is.Not.Empty);
+        Assert.That(named.Except(real), Is.Empty);
     }
 
     [AvaloniaTest]

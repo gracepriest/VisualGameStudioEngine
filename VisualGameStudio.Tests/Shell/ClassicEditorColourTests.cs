@@ -1,10 +1,14 @@
 using System;
+using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Headless.NUnit;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 using AvaloniaEdit.Highlighting;
+using AvaloniaEdit.Rendering;
 using NUnit.Framework;
 using VisualGameStudio.Editor;
 using VisualGameStudio.Editor.Highlighting;
@@ -109,5 +113,80 @@ public class ClassicEditorColourTests
             });
         }
         finally { PutBack("SyntaxProbe"); }
+    }
+
+    /// <summary>VS Code writes the transparency last (#RRGGBBAA); Avalonia's own parser expects it first.</summary>
+    [AvaloniaTest]
+    public void AnImportedThemesSeeThroughColours_AreReadInVsCodesOrder()
+    {
+        ThemeManager.LoadVsCodeThemeFromJson(
+            """{"type":"dark","colors":{"editor.selectionBackground":"#1234","menu.background":"#10203080"},"tokenColors":[{"scope":"comment","settings":{"foreground":"#acb6bf8c"}}]}""",
+            "AlphaProbe");
+        try
+        {
+            ThemeManager.Apply("AlphaProbe");
+            Assert.Multiple(() =>
+            {
+                Assert.That(EditorTheme.CommentColor, Is.EqualTo(Color.FromArgb(0x8C, 0xAC, 0xB6, 0xBF)));
+                Assert.That(EditorTheme.SelectionBackground, Is.EqualTo(Color.FromArgb(0x44, 0x11, 0x22, 0x33)));
+                Assert.That(((ISolidColorBrush)Application.Current!.Resources["IdeMenuBg"]!).Color, Is.EqualTo(Color.FromArgb(0x80, 0x10, 0x20, 0x30)));
+            });
+        }
+        finally { PutBack("AlphaProbe"); }
+    }
+
+    /// <summary>The language server colours the code again a moment after a file opens, over the highlighter. It used
+    /// fixed dark-theme colours, so a look's own colours lasted only until then.</summary>
+    [AvaloniaTest]
+    public async Task TheLanguageServersColours_FollowTheLook()
+    {
+        ThemeManager.LoadVsCodeThemeFromJson(
+            """{"type":"light","colors":{"editor.background":"#FFFFFF","editor.foreground":"#222222"},"tokenColors":[{"scope":"keyword","settings":{"foreground":"#8800AA"}},{"scope":"variable","settings":{"foreground":"#AA0000"}}]}""",
+            "ServerProbe");
+        var file = Path.Combine(Path.GetTempPath(), "vgs-colour-" + Guid.NewGuid().ToString("N") + ".bas");
+        File.WriteAllText(file, "Dim total As Integer = Twice(12)\n");
+        try
+        {
+            using var rig = new MainWindowRig();
+            var window = rig.ShowMainWindow();
+            var document = await rig.OpenAsync(file);
+            FramePixels.Capture(window);
+            document.UpdateSemanticTokens(new[]
+            {
+                0, 0, 3, 14, 0, // Dim: modifier
+                0, 4, 5, 8, 0, // total: variable
+                0, 9, 7, 1, 0, // Integer: type
+                0, 10, 5, 11, 0, // Twice: function
+                0, 6, 2, 17, 0 // 12: number
+            });
+
+            string Drawn(string theme, IdeStyle style)
+            {
+                rig.Look(theme, style);
+                FramePixels.Capture(window);
+                FramePixels.Capture(window);
+                var view = window.GetVisualDescendants().OfType<TextView>().Single(v => v.IsEffectivelyVisible && v.Document?.Text.StartsWith("Dim total") == true);
+                var line = view.GetOrConstructVisualLine(view.Document.GetLineByNumber(1));
+                return string.Join(' ', new[] { "Dim", "total", "Integer", "Twice", "12" }.Select(word =>
+                {
+                    var at = view.Document.Text.IndexOf(word, StringComparison.Ordinal);
+                    var element = line.Elements.First(e => e.RelativeTextOffset <= at && at < e.RelativeTextOffset + e.DocumentLength);
+                    return ((ISolidColorBrush)element.TextRunProperties.ForegroundBrush!).Color.ToUInt32().ToString("X8")[2..];
+                }));
+            }
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(Drawn("Light", IdeStyle.Workbench6), Is.EqualTo("00007F 000000 1C6E7A 000000 000000"));
+                Assert.That(Drawn("Dark", IdeStyle.Workbench6), Is.EqualTo("7AA7FF E4E4E4 6FC8C0 E4E4E4 E4E4E4"));
+                Assert.That(Drawn("ServerProbe", IdeStyle.Modern), Is.EqualTo("8800AA AA0000 267F99 795E26 098658"), "the theme's colours, then VS Code's light ones");
+                Assert.That(Drawn("Dark", IdeStyle.Modern), Is.EqualTo("569CD6 9CDCFE 4EC9B0 DCDCAA B5CEA8"), "as before");
+            });
+        }
+        finally
+        {
+            PutBack("ServerProbe");
+            File.Delete(file);
+        }
     }
 }

@@ -1,4 +1,5 @@
 using Avalonia.Media;
+using Avalonia.Media.Immutable;
 using AvaloniaEdit.Document;
 using AvaloniaEdit.Rendering;
 
@@ -170,7 +171,27 @@ public class SemanticTokenHighlighter : DocumentColorizingTransformer
         }
     }
 
-    private static IBrush? GetBrushForTokenType(int tokenType)
+    private static IBrush? GetBrushForTokenType(int tokenType) =>
+        EditorTheme.IsCustomTheme ? GetCustomBrush(tokenType) : GetStockBrush(tokenType);
+
+    /// <summary>
+    /// The colors of an imported theme or the classic look. Keywords, comments, strings, numbers and operators return
+    /// null: the highlighter has already drawn those in the theme's colors, and it tells If and For from Dim, which
+    /// the server does not.
+    /// </summary>
+    private static IBrush? GetCustomBrush(int tokenType)
+    {
+        Color? color = tokenType switch
+        {
+            <= 6 => EditorTheme.TypeColor ?? (EditorTheme.IsDark ? Color.FromRgb(78, 201, 176) : Color.FromRgb(38, 127, 153)),
+            <= 10 => EditorTheme.VariableColor ?? EditorTheme.Foreground, // parameter, variable, property, enumMember
+            11 or 12 => EditorTheme.FunctionColor ?? (EditorTheme.IsDark ? Color.FromRgb(220, 220, 170) : Color.FromRgb(121, 94, 38)),
+            _ => null
+        };
+        return color is { } c ? new ImmutableSolidColorBrush(c) : null;
+    }
+
+    private static IBrush? GetStockBrush(int tokenType)
     {
         return tokenType switch
         {
