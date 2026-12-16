@@ -10,11 +10,8 @@ using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.VisualTree;
 using NUnit.Framework;
-using VisualGameStudio.Core.Abstractions.Services;
-using VisualGameStudio.ProjectSystem.Services;
 using VisualGameStudio.Shell;
 using VisualGameStudio.Shell.ViewModels;
-using VisualGameStudio.Shell.Views;
 using VisualGameStudio.Shell.Views.Controls;
 
 namespace VisualGameStudio.Tests.Shell;
@@ -104,36 +101,23 @@ public class ToolbarTests
     [AvaloniaTest]
     public void TheMainWindow_ShowsOneToolbar_ByStyle_AndNoneInZenMode()
     {
-        var folder = Path.Combine(Path.GetTempPath(), "vgs-toolbar-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(folder);
         using var rig = new MainWindowRig();
-        rig.Use<ISettingsService>(new SettingsService(folder));
-        rig.UseTheme();
-        var window = new MainWindow { DataContext = rig.Shell };
-        window.Show();
-        try
-        {
-            string Shown()
-            {
-                FramePixels.Capture(window);
-                return string.Join('+', window.GetVisualDescendants()
-                    .Where(v => v is ModernToolbar or ClassicToolbar && v.IsEffectivelyVisible).Select(v => v.GetType().Name));
-            }
+        var window = rig.ShowMainWindow();
 
-            Assert.That(Shown(), Is.EqualTo(nameof(ModernToolbar)));
-            StyleManager.Apply(IdeStyle.Workbench6);
-            Assert.That(Shown(), Is.EqualTo(nameof(ClassicToolbar)));
-            rig.Shell.IsZenMode = true;
-            Assert.That(Shown(), Is.Empty);
-            rig.Shell.IsZenMode = false;
-            StyleManager.Apply(IdeStyle.Modern);
-            Assert.That(Shown(), Is.EqualTo(nameof(ModernToolbar)));
-        }
-        finally
+        string Shown()
         {
-            StyleManager.Apply(IdeStyle.Modern);
-            window.Close();
-            Directory.Delete(folder, recursive: true);
+            FramePixels.Capture(window);
+            return string.Join('+', window.GetVisualDescendants()
+                .Where(v => v is ModernToolbar or ClassicToolbar && v.IsEffectivelyVisible).Select(v => v.GetType().Name));
         }
+
+        Assert.That(Shown(), Is.EqualTo(nameof(ModernToolbar)));
+        rig.Look("Dark", IdeStyle.Workbench6);
+        Assert.That(Shown(), Is.EqualTo(nameof(ClassicToolbar)));
+        rig.Shell.IsZenMode = true;
+        Assert.That(Shown(), Is.Empty);
+        rig.Shell.IsZenMode = false;
+        rig.Look("Dark", IdeStyle.Modern);
+        Assert.That(Shown(), Is.EqualTo(nameof(ModernToolbar)));
     }
 }

@@ -32,6 +32,11 @@ public class SkinPaletteTests
         return new();
     }
 
+    /// <summary>The status bar's text colour is new; a palette without it would borrow another theme's.</summary>
+    [TestCase("Dark"), TestCase("Light"), TestCase("HighContrast"), TestCase("ClassicLight"), TestCase("ClassicDark")]
+    public void EveryPalette_NamesTheStatusBarTextAndIconOutlineColours(string name) =>
+        Assert.That(new[] { "IdeStatusBarFg", "IdeIconLine" }.Except(Palette(name).Keys), Is.Empty);
+
     [TestCase("ClassicLight"), TestCase("ClassicDark")]
     public void AClassicPalette_HasEveryKeyTheDarkOneHas_AndTheSkinKeys(string name)
     {
@@ -47,7 +52,8 @@ public class SkinPaletteTests
         ("IdeFg", "IdeInputBg"), ("IdeFg", "IdeContextBg"), ("IdeFg", "IdeListSelected"), ("IdeFg", "IdeListHover"),
         ("IdeSecondaryFg", "IdeSecondaryBg"), ("IdeFgMuted", "IdeBg"), ("IdeFgMuted", "IdePanelBg"),
         ("IdeActivityBarFg", "IdeActivityBarBg"), ("IdeWarningFg", "IdeWarningBg"),
-        ("IdeSuccessFg", "IdeSuccessBg"), ("IdeErrorFg", "IdeErrorBg")
+        ("IdeSuccessFg", "IdeSuccessBg"), ("IdeErrorFg", "IdeErrorBg"),
+        ("IdeStatusBarFg", "IdeStatusBarBg"), ("IdeStatusBarFg", "IdeStatusBarDebugBg")
     };
 
     [TestCase("ClassicLight"), TestCase("ClassicDark")]

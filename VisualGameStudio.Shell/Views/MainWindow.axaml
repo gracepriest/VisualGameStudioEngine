@@ -387,31 +387,33 @@
             AutomationProperties.Name="Status Bar">
       <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
         <!-- Status message -->
-        <TextBlock Grid.Column="0"
-                   Text="{Binding StatusText}"
-                   VerticalAlignment="Center"
-                   Margin="8,0"
-                   Foreground="White"
-                   AutomationProperties.Name="Status Message"/>
+        <Border Grid.Column="0" Classes="statusCell">
+          <TextBlock Text="{Binding StatusText}"
+                     VerticalAlignment="Center"
+                     Margin="8,0"
+                     Classes="statusItem"
+                     AutomationProperties.Name="Status Message"/>
+        </Border>
 
         <!-- Git blame annotation for current line -->
-        <TextBlock Grid.Column="1"
-                   Text="{Binding BlameAnnotationText}"
-                   VerticalAlignment="Center"
-                   Margin="12,0,8,0"
-                   Foreground="#808080"
-                   FontSize="11"
-                   MaxWidth="400"
-                   TextTrimming="CharacterEllipsis"
-                   IsVisible="{Binding BlameAnnotationText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                   ToolTip.Tip="Git blame for current line"
-                   AutomationProperties.Name="Git Blame Annotation"/>
+        <Border Grid.Column="1" Classes="statusCell"
+                IsVisible="{Binding BlameAnnotationText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <TextBlock Text="{Binding BlameAnnotationText}"
+                     VerticalAlignment="Center"
+                     Margin="12,0,8,0"
+                     Classes="statusItem blame"
+                     FontSize="11"
+                     MaxWidth="400"
+                     TextTrimming="CharacterEllipsis"
+                     ToolTip.Tip="Git blame for current line"
+                     AutomationProperties.Name="Git Blame Annotation"/>
+        </Border>
 
         <!-- Spacer -->
-        <Border Grid.Column="2"/>
+        <Border Grid.Column="2" Classes="statusCell"/>
 
         <!-- Diagnostic counts (errors + warnings) - clickable to open Error List -->
-        <Border Grid.Column="3" Padding="6,0" Cursor="Hand"
+        <Border Grid.Column="3" Classes="statusCell" Padding="6,0" Cursor="Hand"
                 Background="Transparent"
                 PointerPressed="OnDiagnosticCountsClicked"
                 ToolTip.Tip="Show Error List (Ctrl+Alt+E)"
@@ -427,24 +429,24 @@
                            Margin="0,-1,0,0"/>
               </Border>
               <TextBlock Text="{Binding ErrorList.ErrorCount}"
-                         Foreground="{Binding ErrorList.ErrorCount, Converter={x:Static local:DiagnosticCountColorConverter.ErrorInstance}}"
+                         Classes="statusItem count" Classes.errors="{Binding ErrorList.ErrorCount, Converter={x:Static local:PositiveIntToBoolConverter.Instance}}"
                          VerticalAlignment="Center" FontSize="12"/>
             </StackPanel>
             <!-- Warning count -->
             <StackPanel Orientation="Horizontal" Spacing="3">
-              <TextBlock Text="&#x26A0;" Foreground="#F0AD4E" FontSize="13"
+              <TextBlock Text="&#x26A0;" Classes="statusItem warnings" FontSize="13"
                          VerticalAlignment="Center" Margin="0,-1,0,0"/>
               <TextBlock Text="{Binding ErrorList.WarningCount}"
-                         Foreground="{Binding ErrorList.WarningCount, Converter={x:Static local:DiagnosticCountColorConverter.WarningInstance}}"
+                         Classes="statusItem count" Classes.warnings="{Binding ErrorList.WarningCount, Converter={x:Static local:PositiveIntToBoolConverter.Instance}}"
                          VerticalAlignment="Center" FontSize="12"/>
             </StackPanel>
             <!-- Info count (only visible when > 0) -->
             <StackPanel Orientation="Horizontal" Spacing="3"
                         IsVisible="{Binding ErrorList.MessageCount, Converter={x:Static local:PositiveIntToBoolConverter.Instance}}">
-              <TextBlock Text="&#x2139;" Foreground="#58A6FF" FontSize="13"
+              <TextBlock Text="&#x2139;" Classes="statusItem info" FontSize="13"
                          VerticalAlignment="Center" Margin="0,-1,0,0"/>
               <TextBlock Text="{Binding ErrorList.MessageCount}"
-                         Foreground="#58A6FF"
+                         Classes="statusItem info"
                          VerticalAlignment="Center" FontSize="12"/>
             </StackPanel>
           </StackPanel>
@@ -469,26 +471,28 @@
         </Button>
 
         <!-- Build configuration -->
-        <TextBlock Grid.Column="5"
-                   Text="{Binding CurrentConfiguration}"
-                   VerticalAlignment="Center"
-                   Margin="8,0"
-                   Foreground="White"
-                   AutomationProperties.Name="Build Configuration"/>
+        <Border Grid.Column="5" Classes="statusCell">
+          <TextBlock Text="{Binding CurrentConfiguration}"
+                     VerticalAlignment="Center"
+                     Margin="8,0"
+                     Classes="statusItem"
+                     AutomationProperties.Name="Build Configuration"/>
+        </Border>
 
         <!-- Caret position -->
-        <TextBlock Grid.Column="6"
-                   VerticalAlignment="Center"
-                   Margin="8,0"
-                   Foreground="White"
-                   AutomationProperties.Name="Caret Position">
-          <TextBlock.Text>
-            <MultiBinding StringFormat="Ln {0}, Col {1}">
-              <Binding Path="CaretLine"/>
-              <Binding Path="CaretColumn"/>
-            </MultiBinding>
-          </TextBlock.Text>
-        </TextBlock>
+        <Border Grid.Column="6" Classes="statusCell">
+          <TextBlock VerticalAlignment="Center"
+                     Margin="8,0"
+                     Classes="statusItem"
+                     AutomationProperties.Name="Caret Position">
+            <TextBlock.Text>
+              <MultiBinding StringFormat="Ln {0}, Col {1}">
+                <Binding Path="CaretLine"/>
+                <Binding Path="CaretColumn"/>
+              </MultiBinding>
+            </TextBlock.Text>
+          </TextBlock>
+        </Border>
 
         <!-- Indentation indicator (keyboard-focusable button) -->
         <Button Grid.Column="7" Classes="statusBarButton"
@@ -498,7 +502,7 @@
                 ToolTip.Tip="Click to change indentation settings (Tab to focus)">
           <TextBlock Text="{Binding StatusBar.Indentation}"
                      VerticalAlignment="Center"
-                     Foreground="#BBBBBB"/>
+                     Classes="statusItem dim"/>
         </Button>
 
         <!-- Encoding indicator (keyboard-focusable button) -->
@@ -509,7 +513,7 @@
                 ToolTip.Tip="Click to change file encoding (Tab to focus)">
           <TextBlock Text="{Binding StatusBar.Encoding}"
                      VerticalAlignment="Center"
-                     Foreground="#BBBBBB"/>
+                     Classes="statusItem dim"/>
         </Button>
 
         <!-- Line ending indicator (keyboard-focusable button) -->
@@ -520,7 +524,7 @@
                 ToolTip.Tip="Click to change line ending style (Tab to focus)">
           <TextBlock Text="{Binding StatusBar.LineEnding}"
                      VerticalAlignment="Center"
-                     Foreground="#BBBBBB"/>
+                     Classes="statusItem dim"/>
         </Button>
 
         <!-- Language mode indicator (keyboard-focusable button) -->
@@ -531,7 +535,7 @@
                 ToolTip.Tip="Current language mode (Tab to focus)">
           <TextBlock Text="{Binding StatusBar.LanguageMode}"
                      VerticalAlignment="Center"
-                     Foreground="#569CD6"/>
+                     Classes="statusItem language"/>
         </Button>
 
         <!-- Zoom level indicator (keyboard-focusable button) -->
@@ -541,7 +545,7 @@
                 AutomationProperties.HelpText="Current zoom level. Click to reset to 100%. Use Ctrl+Plus/Minus to zoom."
                 ToolTip.Tip="Click to reset zoom (Ctrl+0)">
           <TextBlock VerticalAlignment="Center"
-                     Foreground="#BBBBBB"
+                     Classes="statusItem dim"
                      FontSize="11">
             <TextBlock.Text>
               <MultiBinding StringFormat="{}{0}%">
@@ -561,7 +565,7 @@
              would give the user a control that silently does nothing. (Its only other binding is
              in Views/Controls/StatusBarControl.axaml, which is dead code — never instantiated;
              this inline status bar is the live one.) -->
-        <Border Grid.Column="12" Padding="6,0"
+        <Border Grid.Column="12" Classes="statusCell" Padding="6,0"
                 ToolTip.Tip="{Binding StatusBar.LspStatus, StringFormat='Language servers — {0}'}"
                 AutomationProperties.Name="Language Server Status">
           <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
@@ -572,7 +576,7 @@
             </Ellipse>
             <TextBlock Text="{Binding StatusBar.LspStatus}"
                        VerticalAlignment="Center"
-                       Foreground="#BBBBBB"
+                       Classes="statusItem dim"
                        FontSize="11"
                        MaxWidth="260"
                        TextTrimming="CharacterEllipsis"/>
@@ -587,7 +591,7 @@
                 ToolTip.Tip="Open Command Palette (Ctrl+Shift+P)">
           <TextBlock Text="Ctrl+Shift+P"
                      VerticalAlignment="Center"
-                     Foreground="#606060"
+                     Classes="statusItem hint"
                      FontSize="11"/>
         </Button>
       </Grid>

@@ -179,8 +179,23 @@
   <Style Selector=":is(Window).bevel Button.toolbarButton:not(:pointerover) /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="BoxShadow" Value="none"/>
   </Style>
+  <!-- The status bar: one sunken cell per item, all in one text colour. The icons keep theirs. -->
   <Style Selector=":is(Window).bevel Button.statusBarButton /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="BoxShadow" Value="none"/>
+    <Setter Property="BoxShadow" Value="{DynamicResource SkinSunken}"/>
+  </Style>
+  <Style Selector=":is(Window).bevel Border.statusCell">
+    <Setter Property="BoxShadow" Value="{DynamicResource SkinSunken}"/>
+    <Setter Property="Margin" Value="1,2,1,1"/>
+  </Style>
+  <Style Selector=":is(Window).bevel Button.statusBarButton">
+    <Setter Property="Foreground" Value="{DynamicResource IdeStatusBarFg}"/>
+    <Setter Property="Margin" Value="1,2,1,1"/>
+    <Setter Property="Padding" Value="6,0"/>
+    <Setter Property="VerticalAlignment" Value="Stretch"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+  </Style>
+  <Style Selector=":is(Window).bevel TextBlock.statusItem">
+    <Setter Property="Foreground" Value="{DynamicResource IdeStatusBarFg}"/>
   </Style>
   <Style Selector=":is(Window).bevel Button.activityBarButton /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="BoxShadow" Value="none"/>

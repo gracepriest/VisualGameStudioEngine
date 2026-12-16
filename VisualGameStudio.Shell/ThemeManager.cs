@@ -508,6 +508,11 @@ public static class ThemeManager
         {
             var caption = resources.TryGetValue("IdeSelectionBg", out var sel) && sel is ISolidColorBrush s ? s.Color : face.Color;
             foreach (var (key, value) in SkinPalette.Derive(face.Color, caption)) resources[key] = value;
+            // The status bar is the face too; its text is the theme's own when that can be read there.
+            resources["IdeStatusBarBg"] = new SolidColorBrush(face.Color);
+            var text = resources.TryGetValue("IdeFg", out var fg) && fg is ISolidColorBrush f ? f.Color : face.Color;
+            resources["IdeStatusBarFg"] = new SolidColorBrush(
+                SkinPalette.Contrast(face.Color, text) >= 4.5 ? text : SkinPalette.BlackOrWhiteOn(face.Color));
         }
     }
 
@@ -522,7 +527,7 @@ public static class ThemeManager
             "IdeThumbBg", "IdeThumbHover", "IdeContextBg", "IdeContextBorder",
             "IdeSecondaryBg", "IdeSecondaryFg", "IdeSecondaryBorder", "IdeSecondaryHover",
             "IdeListHover", "IdeListSelected", "IdeFooterBg", "IdeFooterBorder",
-            "IdeStatusBarBg", "IdeStatusBarDebugBg",
+            "IdeStatusBarBg", "IdeStatusBarDebugBg", "IdeStatusBarFg",
             // Task 1.6 surface keys — kept in sync so imported VS Code themes can retint and
             // cleanly release editor/accent/muted/overlay/activity-bar/semantic surfaces.
             "IdeEditorBg", "IdeAccent", "IdeFgMuted", "IdeFgSubtle", "IdeOverlayBg",

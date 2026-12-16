@@ -37,6 +37,7 @@
           <SolidColorBrush x:Key="IdeFooterBorder" Color="#3C3C3C"/>
           <SolidColorBrush x:Key="IdeStatusBarBg" Color="#007ACC"/>
           <SolidColorBrush x:Key="IdeStatusBarDebugBg" Color="#CC6800"/>
+          <SolidColorBrush x:Key="IdeStatusBarFg" Color="#FFFFFF"/>
           <!-- Task 1.6 surface keys: editor canvas, accent, muted/subtle text, popup overlay,
                activity bar, and semantic (warning/success/error/diff) surfaces. -->
           <SolidColorBrush x:Key="IdeEditorBg" Color="#1E1E1E"/>
@@ -84,6 +85,7 @@
           <SolidColorBrush x:Key="IdeFooterBorder" Color="#CCCEDB"/>
           <SolidColorBrush x:Key="IdeStatusBarBg" Color="#007ACC"/>
           <SolidColorBrush x:Key="IdeStatusBarDebugBg" Color="#CC6800"/>
+          <SolidColorBrush x:Key="IdeStatusBarFg" Color="#FFFFFF"/>
           <!-- Task 1.6 surface keys (light equivalents: white canvas, darker accent,
                readable muted/subtle text, pale semantic surfaces with dark text). -->
           <SolidColorBrush x:Key="IdeEditorBg" Color="#FFFFFF"/>
@@ -136,6 +138,7 @@
           <SolidColorBrush x:Key="IdeFooterBorder" Color="#FFFFFF"/>
           <SolidColorBrush x:Key="IdeStatusBarBg" Color="#000000"/>
           <SolidColorBrush x:Key="IdeStatusBarDebugBg" Color="#000000"/>
+          <SolidColorBrush x:Key="IdeStatusBarFg" Color="#FFFFFF"/>
           <!-- Task 1.6 surface keys (High Contrast: black surfaces; yellow for warning/accent,
                white for success/error borders + text — HC conveys state via glyphs + borders,
                not hue). Keys absent here fall back to the Dark dictionary via the variant parent. -->
@@ -183,9 +186,9 @@
           <SolidColorBrush x:Key="IdeListSelected" Color="#B8C6E4"/>
           <SolidColorBrush x:Key="IdeFooterBg" Color="#D4D0C8"/>
           <SolidColorBrush x:Key="IdeFooterBorder" Color="#808080"/>
-          <!-- Navy until Phase 2 replaces the status bar's literal white text. -->
-          <SolidColorBrush x:Key="IdeStatusBarBg" Color="#0A246A"/>
-          <SolidColorBrush x:Key="IdeStatusBarDebugBg" Color="#8A3F00"/>
+          <SolidColorBrush x:Key="IdeStatusBarBg" Color="#D4D0C8"/>
+          <SolidColorBrush x:Key="IdeStatusBarDebugBg" Color="#F0B060"/>
+          <SolidColorBrush x:Key="IdeStatusBarFg" Color="#000000"/>
           <SolidColorBrush x:Key="IdeEditorBg" Color="#FFFFFF"/>
           <SolidColorBrush x:Key="IdeAccent" Color="#0A246A"/>
           <SolidColorBrush x:Key="IdeFgMuted" Color="#4A4A4A"/>
@@ -238,8 +241,9 @@
           <SolidColorBrush x:Key="IdeListSelected" Color="#2C5A9E"/>
           <SolidColorBrush x:Key="IdeFooterBg" Color="#3B3C40"/>
           <SolidColorBrush x:Key="IdeFooterBorder" Color="#222327"/>
-          <SolidColorBrush x:Key="IdeStatusBarBg" Color="#22457F"/>
+          <SolidColorBrush x:Key="IdeStatusBarBg" Color="#3B3C40"/>
           <SolidColorBrush x:Key="IdeStatusBarDebugBg" Color="#8A3F00"/>
+          <SolidColorBrush x:Key="IdeStatusBarFg" Color="#E4E4E4"/>
           <SolidColorBrush x:Key="IdeEditorBg" Color="#1F2023"/>
           <SolidColorBrush x:Key="IdeAccent" Color="#7AA7FF"/>
           <SolidColorBrush x:Key="IdeFgMuted" Color="#B4B5B9"/>
@@ -321,6 +325,36 @@
   </Style>
   <Style Selector="Border.statusBar.statusBarDebug">
     <Setter Property="Background" Value="{DynamicResource IdeStatusBarDebugBg}"/>
+  </Style>
+
+  <!-- Status bar text. Classes, not colours on the text itself: the classic look and High Contrast each need their own,
+       and a colour on the text would beat both. The literals are the blue bar's. -->
+  <Style Selector="TextBlock.statusItem">
+    <Setter Property="Foreground" Value="{DynamicResource IdeStatusBarFg}"/>
+  </Style>
+  <Style Selector="TextBlock.statusItem.dim">
+    <Setter Property="Foreground" Value="#BBBBBB"/>
+  </Style>
+  <Style Selector="TextBlock.statusItem.blame">
+    <Setter Property="Foreground" Value="#808080"/>
+  </Style>
+  <Style Selector="TextBlock.statusItem.language">
+    <Setter Property="Foreground" Value="#569CD6"/>
+  </Style>
+  <Style Selector="TextBlock.statusItem.hint">
+    <Setter Property="Foreground" Value="#606060"/>
+  </Style>
+  <Style Selector="TextBlock.statusItem.count">
+    <Setter Property="Foreground" Value="#888888"/>
+  </Style>
+  <Style Selector="TextBlock.statusItem.errors">
+    <Setter Property="Foreground" Value="#E51400"/>
+  </Style>
+  <Style Selector="TextBlock.statusItem.warnings">
+    <Setter Property="Foreground" Value="#F0AD4E"/>
+  </Style>
+  <Style Selector="TextBlock.statusItem.info">
+    <Setter Property="Foreground" Value="#58A6FF"/>
   </Style>
 
   <!-- Status bar buttons: transparent chrome on the accent bar so they don't render as
