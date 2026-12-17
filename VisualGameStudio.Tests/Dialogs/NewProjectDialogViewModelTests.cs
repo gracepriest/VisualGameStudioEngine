@@ -51,11 +51,23 @@ public class NewProjectDialogViewModelTests
         public IReadOnlyList<ProjectTemplate> GetRecentTemplates() => new List<ProjectTemplate>();
     }
 
+    /// <summary>
+    /// Answers once <see cref="Answer"/> is called. ⛔ Call it only after the dialog is built: with no UI thread (a
+    /// plain test) the probe's answer is applied on a pool thread, and an answer that lands while the constructor is
+    /// still filling its lists throws "Collection was modified" (it did, on Linux CI). In the IDE the answer waits for
+    /// the UI thread, so the product has no such race.
+    /// </summary>
     internal sealed class FakeProbe : ICppToolchainProbe
     {
         private readonly ToolchainAvailability _availability;
+        private readonly ManualResetEventSlim _answer = new();
         public FakeProbe(ToolchainAvailability availability) => _availability = availability;
-        public ToolchainAvailability Probe() => _availability;
+        public void Answer() => _answer.Set();
+        public ToolchainAvailability Probe()
+        {
+            _answer.Wait(TimeSpan.FromSeconds(10));
+            return _availability;
+        }
     }
 
     /// <summary>Answers only when released, as the real probe does about a second after the dialog opens.</summary>
@@ -79,7 +91,9 @@ public class NewProjectDialogViewModelTests
         BasicLangSolution? open = null, Func<Task>? save = null, NewProjectDestination start = NewProjectDestination.OwnSolution)
     {
         service = new FakeTemplateService();
-        var vm = new NewProjectDialogViewModel(service, new FakeProbe(toolchains ?? AllInstalled), null, open, save, start);
+        var probe = new FakeProbe(toolchains ?? AllInstalled);
+        var vm = new NewProjectDialogViewModel(service, probe, null, open, save, start);
+        probe.Answer();
         vm.Wizard.ToolchainProbeTask.GetAwaiter().GetResult();
         return vm;
     }

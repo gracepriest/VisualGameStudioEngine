@@ -34,7 +34,9 @@ public class NewProjectWorkbenchViewTests
     private static Rig Open(ToolchainAvailability? toolchains = null, BasicLangSolution? open = null, double fontSize = 0)
     {
         var service = new NewProjectDialogViewModelTests.FakeTemplateService();
-        var vm = new NewProjectDialogViewModel(service, new NewProjectDialogViewModelTests.FakeProbe(toolchains ?? new(true, true, true)), null, open);
+        var probe = new NewProjectDialogViewModelTests.FakeProbe(toolchains ?? new(true, true, true));
+        var vm = new NewProjectDialogViewModel(service, probe, null, open);
+        probe.Answer();
         // ⛔ Never block on the probe here: it finishes on this (the UI) thread, so waiting for it would wait forever.
         var until = DateTime.UtcNow.AddSeconds(10);
         while (!vm.Wizard.ToolchainProbeTask.IsCompleted && DateTime.UtcNow < until) Dispatcher.UIThread.RunJobs();

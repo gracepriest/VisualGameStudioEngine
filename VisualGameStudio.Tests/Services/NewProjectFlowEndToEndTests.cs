@@ -30,10 +30,6 @@ public class NewProjectFlowEndToEndTests
         public Task OpenExistingAsync(string path) { Calls.Add("open " + Path.GetFileName(path)); return Task.CompletedTask; }
     }
 
-    private sealed class EverythingInstalled : ICppToolchainProbe
-    {
-        public ToolchainAvailability Probe() => new(true, true, true);
-    }
 
     [SetUp]
     public void SetUp()
@@ -52,9 +48,12 @@ public class NewProjectFlowEndToEndTests
     {
         var endings = new Endings();
         var settings = new Mock<ISettingsService>();
-        var flow = new NewProjectFlow(new ProjectTemplateService(new Mock<IGitService>().Object), new EverythingInstalled(), solutions, null, settings.Object, endings,
+        // Answers only once the dialog is built (see FakeProbe for why).
+        var probe = new VisualGameStudio.Tests.Dialogs.NewProjectDialogViewModelTests.FakeProbe(new(true, true, true));
+        var flow = new NewProjectFlow(new ProjectTemplateService(new Mock<IGitService>().Object), probe, solutions, null, settings.Object, endings,
             async dialog =>
             {
+                probe.Answer();
                 await dialog.Wizard.ToolchainProbeTask;
                 await user(dialog);
             });
