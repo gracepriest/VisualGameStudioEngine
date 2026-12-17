@@ -23,6 +23,30 @@ public partial class MainWindowViewModel : INewProjectEndings
         await flow.RunAsync(start, atStartup);
     }
 
+    /// <summary>
+    /// <c>workbench.startupEditor = newProjectDialog</c>: once the main window is up, open the New Project window, as
+    /// Visual C++ 6 did. Not when something is already open. Workbench 6 opens its own dialog (with a "don't show
+    /// this at startup" box); Modern opens today's wizard.
+    /// </summary>
+    public async Task ShowStartupNewProjectAsync()
+    {
+        if (Dock.DockFactory.ResolveStartupEditorMode(_settingsService) != Dock.StartupEditorMode.NewProjectDialog) return;
+        if (_solutionService.HasSolution || _projectService.CurrentProject != null) return;
+
+        try
+        {
+            if (NewProjectFlow.HasOwnDialog(StyleManager.Current))
+                await RunNewProjectDialogAsync(NewProjectDestination.OwnSolution, atStartup: true);
+            else
+                await NewProjectCommand.ExecuteAsync(null);
+        }
+        catch (Exception ex)
+        {
+            // Runs from the window's Opened event: a throw here would take the IDE down as it starts.
+            StatusText = $"Could not open the New Project window: {ex.Message}";
+        }
+    }
+
     /// <summary>The project is in its own solution: open it.</summary>
     public async Task OpenCreatedProjectAsync(ProjectCreationResult result)
     {

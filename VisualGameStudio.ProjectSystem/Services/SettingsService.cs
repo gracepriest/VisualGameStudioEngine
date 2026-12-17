@@ -1140,7 +1140,7 @@ public class SettingsService : ISettingsService, IDisposable
                 Prop("workbench.iconTheme", SettingsPropertyType.String, "Icon Theme", "default", "Specifies the file icon theme.",
                     enumVals: new[] { "default", "minimal", "none" }),
                 Prop("workbench.startupEditor", SettingsPropertyType.String, "Startup Editor", "welcomePage", "Controls which editor is shown at startup when no project session is restored.",
-                    enumVals: new[] { "welcomePage", "none", "newUntitledFile" }),
+                    enumVals: new[] { "welcomePage", "none", "newUntitledFile", "newProjectDialog" }),
                 Prop("workbench.sideBar.location", SettingsPropertyType.String, "Side Bar Location", "left", "Controls the location of the sidebar. Takes effect after restart. A project that already has a saved layout keeps the side it was captured with until you run View → Reset Layout (the restored layout wins over this setting).",
                     enumVals: new[] { "left", "right" }),
                 // Not shown in the dialog: file paths of imported VS Code theme JSON files, reloaded at

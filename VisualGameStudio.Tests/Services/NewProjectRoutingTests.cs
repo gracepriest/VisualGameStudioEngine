@@ -51,6 +51,18 @@ public class NewProjectRoutingTests
             Is.LessThan(body.IndexOf("_solutionService.SaveSolutionAsync()", StringComparison.Ordinal)));
     }
 
+    /// <summary>"Show the New Project dialog at startup" needs a caller in a shipping build: the main window, once open.</summary>
+    [Test]
+    public void TheMainWindow_AsksForTheStartupDialog_OnceItIsOpen()
+    {
+        var path = FindRepoFile("VisualGameStudio.Shell", "Views", "MainWindow.axaml.cs")
+                   ?? throw new IgnoreException("MainWindow.axaml.cs not found from the test base directory");
+        var src = File.ReadAllText(path);
+        var opened = src.IndexOf("Opened +=", StringComparison.Ordinal);
+        Assert.That(opened, Is.GreaterThanOrEqualTo(0), "no Opened handler");
+        Assert.That(src.IndexOf("ShowStartupNewProjectAsync()", opened, StringComparison.Ordinal), Is.GreaterThan(opened));
+    }
+
     private static string MethodBody(string file, string method)
     {
         var path = FindRepoFile("VisualGameStudio.Shell", "ViewModels", file)

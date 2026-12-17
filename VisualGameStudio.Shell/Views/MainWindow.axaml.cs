@@ -56,6 +56,12 @@ public partial class MainWindow : Window
 
         DataContextChanged += OnDataContextChanged;
 
+        // workbench.startupEditor = newProjectDialog. Opened, not the constructor: the dialog needs an owner on screen.
+        Opened += async (_, _) =>
+        {
+            if (DataContext is MainWindowViewModel vm) await vm.ShowStartupNewProjectAsync();
+        };
+
         // Auto-save (onWindowChange): saving all dirty documents when the IDE
         // window loses focus. Window lifetime == app lifetime, so no unsubscribe.
         Deactivated += (_, _) => (DataContext as MainWindowViewModel)?.NotifyWindowDeactivated();

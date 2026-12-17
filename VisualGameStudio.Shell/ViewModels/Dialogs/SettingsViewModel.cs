@@ -529,7 +529,7 @@ public partial class SettingsViewModel : ViewModelBase
     private string _startupEditor = "welcomePage";
 
     [ObservableProperty]
-    private ObservableCollection<string> _startupEditors = new() { "welcomePage", "none", "newUntitledFile" };
+    private ObservableCollection<string> _startupEditors = new() { "welcomePage", "none", "newUntitledFile", "newProjectDialog" };
 
     [ObservableProperty]
     private string _sideBarLocation = "left";
