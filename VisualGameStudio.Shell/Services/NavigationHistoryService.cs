@@ -38,8 +38,9 @@ public class NavigationHistoryService
         if (_currentIndex >= 0 && _currentIndex < _history.Count)
         {
             var current = _history[_currentIndex];
+            var currentLine = current.Anchor is { IsDeleted: false } anchorNow ? anchorNow.Line : current.Line;
             if (string.Equals(current.FilePath, filePath, StringComparison.OrdinalIgnoreCase) &&
-                Math.Abs(current.Line - line) <= CoalesceLineThreshold)
+                Math.Abs(currentLine - line) <= CoalesceLineThreshold)
             {
                 // Update current position in-place instead of adding a new entry
                 _history[_currentIndex] = newPos;
@@ -102,6 +103,22 @@ public class NavigationHistoryService
         if (!walkingBack) _currentIndex--;
         _currentIndex = Math.Clamp(_currentIndex, _history.Count == 0 ? -1 : 0, _history.Count - 1);
         RaiseIfChanged(before);
+    }
+
+    /// <summary>
+    /// <paramref name="filePath"/>'s document is closing: each of its steps keeps the line its anchor had reached, and lets
+    /// the anchor (and with it the whole closed document) go. A reopened file is a new document the old anchor knows nothing of.
+    /// </summary>
+    public void ForgetAnchors(string filePath)
+    {
+        for (var i = 0; i < _history.Count; i++)
+        {
+            var step = _history[i];
+            if (step.Anchor == null || !string.Equals(step.FilePath, filePath, StringComparison.OrdinalIgnoreCase)) continue;
+            _history[i] = step.Anchor.IsDeleted
+                ? step with { Anchor = null }
+                : step with { Line = step.Anchor.Line, Column = step.Anchor.Column, Anchor = null };
+        }
     }
 
     // ⚠ Nothing raised StateChanged before plan Task 5.4, so Back and Forward would have stayed grey forever.

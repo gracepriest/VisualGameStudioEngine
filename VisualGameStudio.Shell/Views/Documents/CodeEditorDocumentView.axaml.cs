@@ -412,8 +412,16 @@ public partial class CodeEditorDocumentView : UserControl
             {
                 // A move asked for before this view existed (Back into a file that was not on screen, say): after layout,
                 // once the editor has its document.
+                _pendingNavigationInFlight = true;
                 Avalonia.Threading.Dispatcher.UIThread.Post(
-                    () => OnNavigationRequested(vm, new NavigationRequestedEventArgs(pending.Line, pending.Column)),
+                    () =>
+                    {
+                        _pendingNavigationInFlight = false;
+                        if (ReferenceEquals(DataContext, vm))
+                        {
+                            OnNavigationRequested(vm, new NavigationRequestedEventArgs(pending.Line, pending.Column));
+                        }
+                    },
                     Avalonia.Threading.DispatcherPriority.Loaded);
             }
             vm.FindRequested += OnFindRequested;
@@ -1009,6 +1017,8 @@ public partial class CodeEditorDocumentView : UserControl
         });
     }
 
+    private bool _pendingNavigationInFlight;
+
     private void OnNavigationRequested(object? sender, NavigationRequestedEventArgs e)
     {
         MainEditor?.SetCaretPosition(e.Line, e.Column);
@@ -1080,6 +1090,11 @@ public partial class CodeEditorDocumentView : UserControl
 
     private void OnCaretPositionChanged(object? sender, EventArgs e)
     {
+        // While a move asked for before this view existed is still on its way, the editor's own caret (line 1, as it
+        // attaches) is not where the user is: the view model already holds the target. Passing line 1 on would put a
+        // false step in Back/Forward history and cut off Forward (review of plan Task 5.4).
+        if (_pendingNavigationInFlight) return;
+
         if (sender is CodeEditorControl editor && DataContext is CodeEditorDocumentViewModel vm)
         {
             vm.UpdateCaretPosition(editor.CaretLine, editor.CaretColumn);

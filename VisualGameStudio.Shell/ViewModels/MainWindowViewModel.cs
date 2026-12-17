@@ -1374,6 +1374,9 @@ public partial class MainWindowViewModel : ViewModelBase
 
         _openDocuments.Remove(filePath);
 
+        // Back/Forward steps in this file keep their place as a line, not as an anchor into a document that is gone.
+        _navigationHistory.ForgetAnchors(filePath);
+
         // Stop auto-save tracking for the closed document (cancels any pending timer)
         _autoSaveService.UnregisterDocument(filePath);
         _filesWithErrors.TryRemove(filePath, out _);

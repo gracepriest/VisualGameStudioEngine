@@ -93,6 +93,25 @@ public class NavigationHistoryTests
         Assert.That(walkingBack ? step?.FilePath : history.GoForward()?.FilePath, Is.EqualTo(next));
     }
 
+    [Test]
+    public void ClosingAFile_KeepsTheLineItsAnchorReached_AndLetsTheDocumentGo()
+    {
+        var text = new AvaloniaEdit.Document.TextDocument(string.Join("\n", Enumerable.Range(1, 30).Select(i => $"line {i}")));
+        var history = new NavigationHistoryService();
+        history.RecordPosition("a.bas", 20, 1, text.CreateAnchor(text.GetLineByNumber(20).Offset));
+        history.RecordPosition("b.bas", 1, 1);
+        text.Insert(0, "new\nnew\n");
+
+        history.ForgetAnchors("a.bas");
+        var step = history.GoBack();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(step?.Line, Is.EqualTo(22), "where the anchor had got to by the close");
+            Assert.That(step?.Anchor, Is.Null, "no hold on the closed document");
+        });
+    }
+
     // ---- the shell --------------------------------------------------------------------------------------------
 
     [AvaloniaTest]

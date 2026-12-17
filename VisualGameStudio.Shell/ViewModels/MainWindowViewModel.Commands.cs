@@ -1152,7 +1152,8 @@ public partial class MainWindowViewModel : ViewModelBase
             _dockFactory.ActivateDocument(document);
         }
 
-        // The anchor moved with the edits made since; without one (or in a file reopened since), the line as recorded.
+        // The anchor moved with the edits made since; a file closed since has no anchor (ForgetAnchors kept the line it
+        // had reached at the close).
         var anchor = position.Anchor;
         var line = anchor is { IsDeleted: false } ? anchor.Line : position.Line;
         var column = anchor is { IsDeleted: false } ? anchor.Column : position.Column;

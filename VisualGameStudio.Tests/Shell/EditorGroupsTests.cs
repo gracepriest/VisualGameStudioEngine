@@ -120,6 +120,30 @@ public class EditorGroupsTests
         Assert.That(Groups(), Is.EqualTo(new[] { _main }));
     }
 
+    /// <summary>
+    /// Review finding: with every file floated out, the floating group must not inherit the main group's id. A floating
+    /// window can close, and the main window must keep its editor area (the panel is put back beside it).
+    /// </summary>
+    [Avalonia.Headless.NUnit.AvaloniaTest] // a floating window is a real Window
+    public void FloatingEveryFile_LeavesTheMainGroupInTheMainWindow()
+    {
+        var a = Open("a.bas");
+        _factory.FloatDockable(TabOf(_factory.RootDock!, a));
+        var floating = _factory.DocumentGroups().Single(g => g != _main);
+
+        _factory.TidyGroups();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Groups(), Does.Contain(_main), "the main window keeps its (empty) editor area");
+            Assert.That(_main.Id, Is.EqualTo("DocumentDock"));
+            Assert.That(floating.Id, Is.Not.EqualTo("DocumentDock"));
+            Assert.That(_factory.GetAllDocuments(), Is.EqualTo(new[] { a }), "the floated file is still an open document");
+            Assert.That(() => _factory.TogglePanel(), Throws.Nothing);
+            Assert.That(() => _factory.TogglePanel(), Throws.Nothing);
+        });
+    }
+
     /// <summary>One group always remains, and it carries the id code and saved layouts rely on (spec §5.6).</summary>
     [Test]
     public void EmptyingTheMainGroup_LeavesTheOtherOne_WithTheMainGroupsId()

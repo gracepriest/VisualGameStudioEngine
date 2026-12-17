@@ -714,8 +714,51 @@ public class DockFactory : Factory
     }
 
     /// <summary>The group last focused, while it is still open; otherwise the main one. New files open here.</summary>
-    public IDocumentDock? ActiveGroup =>
-        _activeGroup != null && DocumentGroups().Contains(_activeGroup) ? _activeGroup : _documentDock;
+    public IDocumentDock? ActiveGroup
+    {
+        get
+        {
+            var groups = DocumentGroups();
+            if (_activeGroup != null && groups.Contains(_activeGroup)) return _activeGroup;
+            // The main group, if it is still in the tree; never a detached dock no one can see.
+            return _documentDock != null && groups.Contains(_documentDock) ? _documentDock : groups.FirstOrDefault() ?? _documentDock;
+        }
+    }
+
+    /// <summary>
+    /// ⚠ Floating a tab copies its group's id onto the new window's group, so a file floated out of the main group sits in
+    /// a second "DocumentDock" (measured). Only the main group may carry that id: a session would put the floated file
+    /// back in the main group, and the heir rule in <see cref="TidyGroups"/> could not tell the two apart.
+    /// </summary>
+    private void GiveEveryGroupItsOwnId()
+    {
+        var seen = new HashSet<string>();
+        if (_documentDock?.Id is { Length: > 0 } mainId && DocumentGroups().Contains(_documentDock)) seen.Add(mainId);
+        foreach (var group in DocumentGroups())
+        {
+            if (ReferenceEquals(group, _documentDock)) continue;
+            if (string.IsNullOrEmpty(group.Id) || !seen.Add(group.Id))
+            {
+                group.Id = $"DocumentGroup-{Guid.NewGuid():N}"[..22];
+                seen.Add(group.Id);
+            }
+        }
+    }
+
+    public override void OnWindowAdded(IDockWindow? window)
+    {
+        base.OnWindowAdded(window);
+        GiveEveryGroupItsOwnId();
+    }
+
+    private bool InMainWindow(IDockable dockable)
+    {
+        for (IDockable? d = dockable; d != null; d = d.Owner)
+        {
+            if (ReferenceEquals(d, _rootDock)) return true;
+        }
+        return false;
+    }
 
     private IEnumerable<IDockable> AllDocumentTabs() =>
         DocumentGroups().SelectMany(g => g.VisibleDockables ?? Enumerable.Empty<IDockable>());
@@ -780,6 +823,7 @@ public class DockFactory : Factory
         _tidying = true;
         try
         {
+            GiveEveryGroupItsOwnId();
             var groups = DocumentGroups();
             if (groups.Count < 2) return;
 
@@ -796,11 +840,22 @@ public class DockFactory : Factory
 
             if (_documentDock == null || empty.Contains(_documentDock))
             {
-                var heir = keep[0];
-                if (_documentDock != null) _documentDock.Id = "";
-                heir.Id = "DocumentDock";
-                heir.IsCollapsable = false;
-                _documentDock = heir as DocumentDock ?? _documentDock;
+                // ⛔ Only a group in the MAIN window may inherit: a floating window can close, and the main window must
+                // always keep an editor area (EnsureMainArea and the panel rely on DocumentDock living there). With every
+                // file in floating windows, the main group stays, empty.
+                var mainTree = groups.Where(InMainWindow).ToHashSet();
+                var heir = keep.FirstOrDefault(g => mainTree.Contains(g));
+                if (heir == null)
+                {
+                    if (_documentDock != null) empty.Remove(_documentDock);
+                }
+                else
+                {
+                    if (_documentDock != null) _documentDock.Id = "";
+                    heir.Id = "DocumentDock";
+                    heir.IsCollapsable = false;
+                    _documentDock = heir as DocumentDock ?? _documentDock;
+                }
             }
 
             foreach (var group in empty)
