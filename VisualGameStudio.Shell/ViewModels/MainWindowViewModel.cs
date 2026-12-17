@@ -1825,7 +1825,8 @@ public partial class MainWindowViewModel : ViewModelBase
             {
                 Path = d.FilePath!,
                 CaretLine = d.CaretLine,
-                CaretColumn = d.CaretColumn
+                CaretColumn = d.CaretColumn,
+                Group = _dockFactory.GroupIdOf(d) is { } group && group != "DocumentDock" ? group : null
             })
             .ToList();
 
@@ -1906,6 +1907,8 @@ public partial class MainWindowViewModel : ViewModelBase
         DockNode? layout, List<OpenDocumentState> documents, string? activePath)
     {
         _restoringLayout = true;
+        // The saved groups arrive empty and fill file by file: none may close in between (plan Task 5.2).
+        using var holdGroups = _dockFactory.KeepEmptyGroups();
         try
         {
             // Cancel any debounced save that could otherwise fire against the outgoing tree.
@@ -1931,6 +1934,8 @@ public partial class MainWindowViewModel : ViewModelBase
             {
                 if (!string.IsNullOrEmpty(doc.Path) && File.Exists(doc.Path))
                 {
+                    // Back into the editor group it was in (plan Task 5.2); a group that no longer exists means the main one.
+                    _dockFactory.FocusGroup(doc.Group ?? "DocumentDock");
                     await OpenFileAsync(doc.Path);
                     if (_openDocuments.TryGetValue(doc.Path, out var vm))
                     {
@@ -1938,6 +1943,8 @@ public partial class MainWindowViewModel : ViewModelBase
                     }
                 }
             }
+
+            // A saved group whose files are all gone does not come back empty: KeepEmptyGroups tidies when released.
 
             if (!string.IsNullOrEmpty(activePath) && _openDocuments.TryGetValue(activePath, out var activeVm))
             {

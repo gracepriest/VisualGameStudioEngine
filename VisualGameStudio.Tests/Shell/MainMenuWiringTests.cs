@@ -136,11 +136,7 @@ public class MainMenuWiringTests
         var source = File.ReadAllText(path);
         Assert.Multiple(() =>
         {
-            Assert.That(source, Does.Not.Contain("\"Split Editor Right\""));
-            Assert.That(source, Does.Not.Contain("\"Split Editor Down\""));
-            Assert.That(source, Does.Not.Contain("\"Single Editor Layout\""));
-            Assert.That(source, Does.Not.Contain("\"Two Columns Layout\""));
-            Assert.That(source, Does.Not.Contain("\"Grid Layout\""));
+            // The split and layout commands came back with plan Phase 5 Task 5.3 (EditorGroupsTests, EditorLayoutCommandsTests).
             Assert.That(source, Does.Not.Contain("\"Go Back\""));
             Assert.That(source, Does.Not.Contain("\"Go Forward\""));
             // "Toggle Side Bar" and "Toggle Panel" came back with plan Phase 5 Task 5.1 (RegionTogglesTests).

@@ -315,6 +315,16 @@ public partial class CommandPaletteViewModel : ViewModelBase
         AddCommand("View", "Toggle Status Bar", null, () => vm.ToggleStatusBarCommand.Execute(null));
         AddCommand("View", "Toggle Side Bar", null, () => vm.ToggleSideBarCommand.Execute(null));
         AddCommand("View", "Toggle Panel", null, () => vm.TogglePanelCommand.Execute(null));
+        AddCommand("View", "Split Editor Right", null, () => vm.SplitEditorRightCommand.Execute(null));
+        AddCommand("View", "Split Editor Down", null, () => vm.SplitEditorDownCommand.Execute(null));
+        AddCommand("View", "Move Editor into Right Group", null, () => vm.MoveEditorToRightGroupCommand.Execute(null));
+        AddCommand("View", "Move Editor into Below Group", null, () => vm.MoveEditorToBelowGroupCommand.Execute(null));
+        AddCommand("View", "Single Editor Layout", null, () => vm.SingleEditorLayoutCommand.Execute(null));
+        AddCommand("View", "Two Columns Layout", null, () => vm.TwoColumnsLayoutCommand.Execute(null));
+        AddCommand("View", "Grid Layout", null, () => vm.GridLayoutCommand.Execute(null));
+        AddCommand("View", "Focus First Editor Group", null, () => vm.FocusEditorGroupCommand.Execute("1"));
+        AddCommand("View", "Focus Second Editor Group", null, () => vm.FocusEditorGroupCommand.Execute("2"));
+        AddCommand("View", "Focus Third Editor Group", null, () => vm.FocusEditorGroupCommand.Execute("3"));
         AddCommand("View", "Toggle Minimap", null, () => vm.ToggleMinimapCommand.Execute(null));
         AddCommand("View", "Toggle Breadcrumbs", null, () => vm.ToggleBreadcrumbsCommand.Execute(null));
         AddCommand("View", "Toggle Sticky Scroll", null, () => vm.ToggleStickyScrollCommand.Execute(null));

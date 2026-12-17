@@ -137,7 +137,8 @@ public class DockLayoutSerializer
                     Proportion = ToProportion(node.Proportion),
                     VisibleDockables = new ObservableCollection<IDockable>(),
                     CanCreateDocument = false,
-                    IsCollapsable = false
+                    // Only the main group never closes; an extra editor group closes when emptied (spec §5.6).
+                    IsCollapsable = (node.Id ?? "DocumentDock") != "DocumentDock"
                 };
                 return documentDock;
 

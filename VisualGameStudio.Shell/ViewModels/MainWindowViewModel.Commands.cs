@@ -1000,35 +1000,88 @@ public partial class MainWindowViewModel : ViewModelBase
         StatusText = WordWrap ? "Word wrap enabled" : "Word wrap disabled";
     }
 
+    /// <summary>
+    /// Split Editor shows the SAME file twice through the split the editor already has (spec §5.6). ⚠ Not VS Code's
+    /// Ctrl+\, which makes a group: here a file is one document with one tab, and a tab cannot be in two groups. Pressed
+    /// again the same way, it closes the split.
+    /// </summary>
     [RelayCommand]
-    private void SplitEditorRight()
+    private void SplitEditorRight() => SplitActiveEditor(SplitOrientation.Vertical, "right");
+
+    [RelayCommand]
+    private void SplitEditorDown() => SplitActiveEditor(SplitOrientation.Horizontal, "down");
+
+    private void SplitActiveEditor(SplitOrientation orientation, string where)
     {
-        StatusText = "Split editor right";
-        ShowNotification("Editor split — use tabs to switch between split panes", "info");
+        if (_dockFactory.GetActiveDocument() is not CodeEditorDocumentViewModel doc)
+        {
+            StatusText = "Open a file to split it";
+            return;
+        }
+
+        if (doc.IsSplitView && doc.SplitOrientation == orientation)
+        {
+            doc.CloseSplitCommand.Execute(null);
+            StatusText = "Split closed";
+            return;
+        }
+
+        if (orientation == SplitOrientation.Vertical) doc.SplitVerticalCommand.Execute(null);
+        else doc.SplitHorizontalCommand.Execute(null);
+        StatusText = $"Editor split {where}";
     }
 
     [RelayCommand]
-    private void SplitEditorDown()
+    private void MoveEditorToRightGroup() => MoveActiveEditor(global::Dock.Model.Core.DockOperation.Right, "right");
+
+    [RelayCommand]
+    private void MoveEditorToBelowGroup() => MoveActiveEditor(global::Dock.Model.Core.DockOperation.Bottom, "below");
+
+    private void MoveActiveEditor(global::Dock.Model.Core.DockOperation side, string where)
     {
-        StatusText = "Split editor down";
+        if (_dockFactory.GetActiveDocument() is not CodeEditorDocumentViewModel doc)
+        {
+            StatusText = "Open a file to move it";
+            return;
+        }
+
+        StatusText = _dockFactory.MoveToNewGroup(doc, side)
+            ? $"Moved to a new group {where}"
+            : "It is the only file in its group";
     }
 
     [RelayCommand]
     private void SingleEditorLayout()
     {
-        StatusText = "Single editor layout";
+        _dockFactory.ArrangeEditorGroups(EditorGroupLayout.Single);
+        StatusText = "Single editor group";
     }
 
     [RelayCommand]
     private void TwoColumnsLayout()
     {
-        StatusText = "Two columns layout";
+        _dockFactory.ArrangeEditorGroups(EditorGroupLayout.TwoColumns);
+        StatusText = "Two columns";
     }
 
     [RelayCommand]
     private void GridLayout()
     {
-        StatusText = "Grid layout (2x2)";
+        _dockFactory.ArrangeEditorGroups(EditorGroupLayout.Grid);
+        StatusText = "Grid (2x2)";
+    }
+
+    /// <summary>Focus First/Second/Third Editor Group. The parameter is the group's number, from 1.</summary>
+    [RelayCommand]
+    private void FocusEditorGroup(string? number)
+    {
+        if (!int.TryParse(number, out var n) || !_dockFactory.FocusGroupAt(n - 1))
+        {
+            StatusText = $"There is no editor group {number}";
+            return;
+        }
+
+        FocusPanelRequested?.Invoke(this, "Editor");
     }
 
     #endregion

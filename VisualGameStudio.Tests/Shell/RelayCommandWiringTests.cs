@@ -49,11 +49,6 @@ public class RelayCommandWiringTests
         "CompareActiveFileWithCommand",
         "CompareWithClipboardCommand",
         "CompareWithSavedCommand",
-        "SplitEditorRightCommand",
-        "SplitEditorDownCommand",
-        "SingleEditorLayoutCommand",
-        "TwoColumnsLayoutCommand",
-        "GridLayoutCommand",
         "NavigateBackCommand",
         "NavigateForwardCommand",
         // TabManagerViewModel — tab-strip shortcuts (TabStripControl has TODO stub handlers).
