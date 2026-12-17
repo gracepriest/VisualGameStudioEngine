@@ -22,8 +22,15 @@ public class WorkspaceStateModel
     /// <summary>Workbench height when the state was captured (reserved for rescaling).</summary>
     public double SavedAtHeight { get; set; }
 
-    /// <summary>The serialized dock layout tree, or null to use the default layout.</summary>
+    /// <summary>The serialized dock layout tree, or null to use the default layout. Always the Modern style's, so a
+    /// build from before styles reads the file as it always did.</summary>
     public DockNode? DockLayout { get; set; }
+
+    /// <summary>
+    /// Each IDE style's own arrangement, keyed by style id (Modern's is also <see cref="DockLayout"/>). Absent in a
+    /// file from before styles. Added without bumping <see cref="CurrentVersion"/>: a bump discards the whole file.
+    /// </summary>
+    public Dictionary<string, DockNode>? LayoutsByStyle { get; set; }
 
     /// <summary>Documents that were open, in tab order.</summary>
     public List<OpenDocumentState> OpenDocuments { get; set; } = new();

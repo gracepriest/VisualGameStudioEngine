@@ -44,9 +44,9 @@ public class ActivityBarAndPanelHeaderTests
         rig.Dock.ActivateTool(tool);
         rig.Look("Light", IdeStyle.Modern);
         FramePixels.Capture(window);
-        var panel = window.GetVisualDescendants().Single(v => tool == "Timeline" ? v is TimelineView : v is GitBlameView);
-        var title = panel.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text is "Git Blame" or "Timeline");
-        var refresh = panel.GetVisualDescendants().OfType<Button>().First(b => ToolTip.GetTip(b) as string == "Refresh");
+        Visual Panel() => window.GetVisualDescendants().Single(v => tool == "Timeline" ? v is TimelineView : v is GitBlameView);
+        TextBlock Title() => Panel().GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text is "Git Blame" or "Timeline");
+        var title = Title();
         var header = title.GetVisualAncestors().OfType<Border>().First();
 
         Assert.Multiple(() =>
@@ -57,8 +57,13 @@ public class ActivityBarAndPanelHeaderTests
             Assert.That(header.Padding, Is.EqualTo(new Thickness(8, 4)));
         });
 
+        // Workbench 6 has its own arrangement, built afresh, where this panel is not open: open it there.
         rig.Look("Light", IdeStyle.Workbench6);
+        rig.Dock.ActivateTool(tool);
         FramePixels.Capture(window);
+        title = Title();
+        header = title.GetVisualAncestors().OfType<Border>().First();
+        var refresh = Panel().GetVisualDescendants().OfType<Button>().First(b => ToolTip.GetTip(b) as string == "Refresh");
         Assert.Multiple(() =>
         {
             Assert.That(title.IsEffectivelyVisible, Is.False);

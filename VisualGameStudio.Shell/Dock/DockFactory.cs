@@ -453,7 +453,7 @@ public class DockFactory : Factory
     {
         if (CloseIsConfirmed || ConfirmClose == null) return false;
 
-        var unsaved = contents.SelectMany(DocumentTabs).OfType<CodeEditorDocument>()
+        var unsaved = contents.SelectMany(c => DocumentTabs(c, withStartPage: false)).OfType<CodeEditorDocument>()
             .Select(tab => tab.ViewModel).OfType<CodeEditorDocumentViewModel>()
             .Where(document => document.IsDirty).ToArray();
         if (unsaved.Length == 0) return false;
@@ -930,18 +930,21 @@ public class DockFactory : Factory
     /// well, a split, or a floating window. The tabs are MOVED, never closed and reopened, so a document keeps its unsaved
     /// text and undo history, and nothing raises <see cref="DocumentClosed"/>.
     /// </summary>
-    public IRootDock ResetToDefaultLayout() => ArrangeKeepingDocuments(saved: null);
+    public IRootDock ResetToDefaultLayout() => ArrangeKeepingDocuments(saved: null, keepStartPageAsItWas: false);
 
     /// <summary>
     /// Builds <see cref="Preset"/>'s arrangement — <paramref name="saved"/> if it rebuilds, else the preset's default —
     /// and moves the open document tabs into it, like <see cref="ResetToDefaultLayout"/>. Switching style goes through
     /// here (spec §5.5): the tabs are the same instances afterwards, so nothing is reloaded from disk.
     /// </summary>
-    public IRootDock ArrangeKeepingDocuments(Core.Models.DockNode? saved)
+    /// <param name="keepStartPageAsItWas">A style switch shows the Start Page only if it was open; Reset Layout opens
+    /// it as a fresh start would.</param>
+    public IRootDock ArrangeKeepingDocuments(Core.Models.DockNode? saved, bool keepStartPageAsItWas = true)
     {
         var active = _documentDock?.ActiveDockable;
         var windows = _rootDock?.Windows?.ToList() ?? new List<IDockWindow>();
-        var tabs = DocumentTabs(_rootDock).Concat(windows.SelectMany(w => DocumentTabs(w.Layout))).Distinct().ToList();
+        var tabs = DocumentTabs(_rootDock, keepStartPageAsItWas)
+            .Concat(windows.SelectMany(w => DocumentTabs(w.Layout, keepStartPageAsItWas))).Distinct().ToList();
 
         // ⛔ Out of the old tree before anything in it closes: closing a floating window closes what is still inside it.
         foreach (var tab in tabs)
@@ -956,6 +959,12 @@ public class DockFactory : Factory
 
         _isBottomPanelMaximized = false;
         var root = (saved != null ? TryApplyLayout(saved) : null) ?? BuildDefault();
+
+        // A switch moves the Start Page with the other tabs (or leaves it closed), so drop the one the new tree made.
+        if (keepStartPageAsItWas && FindDockableById(root, "Welcome") is { } freshStartPage && !tabs.Contains(freshStartPage))
+        {
+            RemoveDockable(freshStartPage, collapse: false);
+        }
 
         foreach (var tab in tabs)
         {
@@ -983,12 +992,13 @@ public class DockFactory : Factory
         return root;
     }
 
-    /// <summary>The editor and web view tabs under <paramref name="dockable"/>, in tab order. Not the Start Page:
-    /// <see cref="CreateLayout"/> makes its own.</summary>
-    private static IEnumerable<IDockable> DocumentTabs(IDockable? dockable) => dockable switch
+    /// <summary>The editor and web view tabs under <paramref name="dockable"/>, in tab order, and the Start Page when
+    /// <paramref name="withStartPage"/> (otherwise <see cref="CreateLayout"/> makes its own).</summary>
+    private static IEnumerable<IDockable> DocumentTabs(IDockable? dockable, bool withStartPage) => dockable switch
     {
         CodeEditorDocument or WebViewDocument => new[] { dockable },
-        IDock { VisibleDockables: { } children } => children.SelectMany(DocumentTabs),
+        WelcomeDocument when withStartPage => new[] { dockable },
+        IDock { VisibleDockables: { } children } => children.SelectMany(c => DocumentTabs(c, withStartPage)),
         _ => Enumerable.Empty<IDockable>()
     };
 

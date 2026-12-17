@@ -97,6 +97,10 @@ public partial class MainWindowViewModel : ViewModelBase
     private CancellationTokenSource? _layoutSaveCts;
     private bool _restoringLayout;
 
+    // Each style's arrangement for the current project, and the style the live tree was built for (spec §5.5).
+    private readonly StyleLayouts _styleLayouts = new();
+    private IdeStyle _arrangedStyle = StyleManager.Current;
+
     /// <summary>
     /// Tracks extension-contributed tree view panels by viewId.
     /// </summary>
@@ -273,10 +277,14 @@ public partial class MainWindowViewModel : ViewModelBase
     /// <summary>The icon toolbars every 6.0-flavoured style shares.</summary>
     public bool IsClassicToolbarVisible => StyleManager.Current.IsCompact && !IsZenMode;
 
+    /// <summary>VS Code's icon strip. Workbench 6 has none: the Workspace window's tabs do its job.</summary>
+    public bool IsActivityBarVisible => _dockFactory.Preset.HasActivityBar && !IsZenMode;
+
     private void NotifyToolbarVisibility()
     {
         OnPropertyChanged(nameof(IsModernToolbarVisible));
         OnPropertyChanged(nameof(IsClassicToolbarVisible));
+        OnPropertyChanged(nameof(IsActivityBarVisible));
     }
 
     partial void OnShowMenuBarChanged(bool value) => OnPropertyChanged(nameof(IsMenuBarVisible));
@@ -558,6 +566,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         // Setup dock layout
         _dockFactory.SetViewModels(solutionExplorer, outputPanel, errorList, callStack, variables, breakpoints, findInFiles, terminal, gitChanges, gitBranches, gitStash, gitBlame, watch, immediateWindow, documentOutline, bookmarks, extensions: extensions, problems: problems, threads: threads, timeline: timeline, callHierarchy: CallHierarchy);
+        _dockFactory.Preset = LayoutPreset.For(_arrangedStyle);
         Layout = _dockFactory.CreateLayout();
         _dockFactory.InitLayout(Layout);
 
@@ -576,8 +585,9 @@ public partial class MainWindowViewModel : ViewModelBase
         AskBeforeLosingUnsavedWork();
 
         // The View menu's check marks and the toolbar follow the style, whoever changes it (the menu, the palette or Settings).
-        StyleManager.StyleChanged += (_, _) =>
+        StyleManager.StyleChanged += (_, style) =>
         {
+            ArrangeForStyle(style);
             OnPropertyChanged(nameof(IdeStyleId));
             NotifyToolbarVisibility();
         };
@@ -1814,12 +1824,45 @@ public partial class MainWindowViewModel : ViewModelBase
         var activePath = (_dockFactory.GetActiveDocument() as CodeEditorDocumentViewModel)?.FilePath
             ?? _lastActiveEditorFilePath;
 
-        return new WorkspaceStateModel
+        _styleLayouts.Remember(_arrangedStyle, _dockFactory.SerializeCurrentLayout());
+        var state = new WorkspaceStateModel
         {
-            DockLayout = _dockFactory.SerializeCurrentLayout(),
             OpenDocuments = openDocuments,
             ActiveDocumentPath = activePath
         };
+        _styleLayouts.WriteTo(state);
+        return state;
+    }
+
+    /// <summary>
+    /// Re-arranges the workbench for a new style (spec §5.5): the arrangement being left is kept for when the user comes
+    /// back, and the open tabs MOVE into the new one, so unsaved text and undo history survive. Never
+    /// <see cref="ApplyLayoutAndDocumentsAsync"/>, which reopens every document from disk.
+    /// </summary>
+    private void ArrangeForStyle(IdeStyle style)
+    {
+        if (style == _arrangedStyle) return;
+
+        _restoringLayout = true;
+        try
+        {
+            // Cancel any debounced save that could otherwise fire against the outgoing tree.
+            _layoutSaveCts?.Cancel();
+            var from = _arrangedStyle;
+            _arrangedStyle = style;
+            Layout = _styleLayouts.SwitchTo(_dockFactory, from, style);
+        }
+        catch (Exception ex)
+        {
+            // A failed re-arrangement must not take the IDE down; Reset Layout recovers.
+            StatusText = $"Could not arrange the workbench for {style.DisplayName}: {ex.Message}";
+        }
+        finally
+        {
+            _restoringLayout = false;
+        }
+
+        ScheduleLayoutSave();
     }
 
     /// <summary>
@@ -1832,9 +1875,12 @@ public partial class MainWindowViewModel : ViewModelBase
         try { state = _workspaceStateStore.Load(projectDirectory); }
         catch { state = null; }
 
-        if (state?.DockLayout == null) return;
+        // Always replace the last project's layouts, even with nothing: they belong to that project.
+        _styleLayouts.Load(state);
+        if (state == null || (state.DockLayout == null && state.LayoutsByStyle == null)) return;
 
-        await ApplyLayoutAndDocumentsAsync(state.DockLayout, state.OpenDocuments, state.ActiveDocumentPath);
+        // This style's own arrangement, or its default when the project was only ever arranged in another style.
+        await ApplyLayoutAndDocumentsAsync(_styleLayouts.For(_arrangedStyle), state.OpenDocuments, state.ActiveDocumentPath);
     }
 
     /// <summary>
@@ -1905,6 +1951,9 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             _workspaceStateStore.Clear(project.ProjectDirectory);
         }
+
+        // Only this style's arrangement is reset; the next save writes the others back.
+        _styleLayouts.Remember(_arrangedStyle, null);
 
         _restoringLayout = true;
         try
