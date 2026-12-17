@@ -906,6 +906,14 @@ The checkbox writes `welcomePage` when ticked and `newProjectDialog` when cleare
 
 **Gate:** as Phase 1 Task 8, and by hand: create one project of each kind that this PC can build, in a scratch folder, and build it.
 
+**Built on `feat/ide-styles-phase3`** (from master `07ea2f1a`; it does not contain Phase 2). Where it differs from the tasks above:
+- 3.1 also added `NewProjectWizardViewModel.BackendsFor(language)`, the one list of backends both windows read.
+- 3.2: the template list filters by kind (All / BasicLang / C++), and C++-only templates sort last and carry the badge. There is a category filter in the view model but not in the window, and no search box (the mockup has neither). Picking a target re-drives the wizard in the cascade order above; a `_driving` flag keeps the wizard's own echo from moving the dialog back.
+- 3.3: the three endings moved into `MainWindowViewModel.NewProject.cs` (`INewProjectEndings`), and today's wizard ends through them too, so the two styles cannot drift. ⚠ `NewProjectWizardSwapGuardTests` was left pointing at `MainWindowViewModel.cs` on purpose: Modern still opens `NewProjectSelectView` there. `NewProjectRoutingTests` pins the Workbench 6 route instead (each command asks the style before it builds the wizard; Add New Project no longer saves before the dialog opens).
+- 3.4: the icons are loaded by the dialog window's own resources, not `AppStyles.axaml`, so this branch and Phase 2 (which merges `IdeIcons.axaml` there) do not touch the same lines. `TemplateIconImage` shows the blank page for a key nobody drew.
+- 3.5: tests that drive the dialog in a headless `[AvaloniaTest]` must never block on `ToolchainProbeTask`: the probe finishes on the UI thread, so `GetResult()` there waits forever (it hung a run). Pump `Dispatcher.UIThread.RunJobs()` until it completes.
+- 3.6: the Workbench 6 dialog's "Don't show this dialog when the IDE starts" box writes the setting; Modern's startup opens today's wizard, which has no such box (Settings changes it). The Start Page's own checkbox shows unticked while the setting is `newProjectDialog`.
+- Not done here: "with the default setting nothing opens" has no test (it needs the whole main window view model), and the by-hand gate (create and build one project of each kind) has not been run.
 ---
 
 # Phase 4: the Workbench 6 arrangement

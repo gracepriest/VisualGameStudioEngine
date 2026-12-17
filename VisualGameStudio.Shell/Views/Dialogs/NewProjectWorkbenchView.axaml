@@ -1,0 +1,225 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:VisualGameStudio.Shell.ViewModels.Dialogs"
+        xmlns:services="using:VisualGameStudio.Core.Abstractions.Services"
+        xmlns:ctl="using:VisualGameStudio.Shell.Views.Controls"
+        x:Class="VisualGameStudio.Shell.Views.Dialogs.NewProjectWorkbenchView"
+        x:DataType="vm:NewProjectDialogViewModel"
+        Title="New"
+        Width="680" Height="540" MinWidth="580" MinHeight="480"
+        WindowStartupLocation="CenterOwner"
+        CanResize="True" ShowInTaskbar="False">
+
+  <!-- The Visual C++ 6 layout: tabs across the top, the template list on the left, what it is called, what it
+       compiles to and where it goes on the right, OK and Cancel at the bottom. Plan Phase 3. -->
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://VisualGameStudio/Resources/Icons/TemplateIcons.axaml"/>
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </Window.Resources>
+
+  <Window.Styles>
+    <Style Selector="TextBlock.label">
+      <Setter Property="Margin" Value="0,0,0,3"/>
+    </Style>
+    <Style Selector="TextBlock.problem">
+      <Setter Property="Foreground" Value="{DynamicResource IdeErrorFg}"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="FontSize" Value="11"/>
+    </Style>
+    <Style Selector="TextBlock.note">
+      <Setter Property="Foreground" Value="{DynamicResource IdeWarningFg}"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="FontSize" Value="11"/>
+    </Style>
+    <!-- Small tab captions, as on a property sheet, not Fluent's page-sized headers. -->
+    <Style Selector="TabItem">
+      <Setter Property="FontSize" Value="{Binding $parent[Window].FontSize}"/>
+      <Setter Property="MinHeight" Value="0"/>
+      <Setter Property="Padding" Value="10,4"/>
+    </Style>
+    <Style Selector="RadioButton, CheckBox">
+      <Setter Property="MinHeight" Value="22"/>
+    </Style>
+    <Style Selector="ListBox.templates ListBoxItem">
+      <Setter Property="Padding" Value="4,2"/>
+    </Style>
+  </Window.Styles>
+
+  <Grid RowDefinitions="*,Auto" Margin="10">
+    <TabControl Grid.Row="0" SelectedIndex="{Binding SelectedTabIndex}" Padding="0,8,0,0">
+
+      <!-- ========== New ========== -->
+      <TabItem Header="New">
+        <Grid ColumnDefinitions="*,12,250">
+          <Grid Grid.Column="0" RowDefinitions="Auto,*,Auto">
+            <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,6">
+              <TextBlock Text="Show:" VerticalAlignment="Center" Margin="0,0,6,0"/>
+              <ComboBox Grid.Column="1" x:Name="KindBox" ItemsSource="{Binding Kinds}" SelectedItem="{Binding SelectedKind}"
+                        HorizontalAlignment="Stretch" AutomationProperties.Name="Show"/>
+            </Grid>
+            <ListBox Grid.Row="1" x:Name="TemplateList" Classes="templates"
+                     ItemsSource="{Binding VisibleTemplates}" SelectedItem="{Binding SelectedTemplate}"
+                     AutomationProperties.Name="Templates">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:TemplateEntry">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Panel Width="32" Height="32">
+                      <ctl:TemplateIconImage IconKey="{Binding Template.Icon}"/>
+                      <Image Source="{DynamicResource TemplateBadgeCpp}" IsVisible="{Binding IsCppOnly}"/>
+                    </Panel>
+                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock Grid.Row="2" Text="{Binding SelectedTemplate.Description}" TextWrapping="Wrap"
+                       Margin="0,6,0,0" MinHeight="34" Foreground="{DynamicResource IdeFgMuted}"/>
+          </Grid>
+
+          <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="6">
+              <StackPanel>
+                <TextBlock Classes="label" Text="Project name:"/>
+                <TextBox x:Name="NameBox" Text="{Binding Wizard.ProjectName}" AutomationProperties.Name="Project name"/>
+                <TextBlock Classes="note" Text="{Binding Wizard.NameWarning}"
+                           IsVisible="{Binding Wizard.NameWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+              </StackPanel>
+
+              <StackPanel>
+                <TextBlock Classes="label" Text="Folder:"/>
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBox x:Name="FolderBox" Text="{Binding ShownFolder}" IsReadOnly="{Binding IsFolderLocked}"
+                           AutomationProperties.Name="Folder"/>
+                  <Button Grid.Column="1" Content="…" Margin="4,0,0,0" MinWidth="28"
+                          Command="{Binding BrowseFolderCommand}" IsEnabled="{Binding !IsFolderLocked}"
+                          ToolTip.Tip="Choose a folder" AutomationProperties.Name="Choose a folder"/>
+                </Grid>
+              </StackPanel>
+
+              <StackPanel>
+                <TextBlock Classes="label" Text="Compile to:"/>
+                <ComboBox x:Name="TargetBox" ItemsSource="{Binding Targets}" SelectedItem="{Binding SelectedTarget}"
+                          HorizontalAlignment="Stretch" AutomationProperties.Name="Compile to">
+                  <!-- A toolchain that is not installed stays in the list, greyed. -->
+                  <ComboBox.ItemContainerTheme>
+                    <ControlTheme TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+                      <Setter Property="IsEnabled" Value="{ReflectionBinding IsEnabled}"/>
+                    </ControlTheme>
+                  </ComboBox.ItemContainerTheme>
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:BackendOption">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Text="{Binding Name}"/>
+                        <TextBlock Text="{Binding AvailabilityHint}" Foreground="{DynamicResource IdeFgMuted}"/>
+                      </StackPanel>
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+                <TextBlock Classes="note" Margin="0,3,0,0" IsVisible="{Binding Wizard.NoToolchainInstalled}"
+                           Text="No C++ toolchain was found. The project will not build until one is installed."/>
+              </StackPanel>
+
+              <StackPanel IsVisible="{Binding Wizard.ShowFrameworkSelector}">
+                <TextBlock Classes="label" Text="Framework:"/>
+                <ComboBox ItemsSource="{Binding Wizard.TargetFrameworks}" SelectedItem="{Binding Wizard.TargetFramework}"
+                          HorizontalAlignment="Stretch" AutomationProperties.Name="Framework"/>
+              </StackPanel>
+
+              <StackPanel IsVisible="{Binding Wizard.ShowCppStandardSelector}">
+                <TextBlock Classes="label" Text="C++ standard:"/>
+                <ComboBox ItemsSource="{Binding Wizard.CppStandards}" SelectedItem="{Binding Wizard.CppStandard}"
+                          HorizontalAlignment="Stretch" AutomationProperties.Name="C++ standard"/>
+              </StackPanel>
+
+              <StackPanel>
+                <TextBlock Classes="label" Text="Namespace (optional):"/>
+                <TextBox Text="{Binding Wizard.CustomNamespace}" Watermark="The project's name"
+                         AutomationProperties.Name="Namespace"/>
+              </StackPanel>
+
+              <StackPanel Margin="0,2,0,0">
+                <TextBlock Classes="label" Text="Solution:"/>
+                <Border BorderBrush="{DynamicResource IdeBorder}" BorderThickness="1" Padding="8,6">
+                  <StackPanel Spacing="3">
+                    <RadioButton GroupName="Destination" x:Name="OwnSolution" IsChecked="{Binding IsOwnSolution}"
+                                 Content="Create a solution with the project's name"/>
+                    <CheckBox Margin="22,0,0,0" Content="Put it in its own folder" IsChecked="{Binding Wizard.CreateSolutionFolder}"
+                              IsVisible="{Binding IsOwnSolution}"/>
+                    <RadioButton GroupName="Destination" x:Name="NewSolution" IsChecked="{Binding IsNewSolution}"
+                                 Content="Create a new solution:"/>
+                    <TextBox Margin="22,0,0,0" x:Name="SolutionNameBox" Text="{Binding Solution.SolutionName}"
+                             IsEnabled="{Binding IsNewSolution}" AutomationProperties.Name="Solution name"/>
+                    <RadioButton GroupName="Destination" x:Name="OpenSolution" IsChecked="{Binding IsOpenSolution}"
+                                 IsEnabled="{Binding CanAddToOpenSolution}" Content="{Binding AddToOpenSolutionText}"/>
+                    <TextBlock Classes="problem" Text="{Binding DestinationProblem}"
+                               IsVisible="{Binding DestinationProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+
+              <CheckBox Content="Create a Git repository" IsChecked="{Binding Wizard.CreateGitRepository}"
+                        IsVisible="{Binding ShowGitOption}"/>
+
+              <StackPanel IsVisible="{Binding PathPreview, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <TextBlock Classes="label" Text="The project goes in:" Foreground="{DynamicResource IdeFgMuted}"/>
+                <TextBlock x:Name="PathPreviewText" Text="{Binding PathPreview}" TextTrimming="PathSegmentEllipsis" FontSize="11"
+                           ToolTip.Tip="{Binding PathPreview}"/>
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+        </Grid>
+      </TabItem>
+
+      <!-- ========== Existing ========== -->
+      <TabItem Header="Existing">
+        <Grid RowDefinitions="Auto,Auto,*">
+          <TextBlock Classes="label" Text="Look in:"/>
+          <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,0,0,6">
+            <TextBox Text="{Binding ExistingFolder}" AutomationProperties.Name="Look in"/>
+            <Button Grid.Column="1" Content="…" Margin="4,0,0,0" MinWidth="28" Command="{Binding BrowseExistingCommand}"
+                    ToolTip.Tip="Choose a folder" AutomationProperties.Name="Choose a folder to look in"/>
+          </Grid>
+          <ListBox Grid.Row="2" x:Name="ExistingList" ItemsSource="{Binding ExistingItems}" SelectedItem="{Binding PickedPath}"
+                   AutomationProperties.Name="Projects and solutions">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <TextBlock Text="{Binding}"/>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Grid>
+      </TabItem>
+
+      <!-- ========== Recent ========== -->
+      <TabItem Header="Recent">
+        <ListBox x:Name="RecentList" ItemsSource="{Binding RecentItems}" SelectedItem="{Binding SelectedRecent}"
+                 AutomationProperties.Name="Recent projects">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="services:RecentProjectInfo">
+              <StackPanel>
+                <TextBlock Text="{Binding Name}"/>
+                <TextBlock Text="{Binding Path}" FontSize="11" Foreground="{DynamicResource IdeFgMuted}"/>
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </TabItem>
+    </TabControl>
+
+    <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" Margin="0,10,0,0">
+      <StackPanel VerticalAlignment="Center" Spacing="2">
+        <CheckBox Content="Don't show this dialog when the IDE starts" IsChecked="{Binding DontShowAtStartup}"
+                  IsVisible="{Binding OpenedAtStartup}"/>
+        <TextBlock Classes="problem" Text="{Binding Wizard.ErrorMessage}" IsVisible="{Binding Wizard.HasError}"/>
+        <TextBlock Text="Creating the project…" FontStyle="Italic" IsVisible="{Binding Wizard.IsCreating}"/>
+      </StackPanel>
+      <Button Grid.Column="1" x:Name="AcceptButton" Content="{Binding AcceptText}" Command="{Binding AcceptCommand}"
+              IsEnabled="{Binding CanAccept}" IsDefault="True" MinWidth="80" Margin="0,0,6,0"/>
+      <Button Grid.Column="2" x:Name="CancelButton" Content="Cancel" Command="{Binding CancelCommand}"
+              IsCancel="True" MinWidth="80"/>
+    </Grid>
+  </Grid>
+</Window>

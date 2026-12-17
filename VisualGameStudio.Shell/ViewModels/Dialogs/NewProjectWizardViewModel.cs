@@ -189,29 +189,39 @@ public partial class NewProjectWizardViewModel : ObservableObject
             _toolchainAvailability = availability;
             ApplyToolchainAvailability();
         }
+        OnPropertyChanged(nameof(Availability));
     }
+
+    /// <summary>The backends offered for <paramref name="language"/>, in the order they are offered. New
+    /// instances on every call. The one list: the New Project dialog reads it too.</summary>
+    public static IReadOnlyList<BackendOption> BackendsFor(ProjectLanguage language) => language == ProjectLanguage.BasicLang
+        ? new[]
+        {
+            new BackendOption { Name = "C# (.NET)",        SolutionType = SolutionTypes.DotNet },
+            new BackendOption { Name = "MSIL",              SolutionType = SolutionTypes.Msil },
+            new BackendOption { Name = "Native C++",        SolutionType = SolutionTypes.Native },
+            // BasicLang → JavaScript: a static web site, previewed with F5. Not
+            // probe-gated (no toolchain) — a BasicLang backend like the others.
+            new BackendOption { Name = "JavaScript (Web)",  SolutionType = SolutionTypes.JavaScript },
+            new BackendOption { Name = "LLVM",              SolutionType = SolutionTypes.Llvm },
+        }
+        : new[]
+        {
+            new BackendOption { Name = "LLVM (clang++)", SolutionType = SolutionTypes.Cpp, ToolchainId = "llvm" },
+            new BackendOption { Name = "GCC (g++)",      SolutionType = SolutionTypes.Cpp, ToolchainId = "gcc" },
+            new BackendOption { Name = "MSVC",           SolutionType = SolutionTypes.Cpp, ToolchainId = "msvc" },
+        };
+
+    /// <summary>Which C++ toolchains the probe found; null until it has answered. Raised when it answers, whatever the
+    /// language, so a caller can grey a toolchain while a BasicLang backend is selected.</summary>
+    public ToolchainAvailability? Availability => _toolchainAvailability;
 
     private void LoadBackends()
     {
         lock (_toolchainSync)
         {
             Backends.Clear();
-            if (SelectedLanguage == ProjectLanguage.BasicLang)
-            {
-                Backends.Add(new BackendOption { Name = "C# (.NET)",        SolutionType = SolutionTypes.DotNet });
-                Backends.Add(new BackendOption { Name = "MSIL",              SolutionType = SolutionTypes.Msil });
-                Backends.Add(new BackendOption { Name = "Native C++",        SolutionType = SolutionTypes.Native });
-                // BasicLang → JavaScript: a static web site, previewed with F5. Not
-                // probe-gated (no toolchain) — a BasicLang backend like the others.
-                Backends.Add(new BackendOption { Name = "JavaScript (Web)",  SolutionType = SolutionTypes.JavaScript });
-                Backends.Add(new BackendOption { Name = "LLVM",              SolutionType = SolutionTypes.Llvm });
-            }
-            else
-            {
-                Backends.Add(new BackendOption { Name = "LLVM (clang++)", SolutionType = SolutionTypes.Cpp, ToolchainId = "llvm" });
-                Backends.Add(new BackendOption { Name = "GCC (g++)",      SolutionType = SolutionTypes.Cpp, ToolchainId = "gcc" });
-                Backends.Add(new BackendOption { Name = "MSVC",          SolutionType = SolutionTypes.Cpp, ToolchainId = "msvc" });
-            }
+            foreach (var backend in BackendsFor(SelectedLanguage)) Backends.Add(backend);
             SelectedBackend = Backends[0];
 
             // The probe may have completed before this rebuild (e.g. the user

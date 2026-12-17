@@ -413,6 +413,11 @@ public partial class MainWindowViewModel : ViewModelBase
     private async Task NewSolutionAsync()
     {
         if (App.MainWindow == null) return;
+        if (Services.NewProjectFlow.HasOwnDialog(StyleManager.Current))
+        {
+            await RunNewProjectDialogAsync(ViewModels.Dialogs.NewProjectDestination.NewSolution);
+            return;
+        }
 
         // One shared VM across the whole loop so a Back from window 2 re-shows
         // window 1 with the previously entered name/location/git choice intact.
@@ -468,32 +473,7 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
-        try
-        {
-            SetBusy(true, "Creating solution...");
-            var solution = await _solutionService.LoadSolutionAsync(result.SolutionPath!);
-            SolutionExplorer.LoadSolution(solution);
-
-            // Track in recent projects
-            _recentProjectsService.AddRecentProject(result.SolutionPath!, solution.SolutionName);
-
-            Title = $"{solution.SolutionName} - Visual Game Studio";
-            StatusText = $"Solution created: {solution.SolutionName}";
-
-            foreach (var f in result.FilesToOpen)
-            {
-                await OpenFileAsync(f);
-            }
-        }
-        catch (Exception ex)
-        {
-            await _dialogService.ShowMessageAsync("Error", $"Failed to create solution: {ex.Message}",
-                DialogButtons.Ok, DialogIcon.Error);
-        }
-        finally
-        {
-            SetBusy(false);
-        }
+        await LoadCreatedSolutionAsync(result);
     }
 
     [RelayCommand]
@@ -558,6 +538,12 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (!_solutionService.HasSolution) return;
         if (App.MainWindow == null) return;
+        if (Services.NewProjectFlow.HasOwnDialog(StyleManager.Current))
+        {
+            // The dialog saves the solution itself, only once the user has chosen to add to it.
+            await RunNewProjectDialogAsync(ViewModels.Dialogs.NewProjectDestination.OpenSolution);
+            return;
+        }
 
         // Flush in-memory edits (e.g. project references added since load) before the
         // template service reads the .blsln from disk to register the new project.
@@ -589,28 +575,7 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
-        try
-        {
-            SetBusy(true, "Adding project to solution...");
-            var solution = await _solutionService.LoadSolutionAsync(sol.FilePath);
-            SolutionExplorer.LoadSolution(solution);
-
-            foreach (var f in result.FilesToOpen)
-            {
-                await OpenFileAsync(f);
-            }
-
-            StatusText = "Project added to solution";
-        }
-        catch (Exception ex)
-        {
-            await _dialogService.ShowMessageAsync("Error", $"Failed to add project: {ex.Message}",
-                DialogButtons.Ok, DialogIcon.Error);
-        }
-        finally
-        {
-            SetBusy(false);
-        }
+        await ReloadSolutionAfterAddAsync(result, sol.FilePath);
     }
 
     [RelayCommand]

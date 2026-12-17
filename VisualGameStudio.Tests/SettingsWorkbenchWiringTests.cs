@@ -71,6 +71,28 @@ public class SettingsWorkbenchWiringTests
     }
 
     [Test]
+    public void StartupEditor_NewProjectDialog_Resolves_AndIsOfferedInSettings()
+    {
+        _service.Set("workbench.startupEditor", "newProjectDialog");
+        Assert.Multiple(() =>
+        {
+            Assert.That(DockFactory.ResolveStartupEditorMode(_service), Is.EqualTo(StartupEditorMode.NewProjectDialog));
+            Assert.That(_service.GetPropertySchema("workbench.startupEditor")?.Enum, Does.Contain("newProjectDialog"));
+            Assert.That(new VisualGameStudio.Shell.ViewModels.Dialogs.SettingsViewModel().StartupEditors, Does.Contain("newProjectDialog"));
+        });
+    }
+
+    /// <summary>The dialog opens over the Start Page, and the Start Page is still there when it is cancelled.</summary>
+    [Test]
+    public void CreateLayout_NewProjectDialog_SeedsTheStartPageBehindIt()
+    {
+        _service.Set("workbench.startupEditor", "newProjectDialog");
+        var root = new DockFactory(_service).CreateLayout();
+        var docDock = FindLive(root, "DocumentDock") as IDock;
+        Assert.That(docDock!.VisibleDockables!.Any(d => d.Id == "Welcome"), Is.True);
+    }
+
+    [Test]
     public void StartupEditor_UnknownOrNull_FallsBackToWelcomePage()
     {
         _service.Set("workbench.startupEditor", "somethingWeird");

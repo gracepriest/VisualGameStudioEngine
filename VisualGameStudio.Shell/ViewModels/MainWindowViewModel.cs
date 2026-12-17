@@ -2385,25 +2385,18 @@ public partial class MainWindowViewModel : ViewModelBase
     private async Task NewProjectAsync()
     {
         if (App.MainWindow == null) return;
+        if (Services.NewProjectFlow.HasOwnDialog(StyleManager.Current))
+        {
+            await RunNewProjectDialogAsync(ViewModels.Dialogs.NewProjectDestination.OwnSolution);
+            return;
+        }
 
         var wizardVm = new ViewModels.Dialogs.NewProjectWizardViewModel(_projectTemplateService, _cppToolchainProbe);
         var selectWindow = new Views.Dialogs.NewProjectSelectView(wizardVm);
 
         var result = await selectWindow.ShowDialog<ProjectCreationResult?>(App.MainWindow);
 
-        if (result != null && result.Success && !string.IsNullOrEmpty(result.ProjectPath))
-        {
-            try
-            {
-                var opened = await OpenProjectFileAsync(result.ProjectPath);
-                StatusText = $"Project created{(opened ? "" : ", not opened")}: {Path.GetFileNameWithoutExtension(result.ProjectPath)}";
-            }
-            catch (Exception ex)
-            {
-                await _dialogService.ShowMessageAsync("Error", $"Failed to open created project: {ex.Message}",
-                    DialogButtons.Ok, DialogIcon.Error);
-            }
-        }
+        if (result != null) await OpenCreatedProjectAsync(result);
     }
 
     [RelayCommand]

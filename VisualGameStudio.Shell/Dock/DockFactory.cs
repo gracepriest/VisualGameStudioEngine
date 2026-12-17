@@ -20,7 +20,10 @@ public enum StartupEditorMode
 {
     WelcomePage,
     None,
-    NewUntitledFile
+    NewUntitledFile,
+
+    /// <summary>The Start Page, with the New Project dialog over it (MainWindowViewModel.ShowStartupNewProjectAsync).</summary>
+    NewProjectDialog
 }
 
 public class DockFactory : Factory
@@ -59,6 +62,7 @@ public class DockFactory : Factory
         {
             "none" => StartupEditorMode.None,
             "newUntitledFile" => StartupEditorMode.NewUntitledFile,
+            "newProjectDialog" => StartupEditorMode.NewProjectDialog,
             _ => StartupEditorMode.WelcomePage
         };
     }
@@ -273,7 +277,8 @@ public class DockFactory : Factory
 
         // Document area. Seed the Welcome document only for the welcomePage startup mode; None and
         // NewUntitledFile start empty (see startupMode note at the top of CreateLayout).
-        var seedWelcome = startupMode == StartupEditorMode.WelcomePage;
+        // The New Project dialog opens over the Start Page, which is still there if the dialog is cancelled.
+        var seedWelcome = startupMode is StartupEditorMode.WelcomePage or StartupEditorMode.NewProjectDialog;
         _documentDock = new DocumentDock
         {
             Id = "DocumentDock",
