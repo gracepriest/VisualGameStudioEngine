@@ -52,6 +52,127 @@ public class LayoutPresetTests
         Assert.That(Describe(root), Is.EqualTo(ModernTreeBeforePresets));
     }
 
+    private const string Workbench6Tree =
+        "RootDock Root active=\n" +
+        "  ProportionalDock  Horizontal\n" +
+        "    ProportionalDock LeftDock p=0.2 Vertical\n" +
+        "      ToolDock LeftTools Left active=SolutionExplorer\n" +
+        "        SolutionExplorerTool SolutionExplorer\n" +
+        "        FindInFilesTool FindInFiles\n" +
+        "        GitChangesTool GitChanges\n" +
+        "        BreakpointsTool Breakpoints\n" +
+        "        ExtensionsTool Extensions\n" +
+        "    ProportionalDockSplitter \n" +
+        "    ProportionalDock MainArea Vertical\n" +
+        "      DocumentDock DocumentDock p=0.6 active=Welcome\n" +
+        "        WelcomeDocument Welcome\n" +
+        "      ProportionalDockSplitter \n" +
+        "      ProportionalDock BottomDock p=0.35 Horizontal\n" +
+        "        ToolDock BottomLeftTools p=0.5 Bottom active=Output\n" +
+        "          OutputTool Output\n" +
+        "          ErrorListTool ErrorList\n" +
+        "          ProblemsTool Problems\n" +
+        "          TerminalTool Terminal\n" +
+        "          CallHierarchyTool CallHierarchy\n";
+
+    /// <summary>The Workspace window: Files, Search, Git, Debug and Add-ins at the left (spec §3, the mockup).</summary>
+    [Test]
+    public void Workbench6_PutsTheWorkspaceTabsAtTheLeft()
+    {
+        var factory = new DockFactory { Preset = LayoutPreset.Workbench6 };
+        var root = factory.CreateLayout();
+        factory.InitLayout(root);
+        Assert.That(Describe(root), Is.EqualTo(Workbench6Tree));
+    }
+
+    [Test]
+    public void OnlyModern_HasTheActivityBar()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(LayoutPreset.Modern.HasActivityBar);
+            Assert.That(LayoutPreset.Workbench6.HasActivityBar, Is.False);
+            Assert.That(LayoutPreset.For(VisualGameStudio.Shell.IdeStyle.Modern), Is.SameAs(LayoutPreset.Modern));
+            Assert.That(LayoutPreset.For(VisualGameStudio.Shell.IdeStyle.Workbench6), Is.SameAs(LayoutPreset.Workbench6));
+        });
+    }
+
+    private static readonly LayoutPreset[] Presets = { LayoutPreset.Modern, LayoutPreset.Workbench6 };
+
+    [TestCaseSource(nameof(Presets))]
+    public void EveryTool_HasAHome_AndGoesBackThereWhenReopened(LayoutPreset preset)
+    {
+        var factory = new DockFactory { Preset = preset };
+        var root = factory.CreateLayout();
+        factory.InitLayout(root);
+
+        var wrong = new System.Collections.Generic.List<string>();
+        foreach (var id in factory.GetToolFactoryMap().Keys)
+        {
+            var home = preset.HomeOf(id);
+            if (home == null) { wrong.Add($"{id}: no home"); continue; }
+
+            if (FindWithParent(root, id) is { } open) factory.CloseDockable(open.Tool);
+            factory.ActivateTool(id);
+            var reopened = FindWithParent(factory.RootDock!, id);
+            if (reopened?.Parent.Id != home) wrong.Add($"{id}: reopened in {reopened?.Parent.Id ?? "nowhere"}, home is {home}");
+        }
+        Assert.That(wrong, Is.Empty);
+    }
+
+    /// <summary>Breakpoints is the Workspace's Debug tab in Workbench 6: the end of a debug session must not close it.</summary>
+    [Test]
+    public void TheEndOfADebugSession_LeavesTheWorkspaceAlone()
+    {
+        var factory = new DockFactory { Preset = LayoutPreset.Workbench6 };
+        var root = factory.CreateLayout();
+        factory.InitLayout(root);
+        factory.ActivateTool("Variables");
+
+        factory.CloseDebugPanels();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(FindWithParent(root, "Breakpoints")?.Parent.Id, Is.EqualTo("LeftTools"));
+            Assert.That(FindWithParent(factory.RootDock!, "Variables"), Is.Null);
+        });
+    }
+
+    /// <summary>Switching arrangement moves the open tabs, the same instances, into the new one (spec §5.5).</summary>
+    [Test]
+    public void ChangingThePreset_MovesTheOpenTabs_IntoTheNewArrangement()
+    {
+        var factory = new DockFactory();
+        var root = factory.CreateLayout();
+        factory.InitLayout(root);
+        var first = new CodeEditorDocument { Id = "a.bas", Title = "a.bas" };
+        var second = new CodeEditorDocument { Id = "b.bas", Title = "b.bas" };
+        var docs = (IDock)FindWithParent(root, "DocumentDock")!.Value.Tool;
+        factory.AddDockable(docs, first);
+        factory.AddDockable(docs, second);
+        factory.SetActiveDockable(first);
+
+        factory.Preset = LayoutPreset.Workbench6;
+        var after = factory.ArrangeKeepingDocuments(saved: null);
+
+        var newDocs = (IDock)FindWithParent(after, "DocumentDock")!.Value.Tool;
+        Assert.Multiple(() =>
+        {
+            Assert.That(newDocs.VisibleDockables!.OfType<CodeEditorDocument>(), Is.EqualTo(new[] { first, second }));
+            Assert.That(newDocs.ActiveDockable, Is.SameAs(first));
+            Assert.That(FindWithParent(after, "FindInFiles")?.Parent.Id, Is.EqualTo("LeftTools"));
+        });
+    }
+
+    private static (IDockable Tool, IDock Parent)? FindWithParent(IDockable node, string id, IDock? parent = null)
+    {
+        if (node.Id == id && parent != null) return (node, parent);
+        if (node is IDock { VisibleDockables: { } children } dock)
+            foreach (var c in children)
+                if (FindWithParent(c, id, dock) is { } hit) return hit;
+        return null;
+    }
+
     /// <summary>One line per dockable: type, id, and what decides where it sits and what shows.</summary>
     internal static string Describe(IDockable root)
     {
