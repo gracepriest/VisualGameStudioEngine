@@ -310,10 +310,35 @@ public partial class NewProjectDialogViewModel : ObservableObject
 
     public string AcceptText => SelectedTab == NewProjectDialogTab.New ? "OK" : "Open";
 
+    /// <summary>The tab strip's index; the tabs are in <see cref="NewProjectDialogTab"/> order.</summary>
+    public int SelectedTabIndex
+    {
+        get => (int)SelectedTab;
+        set => SelectedTab = (NewProjectDialogTab)value;
+    }
+
+    /// <summary>OK creates on the New tab and opens the picked path on the others.</summary>
+    public bool CanAccept => SelectedTab == NewProjectDialogTab.New ? CanCreate : !string.IsNullOrEmpty(PickedPath);
+
+    [ObservableProperty] private RecentProjectInfo? _selectedRecent;
+
+    partial void OnSelectedRecentChanged(RecentProjectInfo? value)
+    {
+        if (value != null) PickedPath = value.Path;
+    }
+
     partial void OnSelectedTabChanged(NewProjectDialogTab value)
     {
         PickedPath = null;
-        Changed(nameof(AcceptText));
+        SelectedRecent = null;
+        Changed(nameof(AcceptText), nameof(SelectedTabIndex));
+    }
+
+    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (e.PropertyName is nameof(CanCreate) or nameof(PickedPath) or nameof(SelectedTab))
+            base.OnPropertyChanged(new PropertyChangedEventArgs(nameof(CanAccept)));
     }
 
     partial void OnExistingFolderChanged(string value) => RefreshExisting();

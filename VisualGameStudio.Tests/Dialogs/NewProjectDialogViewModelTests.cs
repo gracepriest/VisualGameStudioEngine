@@ -16,7 +16,7 @@ namespace VisualGameStudio.Tests.Dialogs;
 [TestFixture]
 public class NewProjectDialogViewModelTests
 {
-    private sealed class FakeTemplateService : IProjectTemplateService
+    internal sealed class FakeTemplateService : IProjectTemplateService
     {
         public List<string> Calls { get; } = new();
         public CreateProjectOptions? LastOptions { get; private set; }
@@ -51,7 +51,7 @@ public class NewProjectDialogViewModelTests
         public IReadOnlyList<ProjectTemplate> GetRecentTemplates() => new List<ProjectTemplate>();
     }
 
-    private sealed class FakeProbe : ICppToolchainProbe
+    internal sealed class FakeProbe : ICppToolchainProbe
     {
         private readonly ToolchainAvailability _availability;
         public FakeProbe(ToolchainAvailability availability) => _availability = availability;
@@ -326,6 +326,28 @@ public class NewProjectDialogViewModelTests
             Assert.That(closed, Is.Zero);
             Assert.That(vm.Outcome.Kind, Is.EqualTo(NewProjectOutcomeKind.Cancelled));
         });
+    }
+
+    [Test]
+    public void OK_IsAvailable_OnlyWhenThereIsSomethingToDo()
+    {
+        var vm = Dialog(out _);
+        var raised = new List<string?>();
+        vm.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+
+        vm.Wizard.ProjectName = "Game1";
+        Assert.That(vm.CanAccept, "a name, a folder and a template");
+        vm.SelectedTabIndex = (int)NewProjectDialogTab.Recent;
+        Assert.That(vm.CanAccept, Is.False, "nothing picked yet");
+        vm.SelectedRecent = new RecentProjectInfo { Path = @"C:\Games\Arcade.blsln", Name = "Arcade" };
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.PickedPath, Is.EqualTo(@"C:\Games\Arcade.blsln"));
+            Assert.That(vm.CanAccept);
+            Assert.That(raised, Does.Contain(nameof(NewProjectDialogViewModel.CanAccept)));
+        });
+        vm.SelectedTab = NewProjectDialogTab.Existing;
+        Assert.That(vm.CanAccept, Is.False, "a pick on another tab does not carry over");
     }
 
     [Test]
