@@ -169,6 +169,7 @@ public class DockFactory : Factory
         // takes precedence. WelcomePage seeds the Start Page here; None / NewUntitledFile start with an
         // empty document dock (MainWindowViewModel materializes the untitled file after InitLayout).
         var startupMode = ResolveStartupEditorMode(_settingsService);
+        ForgetHiddenRegions(); // a new tree shows both regions
 
         // Every tool is made by the one factory map; the preset says which ones each region starts with and in what
         // order (plan Task 4.2). Modern's preset is pinned to today's tree by LayoutPresetTests.
@@ -375,6 +376,7 @@ public class DockFactory : Factory
     /// <returns>True if the bottom panel is now maximized, false if restored.</returns>
     public bool ToggleBottomPanelMaximize()
     {
+        ShowPanel(); // maximizing a hidden panel shows it first
         if (_leftDock == null || _documentDock == null || _bottomDock == null || _mainArea == null)
             return false;
 
@@ -417,6 +419,141 @@ public class DockFactory : Factory
         {
             ToggleBottomPanelMaximize();
         }
+    }
+
+    /// <summary>
+    /// A region taken out of the tree by a toggle (plan Task 5.1). The SAME dock object is kept, so it comes back with
+    /// its windows, its active tab and its size; <see cref="WasFirst"/> says which side of its parent it was on.
+    /// </summary>
+    private sealed record HiddenRegion(ProportionalDock Region, bool WasFirst);
+
+    private HiddenRegion? _hiddenSideBar;
+    private HiddenRegion? _hiddenPanel;
+
+    /// <summary>Raised when the side bar or the panel is hidden or shown, by a toggle, by opening a window in it, or by a new arrangement.</summary>
+    public event EventHandler? RegionVisibilityChanged;
+
+    private void ForgetHiddenRegions()
+    {
+        if (_hiddenSideBar == null && _hiddenPanel == null) return;
+        _hiddenSideBar = _hiddenPanel = null;
+        RegionVisibilityChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>False while View ▸ Side Bar has the side bar put away.</summary>
+    public bool IsSideBarVisible => _hiddenSideBar == null;
+
+    /// <summary>False while View ▸ Panel has the bottom panel put away.</summary>
+    public bool IsPanelVisible => _hiddenPanel == null;
+
+    /// <summary>Hides the side bar, or brings it back as it was. Returns whether it is now shown.</summary>
+    public bool ToggleSideBar()
+    {
+        if (_hiddenSideBar != null)
+        {
+            ShowSideBar();
+            return true;
+        }
+
+        _hiddenSideBar = Hide("LeftDock");
+        if (_hiddenSideBar != null) RegionVisibilityChanged?.Invoke(this, EventArgs.Empty);
+        return _hiddenSideBar == null;
+    }
+
+    /// <summary>Hides the bottom panel, debug windows and all, or brings it back as it was. Returns whether it is now shown.</summary>
+    public bool TogglePanel()
+    {
+        if (_hiddenPanel != null)
+        {
+            ShowPanel();
+            return true;
+        }
+
+        _hiddenPanel = Hide("BottomDock");
+        if (_hiddenPanel != null) RegionVisibilityChanged?.Invoke(this, EventArgs.Empty);
+        return _hiddenPanel == null;
+    }
+
+    private HiddenRegion? Hide(string regionId)
+    {
+        if (_rootDock == null) return null;
+        RestoreBottomPanelIfMaximized(); // maximize keeps sizes for the regions; it must not keep a hidden one's
+
+        if (FindDockableWithParent(_rootDock, regionId, null) is not (ProportionalDock region, IDock { VisibleDockables: { } siblings } parent))
+            return null; // the user has already closed everything in it: nothing to hide
+
+        var wasFirst = siblings.IndexOf(region) == 0;
+        RemoveDockable(region, collapse: false);
+        RemoveStraySplitters(parent);
+        return new HiddenRegion(region, wasFirst);
+    }
+
+    private void ShowSideBar()
+    {
+        if (_hiddenSideBar is not { } hidden) return;
+        _hiddenSideBar = null;
+        PutBack(hidden, RootLayout());
+        _leftDock = hidden.Region;
+        RegionVisibilityChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void ShowPanel()
+    {
+        if (_hiddenPanel is not { } hidden) return;
+        _hiddenPanel = null;
+        PutBack(hidden, EnsureMainArea());
+        _bottomDock = hidden.Region;
+        RegionVisibilityChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void PutBack(HiddenRegion hidden, ProportionalDock parent)
+    {
+        if (hidden.WasFirst && parent.VisibleDockables is { Count: > 0 })
+        {
+            InsertDockable(parent, hidden.Region, 0);
+            InsertDockable(parent, new ProportionalDockSplitter(), 1);
+        }
+        else
+        {
+            if (parent.VisibleDockables is { Count: > 0 })
+                AddDockable(parent, new ProportionalDockSplitter());
+            AddDockable(parent, hidden.Region);
+        }
+    }
+
+    /// <summary>A splitter belongs between two docks: one left at either end, or beside another, goes.</summary>
+    private void RemoveStraySplitters(IDock parent)
+    {
+        if (parent.VisibleDockables is not { } children) return;
+        for (var i = children.Count - 1; i >= 0; i--)
+        {
+            if (children[i] is not IProportionalDockSplitter) continue;
+            var atAnEnd = i == 0 || i == children.Count - 1;
+            var besideAnother = i > 0 && children[i - 1] is IProportionalDockSplitter;
+            if (atAnEnd || besideAnother) RemoveDockable(children[i], collapse: false);
+        }
+    }
+
+    /// <summary>
+    /// Opening a window that lives in a hidden region shows the region, as VS Code does. Without it the reopen helpers
+    /// would find no region and build a second one beside the hidden one.
+    /// </summary>
+    private void RevealRegionFor(string toolId)
+    {
+        var openNow = _rootDock != null && FindDockableById(_rootDock, toolId) != null;
+        var homeIsLeft = Preset.HomeOf(toolId) == "LeftTools";
+
+        if (_hiddenSideBar != null && (FindDockableById(_hiddenSideBar.Region, toolId) != null || (!openNow && homeIsLeft)))
+            ShowSideBar();
+        if (_hiddenPanel != null && (FindDockableById(_hiddenPanel.Region, toolId) != null || (!openNow && !homeIsLeft)))
+            ShowPanel();
+    }
+
+    /// <summary>The hidden regions, so a search for a window can look in them too.</summary>
+    private IEnumerable<IDockable> HiddenRegions()
+    {
+        if (_hiddenSideBar != null) yield return _hiddenSideBar.Region;
+        if (_hiddenPanel != null) yield return _hiddenPanel.Region;
     }
 
     /// <summary>
@@ -648,7 +785,8 @@ public class DockFactory : Factory
         if (_rootDock == null) return;
         foreach (var id in Preset.DebugTools)
         {
-            var (tool, _) = FindDockableWithParent(_rootDock, id, null);
+            // A hidden panel still holds the debug windows it had (Task 5.1), and they close with the session too.
+            var tool = HiddenRegions().Prepend(_rootDock).Select(r => FindDockableById(r, id)).FirstOrDefault(t => t != null);
             if (tool != null)
                 CloseDockable(tool);
         }
@@ -664,6 +802,7 @@ public class DockFactory : Factory
         // can recover from with View → Reset Layout; a throw here kills the whole app.
         try
         {
+            RevealRegionFor(toolId);
             var (tool, parent) = FindDockableWithParent(_rootDock, toolId, null);
 
             // If the tool isn't in the layout, the user closed it — recreate and re-dock it so the
@@ -1013,7 +1152,29 @@ public class DockFactory : Factory
     /// <summary>Captures the current layout tree as a serializable DTO (documents excluded).</summary>
     public Core.Models.DockNode? SerializeCurrentLayout()
     {
-        return new DockLayoutSerializer().Capture(_rootDock);
+        var serializer = new DockLayoutSerializer();
+        var node = serializer.Capture(_rootDock);
+        if (node == null) return null;
+
+        // ⛔ A hidden region is still the user's arrangement (Task 5.1): saved without it, the next start would lose its
+        // windows. It goes back into the saved tree where it came from; the live tree stays as it is.
+        if (_hiddenSideBar != null && node.Children.FirstOrDefault(c => c.Kind == Core.Models.DockNodeKind.Proportional) is { } rootLayout)
+            Splice(rootLayout, _hiddenSideBar);
+        if (_hiddenPanel != null && FindNode(node, "MainArea") is { } mainArea)
+            Splice(mainArea, _hiddenPanel);
+        return node;
+
+        void Splice(Core.Models.DockNode parent, HiddenRegion hidden)
+        {
+            if (serializer.CaptureDetached(hidden.Region) is not { } region) return;
+            var splitter = new Core.Models.DockNode { Kind = Core.Models.DockNodeKind.Splitter };
+            if (parent.Children.Count == 0) parent.Children.Add(region);
+            else if (hidden.WasFirst) parent.Children.InsertRange(0, new[] { region, splitter });
+            else parent.Children.AddRange(new[] { splitter, region });
+        }
+
+        static Core.Models.DockNode? FindNode(Core.Models.DockNode n, string id) =>
+            n.Id == id ? n : n.Children.Select(c => FindNode(c, id)).FirstOrDefault(f => f != null);
     }
 
     /// <summary>
@@ -1036,6 +1197,7 @@ public class DockFactory : Factory
         _mainArea = FindDockableById(root, "MainArea") as ProportionalDock;
         _bottomDock = FindDockableById(root, "BottomDock") as ProportionalDock;
         _isBottomPanelMaximized = false;
+        ForgetHiddenRegions();
 
         InitLayout(root);
         return root;

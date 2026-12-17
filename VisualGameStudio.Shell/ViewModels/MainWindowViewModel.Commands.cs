@@ -894,8 +894,7 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private void ToggleSideBar()
     {
-        ShowSideBar = !ShowSideBar;
-        StatusText = ShowSideBar ? "Side bar visible" : "Side bar hidden";
+        StatusText = _dockFactory.ToggleSideBar() ? "Side bar visible" : "Side bar hidden";
     }
 
     [RelayCommand]
@@ -908,8 +907,7 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private void TogglePanel()
     {
-        ShowPanel = !ShowPanel;
-        StatusText = ShowPanel ? "Panel visible" : "Panel hidden";
+        StatusText = _dockFactory.TogglePanel() ? "Panel visible" : "Panel hidden";
     }
 
     /// <summary>

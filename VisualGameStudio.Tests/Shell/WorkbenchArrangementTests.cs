@@ -78,6 +78,47 @@ public class WorkbenchArrangementTests
         }
     }
 
+    /// <summary>
+    /// View ▸ Side Bar and Panel on the real window (plan Task 5.1): the region leaves the screen, its checkmark follows,
+    /// and opening a window that lives in it brings it back.
+    /// </summary>
+    [AvaloniaTest]
+    public void TheSideBarAndPanelToggles_HideAndShow_OnTheRealWindow()
+    {
+        using var rig = new MainWindowRig();
+        var window = rig.ShowMainWindow();
+        var changed = new System.Collections.Generic.List<string?>();
+        rig.Shell.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        bool OnScreen(string toolTitle)
+        {
+            MainWindowRig.Pump(window);
+            return window.GetVisualDescendants().OfType<TextBlock>()
+                .Any(t => t.Text == toolTitle && t.IsEffectivelyVisible);
+        }
+
+        Assert.That(OnScreen("Solution Explorer") && OnScreen("Output"), "both regions start on screen");
+
+        rig.Shell.ToggleSideBarCommand.Execute(null);
+        rig.Shell.TogglePanelCommand.Execute(null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(rig.Shell.ShowSideBar || rig.Shell.ShowPanel, Is.False);
+            Assert.That(changed, Does.Contain(nameof(rig.Shell.ShowSideBar)), "the menu checkmark is told");
+            Assert.That(OnScreen("Solution Explorer"), Is.False);
+            Assert.That(OnScreen("Output"), Is.False);
+        });
+
+        rig.Shell.ShowSolutionExplorerCommand.Execute(null);
+        rig.Shell.TogglePanelCommand.Execute(null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(rig.Shell.ShowSideBar && rig.Shell.ShowPanel, "opening a window in the side bar shows it");
+            Assert.That(OnScreen("Solution Explorer"), Is.True);
+            Assert.That(OnScreen("Output"), Is.True);
+        });
+    }
+
     private static IDock? Parent(IDockable node, string id, IDock? parent = null)
     {
         if (node.Id == id) return parent;

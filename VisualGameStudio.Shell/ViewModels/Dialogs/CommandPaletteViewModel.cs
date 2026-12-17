@@ -313,6 +313,8 @@ public partial class CommandPaletteViewModel : ViewModelBase
         AddCommand("View", "Toggle Full Screen", "F11", () => vm.ToggleFullScreenCommand.Execute(null));
         AddCommand("View", "Toggle Menu Bar", null, () => vm.ToggleMenuBarCommand.Execute(null));
         AddCommand("View", "Toggle Status Bar", null, () => vm.ToggleStatusBarCommand.Execute(null));
+        AddCommand("View", "Toggle Side Bar", null, () => vm.ToggleSideBarCommand.Execute(null));
+        AddCommand("View", "Toggle Panel", null, () => vm.TogglePanelCommand.Execute(null));
         AddCommand("View", "Toggle Minimap", null, () => vm.ToggleMinimapCommand.Execute(null));
         AddCommand("View", "Toggle Breadcrumbs", null, () => vm.ToggleBreadcrumbsCommand.Execute(null));
         AddCommand("View", "Toggle Sticky Scroll", null, () => vm.ToggleStickyScrollCommand.Execute(null));

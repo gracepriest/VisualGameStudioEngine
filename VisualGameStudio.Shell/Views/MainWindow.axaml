@@ -287,6 +287,16 @@
             </MenuItem.Icon>
           </MenuItem>
           <Separator/>
+          <MenuItem Header="Side _Bar" Command="{Binding ToggleSideBarCommand}">
+            <MenuItem.Icon>
+              <CheckBox IsChecked="{Binding ShowSideBar, Mode=OneWay}" IsHitTestVisible="False" BorderThickness="0" Padding="0" MinWidth="0"/>
+            </MenuItem.Icon>
+          </MenuItem>
+          <MenuItem Header="_Panel" Command="{Binding TogglePanelCommand}">
+            <MenuItem.Icon>
+              <CheckBox IsChecked="{Binding ShowPanel, Mode=OneWay}" IsHitTestVisible="False" BorderThickness="0" Padding="0" MinWidth="0"/>
+            </MenuItem.Icon>
+          </MenuItem>
           <MenuItem Header="_Maximize Panel" Command="{Binding ToggleBottomPanelMaximizeCommand}">
             <MenuItem.Icon>
               <CheckBox IsChecked="{Binding IsBottomPanelMaximized}" IsHitTestVisible="False" BorderThickness="0" Padding="0" MinWidth="0"/>

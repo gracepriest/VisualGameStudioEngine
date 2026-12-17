@@ -249,17 +249,21 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private bool _showMenuBar = true;
 
-    /// <summary>Whether the side bar (solution explorer) is visible.</summary>
-    [ObservableProperty]
-    private bool _showSideBar = true;
+    /// <summary>Whether the side bar is shown. The dock factory owns it: opening a window in it shows it too.</summary>
+    public bool ShowSideBar => _dockFactory.IsSideBarVisible;
 
     /// <summary>Whether the status bar is visible.</summary>
     [ObservableProperty]
     private bool _showStatusBar = true;
 
-    /// <summary>Whether the bottom panel area is visible.</summary>
-    [ObservableProperty]
-    private bool _showPanel = true;
+    /// <summary>Whether the bottom panel is shown (owned by the dock factory, like <see cref="ShowSideBar"/>).</summary>
+    public bool ShowPanel => _dockFactory.IsPanelVisible;
+
+    private void OnRegionVisibilityChanged(object? sender, EventArgs e)
+    {
+        OnPropertyChanged(nameof(ShowSideBar));
+        OnPropertyChanged(nameof(ShowPanel));
+    }
 
     /// <summary>Whether full screen mode is active.</summary>
     [ObservableProperty]
@@ -1314,7 +1318,11 @@ public partial class MainWindowViewModel : ViewModelBase
     /// <see cref="DockFactory"/> without the view model's fifty-odd constructor dependencies
     /// (<c>FormHandlerGestureTests.ClosingTheTabThroughTheDockFactory_StopsAQueuedGesture</c>).
     /// </summary>
-    private void SubscribeToDocumentClose() => _dockFactory.DocumentClosed += OnDocumentClosed;
+    private void SubscribeToDocumentClose()
+    {
+        _dockFactory.DocumentClosed += OnDocumentClosed;
+        _dockFactory.RegionVisibilityChanged += OnRegionVisibilityChanged;
+    }
 
     /// <summary>Closing a tab or a floating window with unsaved files in it asks first.</summary>
     private void AskBeforeLosingUnsavedWork() =>

@@ -49,8 +49,6 @@ public class RelayCommandWiringTests
         "CompareActiveFileWithCommand",
         "CompareWithClipboardCommand",
         "CompareWithSavedCommand",
-        "ToggleSideBarCommand",
-        "TogglePanelCommand",
         "SplitEditorRightCommand",
         "SplitEditorDownCommand",
         "SingleEditorLayoutCommand",

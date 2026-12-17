@@ -143,8 +143,7 @@ public class MainMenuWiringTests
             Assert.That(source, Does.Not.Contain("\"Grid Layout\""));
             Assert.That(source, Does.Not.Contain("\"Go Back\""));
             Assert.That(source, Does.Not.Contain("\"Go Forward\""));
-            Assert.That(source, Does.Not.Contain("\"Toggle Side Bar\""));
-            Assert.That(source, Does.Not.Contain("\"Toggle Panel\""));
+            // "Toggle Side Bar" and "Toggle Panel" came back with plan Phase 5 Task 5.1 (RegionTogglesTests).
         });
     }
 
