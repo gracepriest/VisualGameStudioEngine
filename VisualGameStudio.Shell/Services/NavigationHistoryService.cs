@@ -14,11 +14,25 @@ public class NavigationHistoryService
     /// <summary>
     /// Record a navigation position. Coalesces with the current position if within 5 lines in the same file.
     /// </summary>
-    public void RecordPosition(string filePath, int line, int column)
+    /// <param name="anchor">Where the position is in the open document's text, so edits above it carry it along (plan Task
+    /// 5.4). Optional: a position without one is used as its line and column.</param>
+    public void RecordPosition(string filePath, int line, int column, AvaloniaEdit.Document.TextAnchor? anchor = null)
     {
         if (string.IsNullOrEmpty(filePath)) return;
+        var before = (CanGoBack, CanGoForward);
+        try
+        {
+            Record(filePath, line, column, anchor);
+        }
+        finally
+        {
+            RaiseIfChanged(before);
+        }
+    }
 
-        var newPos = new NavigationPosition(filePath, line, column);
+    private void Record(string filePath, int line, int column, AvaloniaEdit.Document.TextAnchor? anchor)
+    {
+        var newPos = new NavigationPosition(filePath, line, column) { Anchor = anchor };
 
         // Check if we should coalesce with the current position
         if (_currentIndex >= 0 && _currentIndex < _history.Count)
@@ -58,7 +72,9 @@ public class NavigationHistoryService
     public NavigationPosition? GoBack()
     {
         if (_currentIndex <= 0) return null;
+        var before = (CanGoBack, CanGoForward);
         _currentIndex--;
+        RaiseIfChanged(before);
         return _history[_currentIndex];
     }
 
@@ -68,8 +84,30 @@ public class NavigationHistoryService
     public NavigationPosition? GoForward()
     {
         if (_currentIndex >= _history.Count - 1) return null;
+        var before = (CanGoBack, CanGoForward);
         _currentIndex++;
+        RaiseIfChanged(before);
         return _history[_currentIndex];
+    }
+
+    /// <summary>
+    /// Drops the current entry, which led nowhere (its file is gone). The index lands so that the next step in the same
+    /// direction is the entry beyond the dropped one, not a skip past it.
+    /// </summary>
+    public void DropCurrent(bool walkingBack)
+    {
+        if (_currentIndex < 0 || _currentIndex >= _history.Count) return;
+        var before = (CanGoBack, CanGoForward);
+        _history.RemoveAt(_currentIndex);
+        if (!walkingBack) _currentIndex--;
+        _currentIndex = Math.Clamp(_currentIndex, _history.Count == 0 ? -1 : 0, _history.Count - 1);
+        RaiseIfChanged(before);
+    }
+
+    // ⚠ Nothing raised StateChanged before plan Task 5.4, so Back and Forward would have stayed grey forever.
+    private void RaiseIfChanged((bool Back, bool Forward) before)
+    {
+        if (before != (CanGoBack, CanGoForward)) RaiseStateChanged();
     }
 
     /// <summary>True when there is a previous position to go back to.</summary>
@@ -89,4 +127,8 @@ public class NavigationHistoryService
 /// <summary>
 /// A recorded cursor position for navigation history.
 /// </summary>
-public record NavigationPosition(string FilePath, int Line, int Column);
+public record NavigationPosition(string FilePath, int Line, int Column)
+{
+    /// <summary>The place in the document's text when it was recorded, which moves with edits above it.</summary>
+    public AvaloniaEdit.Document.TextAnchor? Anchor { get; init; }
+}

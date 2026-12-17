@@ -408,6 +408,14 @@ public partial class CodeEditorDocumentView : UserControl
             _subscribedVm = vm;
 
             vm.NavigationRequested += OnNavigationRequested;
+            if (vm.TakePendingNavigation() is { } pending)
+            {
+                // A move asked for before this view existed (Back into a file that was not on screen, say): after layout,
+                // once the editor has its document.
+                Avalonia.Threading.Dispatcher.UIThread.Post(
+                    () => OnNavigationRequested(vm, new NavigationRequestedEventArgs(pending.Line, pending.Column)),
+                    Avalonia.Threading.DispatcherPriority.Loaded);
+            }
             vm.FindRequested += OnFindRequested;
             vm.ReplaceRequested += OnReplaceRequested;
             vm.ToggleCommentRequested += OnToggleCommentRequestedHandler;

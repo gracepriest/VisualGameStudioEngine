@@ -216,6 +216,9 @@
         <Separator/>
         <MenuItem Header="Go to _Line..." Command="{Binding GoToLineCommand}" InputGesture="Ctrl+G"/>
         <MenuItem Header="Go to _Symbol..." Command="{Binding GoToSymbolCommand}" InputGesture="Ctrl+T"/>
+        <MenuItem Header="Go Bac_k" Command="{Binding NavigateBackCommand}"
+                  ToolTip.Tip="Back to where you were before the last jump or file switch"/>
+        <MenuItem Header="Go For_ward" Command="{Binding NavigateForwardCommand}"/>
         <Separator/>
         <MenuItem Header="_Bookmarks">
           <MenuItem Header="_Toggle Bookmark" Command="{Binding ToggleBookmarkCommand}" InputGesture="Ctrl+K"/>

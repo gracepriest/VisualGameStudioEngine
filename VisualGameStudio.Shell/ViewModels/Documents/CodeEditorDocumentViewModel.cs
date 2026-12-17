@@ -1775,7 +1775,26 @@ public partial class CodeEditorDocumentViewModel : Document, IDocumentViewModel
 
     public void NavigateTo(int line, int column = 1)
     {
-        NavigationRequested?.Invoke(this, new NavigationRequestedEventArgs(line, column));
+        if (NavigationRequested is { } handler)
+        {
+            handler(this, new NavigationRequestedEventArgs(line, column));
+            return;
+        }
+
+        // No editor view yet: a tab activated a moment ago has not been laid out. The move waits for the view (it takes it
+        // when it attaches) and the caret here says where it will be, rather than the move being lost (plan Task 5.4).
+        _pendingNavigation = (line, column);
+        UpdateCaretPosition(line, column);
+    }
+
+    private (int Line, int Column)? _pendingNavigation;
+
+    /// <summary>A <see cref="NavigateTo"/> that came before any editor view was there to take it; cleared once taken.</summary>
+    public (int Line, int Column)? TakePendingNavigation()
+    {
+        var pending = _pendingNavigation;
+        _pendingNavigation = null;
+        return pending;
     }
 
     public void ShowFind()

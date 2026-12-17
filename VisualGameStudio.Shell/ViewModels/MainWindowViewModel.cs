@@ -1158,6 +1158,9 @@ public partial class MainWindowViewModel : ViewModelBase
         var previousPath = _lastActiveEditorFilePath;
         _lastActiveEditorFilePath = newPath;
 
+        // A file switch is a step in Back/Forward history (plan Task 5.4).
+        if (editorDoc.ViewModel is { } switchedTo) RecordNavigationPoint(switchedTo);
+
         if (!string.IsNullOrEmpty(previousPath) &&
             !string.Equals(previousPath, newPath, StringComparison.OrdinalIgnoreCase))
         {
@@ -1322,6 +1325,7 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         _dockFactory.DocumentClosed += OnDocumentClosed;
         _dockFactory.RegionVisibilityChanged += OnRegionVisibilityChanged;
+        _navigationHistory.StateChanged += OnNavigationHistoryChanged;
     }
 
     /// <summary>Closing a tab or a floating window with unsaved files in it asks first.</summary>
@@ -3228,6 +3232,18 @@ public partial class MainWindowViewModel : ViewModelBase
             };
             document.EditorFocusLost += onEditorFocusLostAutoSave;
 
+            // Back/Forward (plan Task 5.4): a caret move is offered to the history, which keeps a move of five lines or
+            // fewer as the same place, so only a jump becomes a step of its own.
+            System.ComponentModel.PropertyChangedEventHandler onCaretMovedHistory = (_, e) =>
+            {
+                if (e.PropertyName == nameof(CodeEditorDocumentViewModel.CaretLine)
+                    && _dockFactory.GetActiveDocument() == document)
+                {
+                    RecordNavigationPoint(document);
+                }
+            };
+            document.PropertyChanged += onCaretMovedHistory;
+
             // Add code lens, semantic token, and auto-save handlers to cleanup
             var existingCleanup = _documentCleanupActions.GetValueOrDefault(filePath);
             _documentCleanupActions[filePath] = () =>
@@ -3238,6 +3254,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 document.TextChanged -= onTextChangedSemanticTokens;
                 document.TextChanged -= onTextChangedAutoSave;
                 document.EditorFocusLost -= onEditorFocusLostAutoSave;
+                document.PropertyChanged -= onCaretMovedHistory;
                 semanticTokenCts?.Cancel();
                 semanticTokenCts?.Dispose();
             };

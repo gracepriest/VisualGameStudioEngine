@@ -1088,17 +1088,108 @@ public partial class MainWindowViewModel : ViewModelBase
 
     #region Menu Commands — Go (additional)
 
-    [RelayCommand]
-    private void NavigateBack()
+    // Back and Forward (plan Phase 5, Task 5.4). The history is fed by RecordNavigationPoint: a file switch, and any
+    // caret move; the service keeps a move of five lines or fewer as the same place, so only a jump (Go to Definition,
+    // Go to Line, a click far away) becomes a new step.
+    private bool CanNavigateBack() => _navigationHistory.CanGoBack;
+
+    private bool CanNavigateForward() => _navigationHistory.CanGoForward;
+
+    [RelayCommand(CanExecute = nameof(CanNavigateBack))]
+    private Task NavigateBackAsync() => WalkHistoryAsync(back: true);
+
+    [RelayCommand(CanExecute = nameof(CanNavigateForward))]
+    private Task NavigateForwardAsync() => WalkHistoryAsync(back: false);
+
+    private bool _walkingHistory;
+
+    private async Task WalkHistoryAsync(bool back)
     {
-        // Navigation history: go back to previous caret position
-        StatusText = "Navigate back";
+        if (_walkingHistory) return;
+
+        // Where the user is now, first: not every arrival is recorded (closing a tab lands in another file without a
+        // switch), and Back from an unrecorded place would otherwise "go back" to where they already are.
+        if (_dockFactory.GetActiveDocument() is CodeEditorDocumentViewModel here) RecordNavigationPoint(here);
+
+        _walkingHistory = true;
+        try
+        {
+            while ((back ? _navigationHistory.GoBack() : _navigationHistory.GoForward()) is { } position)
+            {
+                // A step that is exactly where the user already is would make Back look like it did nothing.
+                if (_dockFactory.GetActiveDocument() is CodeEditorDocumentViewModel current
+                    && string.Equals(current.FilePath, position.FilePath, StringComparison.OrdinalIgnoreCase)
+                    && current.CaretLine == (position.Anchor is { IsDeleted: false } a ? a.Line : position.Line))
+                {
+                    continue;
+                }
+
+                if (await GoToHistoryPositionAsync(position)) return;
+
+                // Its file is gone: that step leads nowhere, so it is dropped and the walk goes on to the next one.
+                _navigationHistory.DropCurrent(walkingBack: back);
+            }
+
+            StatusText = back ? "Nothing to go back to" : "Nothing to go forward to";
+        }
+        finally
+        {
+            _walkingHistory = false;
+        }
     }
 
-    [RelayCommand]
-    private void NavigateForward()
+    private async Task<bool> GoToHistoryPositionAsync(Services.NavigationPosition position)
     {
-        StatusText = "Navigate forward";
+        if (!_openDocuments.TryGetValue(position.FilePath, out var document))
+        {
+            // A closed file opens again, if it is still there.
+            if (!File.Exists(position.FilePath)) return false;
+            await OpenFileAsync(position.FilePath);
+            if (!_openDocuments.TryGetValue(position.FilePath, out document)) return false;
+        }
+        else
+        {
+            _dockFactory.ActivateDocument(document);
+        }
+
+        // The anchor moved with the edits made since; without one (or in a file reopened since), the line as recorded.
+        var anchor = position.Anchor;
+        var line = anchor is { IsDeleted: false } ? anchor.Line : position.Line;
+        var column = anchor is { IsDeleted: false } ? anchor.Column : position.Column;
+        var lineCount = Math.Max(1, document.TextDocument.LineCount);
+        if (line > lineCount)
+        {
+            // The file got shorter: its last line, not a place past the end.
+            line = lineCount;
+            column = 1;
+        }
+
+        document.NavigateTo(Math.Max(1, line), Math.Max(1, column));
+        return true;
+    }
+
+    /// <summary>Where the caret is in <paramref name="document"/>, as a step in Back/Forward history.</summary>
+    private void RecordNavigationPoint(CodeEditorDocumentViewModel document)
+    {
+        if (_walkingHistory || _restoringLayout || string.IsNullOrEmpty(document.FilePath)) return;
+
+        AvaloniaEdit.Document.TextAnchor? anchor = null;
+        var text = document.TextDocument;
+        if (document.CaretLine >= 1 && document.CaretLine <= text.LineCount)
+        {
+            var line = text.GetLineByNumber(document.CaretLine);
+            anchor = text.CreateAnchor(line.Offset + Math.Clamp(document.CaretColumn - 1, 0, line.Length));
+            // Deleting the text around it leaves it where the text was, rather than nowhere.
+            anchor.SurviveDeletion = true;
+        }
+
+        _navigationHistory.RecordPosition(document.FilePath, document.CaretLine, document.CaretColumn, anchor);
+    }
+
+    private void OnNavigationHistoryChanged(object? sender, EventArgs e)
+    {
+        NavigateBackCommand.NotifyCanExecuteChanged();
+        NavigateForwardCommand.NotifyCanExecuteChanged();
     }
 
     [RelayCommand]

@@ -119,12 +119,20 @@ public class MainMenuWiringTests
     }
 
     /// <summary>
-    /// These command-palette entries were implemented as status-line-only stubs / unbound
-    /// properties; offering them made the IDE look broken. They return only when the feature
-    /// behind them exists.
+    /// These command-palette entries were once status-line-only stubs and were taken off the palette, because offering
+    /// them made the IDE look broken. Plan Phase 5 built the feature behind each one (5.1 RegionTogglesTests, 5.3
+    /// EditorGroupsTests/EditorLayoutCommandsTests, 5.4 NavigationHistoryTests), so each is back and runs its real command.
     /// </summary>
-    [Test]
-    public void CommandPalette_DoesNotOfferKnownStubCommands()
+    [TestCase("Toggle Side Bar", "ToggleSideBarCommand")]
+    [TestCase("Toggle Panel", "TogglePanelCommand")]
+    [TestCase("Split Editor Right", "SplitEditorRightCommand")]
+    [TestCase("Split Editor Down", "SplitEditorDownCommand")]
+    [TestCase("Single Editor Layout", "SingleEditorLayoutCommand")]
+    [TestCase("Two Columns Layout", "TwoColumnsLayoutCommand")]
+    [TestCase("Grid Layout", "GridLayoutCommand")]
+    [TestCase("Go Back", "NavigateBackCommand")]
+    [TestCase("Go Forward", "NavigateForwardCommand")]
+    public void CommandPalette_OffersTheOnceStubbedCommands_BoundToTheirCommand(string entry, string command)
     {
         var path = FindRepoFile("VisualGameStudio.Shell", "ViewModels", "Dialogs", "CommandPaletteViewModel.cs");
         if (path == null)
@@ -133,14 +141,8 @@ public class MainMenuWiringTests
             return;
         }
 
-        var source = File.ReadAllText(path);
-        Assert.Multiple(() =>
-        {
-            // The split and layout commands came back with plan Phase 5 Task 5.3 (EditorGroupsTests, EditorLayoutCommandsTests).
-            Assert.That(source, Does.Not.Contain("\"Go Back\""));
-            Assert.That(source, Does.Not.Contain("\"Go Forward\""));
-            // "Toggle Side Bar" and "Toggle Panel" came back with plan Phase 5 Task 5.1 (RegionTogglesTests).
-        });
+        var line = File.ReadAllLines(path).SingleOrDefault(l => l.Contains($"\"{entry}\""));
+        Assert.That(line, Does.Contain($"vm.{command}.Execute("), $"the palette offers \"{entry}\" and runs {command}");
     }
 
     private static string? FindRepoRoot()

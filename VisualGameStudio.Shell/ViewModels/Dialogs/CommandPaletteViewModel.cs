@@ -315,6 +315,8 @@ public partial class CommandPaletteViewModel : ViewModelBase
         AddCommand("View", "Toggle Status Bar", null, () => vm.ToggleStatusBarCommand.Execute(null));
         AddCommand("View", "Toggle Side Bar", null, () => vm.ToggleSideBarCommand.Execute(null));
         AddCommand("View", "Toggle Panel", null, () => vm.TogglePanelCommand.Execute(null));
+        AddCommand("Go", "Go Back", null, () => vm.NavigateBackCommand.Execute(null));
+        AddCommand("Go", "Go Forward", null, () => vm.NavigateForwardCommand.Execute(null));
         AddCommand("View", "Split Editor Right", null, () => vm.SplitEditorRightCommand.Execute(null));
         AddCommand("View", "Split Editor Down", null, () => vm.SplitEditorDownCommand.Execute(null));
         AddCommand("View", "Move Editor into Right Group", null, () => vm.MoveEditorToRightGroupCommand.Execute(null));
