@@ -112,6 +112,26 @@ public class NewProjectWorkbenchViewTests
         });
     }
 
+    /// <summary>Filtering clears the bound list, which pushes "nothing selected" back. That must not cost the target.</summary>
+    [AvaloniaTest]
+    public void ChangingTheFilter_KeepsTheTemplateAndTheTarget()
+    {
+        using var rig = Open();
+        rig.Vm.SelectedTemplate = rig.Vm.VisibleTemplates.Single(t => t.Template == ProjectTemplates.ClassLibrary);
+        rig.Vm.SelectedTarget = rig.Vm.Targets.Single(t => t.Name == "MSIL");
+        Pump(rig.Window);
+
+        rig.Get<ComboBox>("KindBox").SelectedItem = "BasicLang";
+        Pump(rig.Window);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(rig.Vm.SelectedTemplate?.Template, Is.SameAs(ProjectTemplates.ClassLibrary));
+            Assert.That(rig.Vm.SelectedTarget?.Name, Is.EqualTo("MSIL"));
+            Assert.That(rig.Vm.BuildCreateOptions().SolutionType.Id, Is.EqualTo(SolutionTypes.Msil.Id));
+        });
+    }
+
     [AvaloniaTest]
     public void AddingToTheOpenSolution_LocksTheFolder_AndHidesGit()
     {

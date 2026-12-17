@@ -131,14 +131,24 @@ public partial class NewProjectDialogViewModel : ObservableObject
                 _ => true
             })
             .Where(t => SelectedCategory is "All" or null || t.Template.Category == SelectedCategory).ToList();
-        VisibleTemplates.Clear();
-        foreach (var t in shown) VisibleTemplates.Add(t);
-        if (SelectedTemplate == null || !VisibleTemplates.Contains(SelectedTemplate))
-            SelectedTemplate = VisibleTemplates.FirstOrDefault();
+        // ⚠ A list bound to VisibleTemplates pushes "nothing selected" back while it is cleared. Ignore that, or the
+        // filter costs the user their template and target.
+        var keep = SelectedTemplate;
+        _refreshing = true;
+        try
+        {
+            VisibleTemplates.Clear();
+            foreach (var t in shown) VisibleTemplates.Add(t);
+        }
+        finally { _refreshing = false; }
+        SelectedTemplate = keep != null && VisibleTemplates.Contains(keep) ? keep : VisibleTemplates.FirstOrDefault();
     }
+
+    private bool _refreshing;
 
     partial void OnSelectedTemplateChanged(TemplateEntry? value)
     {
+        if (_refreshing) return;
         var kept = SelectedTarget;
         Targets.Clear();
         if (value != null)

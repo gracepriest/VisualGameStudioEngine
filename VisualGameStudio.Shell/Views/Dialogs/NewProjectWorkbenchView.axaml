@@ -134,6 +134,12 @@
                           HorizontalAlignment="Stretch" AutomationProperties.Name="C++ standard"/>
               </StackPanel>
 
+              <StackPanel>
+                <TextBlock Classes="label" Text="Namespace (optional):"/>
+                <TextBox Text="{Binding Wizard.CustomNamespace}" Watermark="The project's name"
+                         AutomationProperties.Name="Namespace"/>
+              </StackPanel>
+
               <StackPanel Margin="0,2,0,0">
                 <TextBlock Classes="label" Text="Solution:"/>
                 <Border BorderBrush="{DynamicResource IdeBorder}" BorderThickness="1" Padding="8,6">
