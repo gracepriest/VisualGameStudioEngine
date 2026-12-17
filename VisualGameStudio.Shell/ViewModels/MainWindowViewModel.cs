@@ -1843,23 +1843,29 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (style == _arrangedStyle) return;
 
+        // ⚠ Put the guard back as it was: a style change can arrive while a project restore holds it across awaits.
+        var wasRestoring = _restoringLayout;
         _restoringLayout = true;
+        var from = _arrangedStyle;
+        var presetBefore = _dockFactory.Preset;
         try
         {
             // Cancel any debounced save that could otherwise fire against the outgoing tree.
             _layoutSaveCts?.Cancel();
-            var from = _arrangedStyle;
-            _arrangedStyle = style;
             Layout = _styleLayouts.SwitchTo(_dockFactory, from, style);
+            _arrangedStyle = style;
         }
         catch (Exception ex)
         {
-            // A failed re-arrangement must not take the IDE down; Reset Layout recovers.
+            // A failed re-arrangement must not take the IDE down; Reset Layout recovers. Until then the live tree is
+            // still the old style's, so it must not be saved under the new one.
+            _dockFactory.Preset = presetBefore;
+            Layout = _dockFactory.RootDock ?? Layout;
             StatusText = $"Could not arrange the workbench for {style.DisplayName}: {ex.Message}";
         }
         finally
         {
-            _restoringLayout = false;
+            _restoringLayout = wasRestoring;
         }
 
         ScheduleLayoutSave();
@@ -1967,6 +1973,8 @@ public partial class MainWindowViewModel : ViewModelBase
             _restoringLayout = false;
         }
 
+        // The store was cleared: write the other styles' arrangements back.
+        ScheduleLayoutSave();
         StatusText = "Layout reset to default";
     }
 

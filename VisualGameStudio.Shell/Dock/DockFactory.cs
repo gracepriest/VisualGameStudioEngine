@@ -958,7 +958,15 @@ public class DockFactory : Factory
         }
 
         _isBottomPanelMaximized = false;
-        var root = (saved != null ? TryApplyLayout(saved) : null) ?? BuildDefault();
+        // ⛔ The tabs are in no tree from here until they are added back below: a saved arrangement that fails to rebuild
+        // falls back to the default rather than throwing past them.
+        IRootDock? root = null;
+        if (saved != null)
+        {
+            try { root = TryApplyLayout(saved); }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[DockFactory] saved arrangement refused: {ex.Message}"); }
+        }
+        root ??= BuildDefault();
 
         // A switch moves the Start Page with the other tabs (or leaves it closed), so drop the one the new tree made.
         if (keepStartPageAsItWas && FindDockableById(root, "Welcome") is { } freshStartPage && !tabs.Contains(freshStartPage))

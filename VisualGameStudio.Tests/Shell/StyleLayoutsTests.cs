@@ -114,6 +114,28 @@ public class StyleLayoutsTests
     private static string Placement(IDockable root) => System.Text.RegularExpressions.Regex.Replace(
         LayoutPresetTests.Describe(root), @" active=\S*| (Left|Right|Top|Bottom|Unset)(?=\s)", "");
 
+    /// <summary>A remembered arrangement that no longer rebuilds (a tool removed in a later build, a hand-edited file)
+    /// gives the style's default, with the tabs in it.</summary>
+    [Test]
+    public void ARememberedLayoutThatDoesNotRebuild_GivesTheDefault_WithTheTabs()
+    {
+        var factory = new DockFactory();
+        var root = factory.CreateLayout();
+        factory.InitLayout(root);
+        var a = new CodeEditorDocument { Id = "a.bas", Title = "a.bas" };
+        factory.AddDockable((IDock)factory.FindDockable(root, d => d.Id == "DocumentDock")!, a);
+        var layouts = new StyleLayouts();
+        layouts.Remember(IdeStyle.Workbench6, new DockNode { Kind = DockNodeKind.Tool, Id = "NoSuchTool" });
+
+        var after = layouts.SwitchTo(factory, IdeStyle.Modern, IdeStyle.Workbench6);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(factory.FindDockable(after, d => ReferenceEquals(d, a)), Is.Not.Null);
+            Assert.That(LayoutPresetTests.Describe(after), Does.Contain("FindInFilesTool FindInFiles"));
+        });
+    }
+
     [Test]
     public void AClosedStartPage_StaysClosed_AcrossASwitch()
     {
