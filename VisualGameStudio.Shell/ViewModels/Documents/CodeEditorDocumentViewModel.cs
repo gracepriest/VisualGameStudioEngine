@@ -2482,8 +2482,23 @@ public partial class CodeEditorDocumentViewModel : Document, IDocumentViewModel
     /// </summary>
     public void UpdateDiagnostics(IEnumerable<DiagnosticItem> diagnostics)
     {
-        DiagnosticsUpdated?.Invoke(this, diagnostics);
+        var list = diagnostics.ToList();
+        LatestDiagnostics = list;
+        DiagnosticsUpdated?.Invoke(this, list);
     }
+
+    /// <summary>
+    /// The last diagnostics, code lenses and semantic tokens sent, for a view built after they were: a style switch or
+    /// Reset Layout moves this document into a new tab well, which builds it a new view, and the language server does
+    /// not send them again until the text changes.
+    /// </summary>
+    public IReadOnlyList<DiagnosticItem>? LatestDiagnostics { get; private set; }
+
+    /// <inheritdoc cref="LatestDiagnostics"/>
+    public IReadOnlyList<CodeLensItemInfo>? LatestCodeLenses { get; private set; }
+
+    /// <inheritdoc cref="LatestDiagnostics"/>
+    public int[]? LatestSemanticTokens { get; private set; }
 
     /// <summary>
     /// Requests code completion at the specified position
@@ -2514,7 +2529,9 @@ public partial class CodeEditorDocumentViewModel : Document, IDocumentViewModel
     /// </summary>
     public void ShowCodeLenses(IEnumerable<CodeLensItemInfo> lenses)
     {
-        CodeLensUpdated?.Invoke(this, lenses);
+        var list = lenses.ToList();
+        LatestCodeLenses = list;
+        CodeLensUpdated?.Invoke(this, list);
     }
 
     /// <summary>
@@ -2522,6 +2539,7 @@ public partial class CodeEditorDocumentViewModel : Document, IDocumentViewModel
     /// </summary>
     public void ClearCodeLenses()
     {
+        LatestCodeLenses = null;
         CodeLensUpdated?.Invoke(this, Enumerable.Empty<CodeLensItemInfo>());
     }
 
@@ -2566,6 +2584,7 @@ public partial class CodeEditorDocumentViewModel : Document, IDocumentViewModel
     /// </summary>
     public void UpdateSemanticTokens(int[] encodedData)
     {
+        LatestSemanticTokens = encodedData.Length == 0 ? null : encodedData;
         SemanticTokensUpdated?.Invoke(this, encodedData);
     }
 
@@ -2574,6 +2593,7 @@ public partial class CodeEditorDocumentViewModel : Document, IDocumentViewModel
     /// </summary>
     public void ClearSemanticTokens()
     {
+        LatestSemanticTokens = null;
         SemanticTokensUpdated?.Invoke(this, Array.Empty<int>());
     }
 

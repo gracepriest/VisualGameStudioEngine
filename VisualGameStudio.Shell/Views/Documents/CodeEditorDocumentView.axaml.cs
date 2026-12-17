@@ -490,6 +490,12 @@ public partial class CodeEditorDocumentView : UserControl
             // Wire up semantic token highlighting
             vm.SemanticTokensUpdated += OnSemanticTokensUpdated;
 
+            // A document moved into a new tab well (a style switch, Reset Layout) gets a new view: give it what the
+            // language server already sent the old one.
+            if (vm.LatestDiagnostics != null) OnDiagnosticsUpdated(vm, vm.LatestDiagnostics);
+            if (vm.LatestCodeLenses != null) OnCodeLensUpdated(vm, vm.LatestCodeLenses);
+            if (vm.LatestSemanticTokens != null) OnSemanticTokensUpdated(vm, vm.LatestSemanticTokens);
+
             // Wire up code completion
             if (MainEditor != null)
             {

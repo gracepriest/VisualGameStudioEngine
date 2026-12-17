@@ -170,27 +170,9 @@ public class DockFactory : Factory
         // empty document dock (MainWindowViewModel materializes the untitled file after InitLayout).
         var startupMode = ResolveStartupEditorMode(_settingsService);
 
-        // Create tool panels
-        var solutionExplorerTool = new SolutionExplorerTool
-        {
-            Id = "SolutionExplorer",
-            Title = "Solution Explorer",
-            ViewModel = _solutionExplorer
-        };
-
-        var outputTool = new OutputTool
-        {
-            Id = "Output",
-            Title = "Output",
-            ViewModel = _outputPanel
-        };
-
-        var errorListTool = new ErrorListTool
-        {
-            Id = "ErrorList",
-            Title = "Error List",
-            ViewModel = _errorList
-        };
+        // Every tool is made by the one factory map; the preset says which ones each region starts with and in what
+        // order (plan Task 4.2). Modern's preset is pinned to today's tree by LayoutPresetTests.
+        var make = GetToolFactoryMap();
 
         // Welcome document
         var welcomeDocument = new WelcomeDocument
@@ -199,64 +181,8 @@ public class DockFactory : Factory
             Title = "Start Page"
         };
 
-        // Git Changes tool (declared here to be used in left dock)
-        var gitChangesTool = new GitChangesTool
-        {
-            Id = "GitChanges",
-            Title = "Git Changes",
-            ViewModel = _gitChanges
-        };
-
-        var gitBranchesTool = new GitBranchesTool
-        {
-            Id = "GitBranches",
-            Title = "Branches",
-            ViewModel = _gitBranches
-        };
-
-        var gitStashTool = new GitStashTool
-        {
-            Id = "GitStash",
-            Title = "Stash",
-            ViewModel = _gitStash
-        };
-
-        var gitBlameTool = new GitBlameTool
-        {
-            Id = "GitBlame",
-            Title = "Blame",
-            ViewModel = _gitBlame
-        };
-
-        var documentOutlineTool = new DocumentOutlineTool
-        {
-            Id = "DocumentOutline",
-            Title = "Outline",
-            ViewModel = _documentOutline
-        };
-
-        var bookmarksTool = new BookmarksTool
-        {
-            Id = "Bookmarks",
-            Title = "Bookmarks",
-            ViewModel = _bookmarks
-        };
-
-        var extensionsTool = new ExtensionsTool
-        {
-            Id = "Extensions",
-            Title = "Extensions",
-            ViewModel = _extensions
-        };
-
-        var timelineTool = new TimelineTool
-        {
-            Id = "Timeline",
-            Title = "Timeline",
-            ViewModel = _timeline
-        };
-
-        // Left tool dock (Solution Explorer, Git panels, Outline, Bookmarks, Timeline)
+        // Left tool dock: Modern's side bar, Workbench 6's Workspace window.
+        var leftTools = Preset.LeftTools.Select(id => make[id]()).ToArray();
         _leftDock = new ProportionalDock
         {
             Id = "LeftDock",
@@ -266,8 +192,8 @@ public class DockFactory : Factory
                 new ToolDock
                 {
                     Id = "LeftTools",
-                    VisibleDockables = CreateList<IDockable>(solutionExplorerTool, gitChangesTool, gitBranchesTool, gitStashTool, gitBlameTool, timelineTool, documentOutlineTool, bookmarksTool, extensionsTool),
-                    ActiveDockable = solutionExplorerTool,
+                    VisibleDockables = CreateList<IDockable>(leftTools),
+                    ActiveDockable = leftTools.FirstOrDefault(),
                     Alignment = Alignment.Left,
                     GripMode = GripMode.Visible
                 }
@@ -293,49 +219,23 @@ public class DockFactory : Factory
         };
 
         // The seven debug tool windows (Call Stack, Variables, Breakpoints, Watch, Immediate,
-        // Debug Console, Threads) are intentionally NOT seeded into the default layout: a fresh IDE
+        // Debug Console, Threads) are intentionally NOT seeded into the default layout's bottom bar: a fresh IDE
         // opens without them so the bottom bar isn't cluttered before you debug. They are created on
         // demand by ActivateTool (View ▸ Debug Windows menu, via GetToolFactoryMap), which rebuilds
-        // their BottomRightTools group in the bottom region. See DockStartupLayoutTests.
-        var findInFilesTool = new FindInFilesTool
-        {
-            Id = "FindInFiles",
-            Title = "Find in Files",
-            ViewModel = _findInFiles
-        };
-
-        var terminalTool = new TerminalTool
-        {
-            Id = "Terminal",
-            Title = "Terminal",
-            ViewModel = _terminal
-        };
-
-        var problemsTool = new ProblemsTool
-        {
-            Id = "Problems",
-            Title = "Problems",
-            ViewModel = _problems
-        };
-
-        var callHierarchyTool = new CallHierarchyTool
-        {
-            Id = "CallHierarchy",
-            Title = "Call Hierarchy",
-            ViewModel = _callHierarchy
-        };
-
-        // Bottom tool dock: the general tool group only (Output, Error List, Problems, Terminal,
-        // Find, Call Hierarchy). The debug tools' BottomRightTools group is no longer seeded here —
-        // it's rebuilt on demand when a debug window is opened (ActivateTool → EnsureBottomRegion),
+        // their BottomRightTools group in the bottom region. See DockStartupLayoutTests. (Workbench 6 keeps
+        // Breakpoints in its Workspace window as the Debug tab.)
+        //
+        // Bottom tool dock: the general tool group only. The debug tools' BottomRightTools group is no longer seeded
+        // here — it's rebuilt on demand when a debug window is opened (ActivateTool → EnsureBottomRegion),
         // so a fresh IDE shows a clean bottom bar.
+        var bottomTools = Preset.BottomTools.Select(id => make[id]()).ToArray();
         var bottomLeftTools = new ToolDock
         {
             Id = "BottomLeftTools",
             Title = "Output",
             Proportion = 0.5,
-            VisibleDockables = CreateList<IDockable>(outputTool, errorListTool, problemsTool, terminalTool, findInFilesTool, callHierarchyTool),
-            ActiveDockable = outputTool,
+            VisibleDockables = CreateList<IDockable>(bottomTools),
+            ActiveDockable = bottomTools.FirstOrDefault(),
             Alignment = Alignment.Bottom,
             GripMode = GripMode.Visible
         };
@@ -553,7 +453,7 @@ public class DockFactory : Factory
     {
         if (CloseIsConfirmed || ConfirmClose == null) return false;
 
-        var unsaved = contents.SelectMany(DocumentTabs).OfType<CodeEditorDocument>()
+        var unsaved = contents.SelectMany(c => DocumentTabs(c, withStartPage: false)).OfType<CodeEditorDocument>()
             .Select(tab => tab.ViewModel).OfType<CodeEditorDocumentViewModel>()
             .Where(document => document.IsDirty).ToArray();
         if (unsaved.Length == 0) return false;
@@ -731,45 +631,10 @@ public class DockFactory : Factory
     }
 
     /// <summary>
-    /// Maps each tool's stable Id to the Id of the <see cref="ToolDock"/> it lives in by default.
-    /// Used to re-dock a tool that the user closed, so a View/Debug menu command can bring it back
-    /// to a sensible place (mirrors the grouping in <see cref="CreateLayout"/>).
+    /// Where the tools go: which ones each region starts with and the dock a closed tool reopens into. Set before
+    /// <see cref="CreateLayout"/>; changing it takes effect at the next build (<see cref="ArrangeKeepingDocuments"/>).
     /// </summary>
-    private static readonly IReadOnlyDictionary<string, string> _toolHomeDockId = new Dictionary<string, string>
-    {
-        // Left sidebar
-        ["SolutionExplorer"] = "LeftTools",
-        ["GitChanges"] = "LeftTools",
-        ["GitBranches"] = "LeftTools",
-        ["GitStash"] = "LeftTools",
-        ["GitBlame"] = "LeftTools",
-        ["Timeline"] = "LeftTools",
-        ["DocumentOutline"] = "LeftTools",
-        ["Bookmarks"] = "LeftTools",
-        ["Extensions"] = "LeftTools",
-        // Bottom-left group (general tools)
-        ["Output"] = "BottomLeftTools",
-        ["ErrorList"] = "BottomLeftTools",
-        ["Problems"] = "BottomLeftTools",
-        ["Terminal"] = "BottomLeftTools",
-        ["FindInFiles"] = "BottomLeftTools",
-        ["CallHierarchy"] = "BottomLeftTools",
-        // Bottom-right group (debug tools)
-        ["CallStack"] = "BottomRightTools",
-        ["Variables"] = "BottomRightTools",
-        ["Breakpoints"] = "BottomRightTools",
-        ["Watch"] = "BottomRightTools",
-        ["ImmediateWindow"] = "BottomRightTools",
-        ["DebugConsole"] = "BottomRightTools",
-        ["Threads"] = "BottomRightTools",
-    };
-
-    /// <summary>
-    /// The debug tool windows — every tool whose home group is <c>BottomRightTools</c>. Derived from
-    /// <see cref="_toolHomeDockId"/> so a debug tool added there is automatically included here.
-    /// </summary>
-    private static readonly IReadOnlyList<string> _debugToolIds =
-        _toolHomeDockId.Where(kv => kv.Value == "BottomRightTools").Select(kv => kv.Key).ToArray();
+    public LayoutPreset Preset { get; set; } = LayoutPreset.Modern;
 
     /// <summary>
     /// Closes any of the debug tool windows (Call Stack, Variables, Breakpoints, Watch, Immediate,
@@ -781,7 +646,7 @@ public class DockFactory : Factory
     public void CloseDebugPanels()
     {
         if (_rootDock == null) return;
-        foreach (var id in _debugToolIds)
+        foreach (var id in Preset.DebugTools)
         {
             var (tool, _) = FindDockableWithParent(_rootDock, id, null);
             if (tool != null)
@@ -847,7 +712,7 @@ public class DockFactory : Factory
     /// </summary>
     private IToolDock FindHomeToolDock(string toolId)
     {
-        var homeId = _toolHomeDockId.TryGetValue(toolId, out var mapped) ? mapped : "BottomLeftTools";
+        var homeId = Preset.HomeOf(toolId) ?? "BottomLeftTools";
 
         if (FindDockableById(_rootDock!, homeId) is IToolDock existing)
             return existing;
@@ -1065,11 +930,21 @@ public class DockFactory : Factory
     /// well, a split, or a floating window. The tabs are MOVED, never closed and reopened, so a document keeps its unsaved
     /// text and undo history, and nothing raises <see cref="DocumentClosed"/>.
     /// </summary>
-    public IRootDock ResetToDefaultLayout()
+    public IRootDock ResetToDefaultLayout() => ArrangeKeepingDocuments(saved: null, keepStartPageAsItWas: false);
+
+    /// <summary>
+    /// Builds <see cref="Preset"/>'s arrangement — <paramref name="saved"/> if it rebuilds, else the preset's default —
+    /// and moves the open document tabs into it, like <see cref="ResetToDefaultLayout"/>. Switching style goes through
+    /// here (spec §5.5): the tabs are the same instances afterwards, so nothing is reloaded from disk.
+    /// </summary>
+    /// <param name="keepStartPageAsItWas">A style switch shows the Start Page only if it was open; Reset Layout opens
+    /// it as a fresh start would.</param>
+    public IRootDock ArrangeKeepingDocuments(Core.Models.DockNode? saved, bool keepStartPageAsItWas = true)
     {
         var active = _documentDock?.ActiveDockable;
         var windows = _rootDock?.Windows?.ToList() ?? new List<IDockWindow>();
-        var tabs = DocumentTabs(_rootDock).Concat(windows.SelectMany(w => DocumentTabs(w.Layout))).Distinct().ToList();
+        var tabs = DocumentTabs(_rootDock, keepStartPageAsItWas)
+            .Concat(windows.SelectMany(w => DocumentTabs(w.Layout, keepStartPageAsItWas))).Distinct().ToList();
 
         // ⛔ Out of the old tree before anything in it closes: closing a floating window closes what is still inside it.
         foreach (var tab in tabs)
@@ -1083,8 +958,21 @@ public class DockFactory : Factory
         }
 
         _isBottomPanelMaximized = false;
-        var root = CreateLayout();
-        InitLayout(root);
+        // ⛔ The tabs are in no tree from here until they are added back below: a saved arrangement that fails to rebuild
+        // falls back to the default rather than throwing past them.
+        IRootDock? root = null;
+        if (saved != null)
+        {
+            try { root = TryApplyLayout(saved); }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[DockFactory] saved arrangement refused: {ex.Message}"); }
+        }
+        root ??= BuildDefault();
+
+        // A switch moves the Start Page with the other tabs (or leaves it closed), so drop the one the new tree made.
+        if (keepStartPageAsItWas && FindDockableById(root, "Welcome") is { } freshStartPage && !tabs.Contains(freshStartPage))
+        {
+            RemoveDockable(freshStartPage, collapse: false);
+        }
 
         foreach (var tab in tabs)
         {
@@ -1105,12 +993,20 @@ public class DockFactory : Factory
         return root;
     }
 
-    /// <summary>The editor and web view tabs under <paramref name="dockable"/>, in tab order. Not the Start Page:
-    /// <see cref="CreateLayout"/> makes its own.</summary>
-    private static IEnumerable<IDockable> DocumentTabs(IDockable? dockable) => dockable switch
+    private IRootDock BuildDefault()
+    {
+        var root = CreateLayout();
+        InitLayout(root);
+        return root;
+    }
+
+    /// <summary>The editor and web view tabs under <paramref name="dockable"/>, in tab order, and the Start Page when
+    /// <paramref name="withStartPage"/> (otherwise <see cref="CreateLayout"/> makes its own).</summary>
+    private static IEnumerable<IDockable> DocumentTabs(IDockable? dockable, bool withStartPage) => dockable switch
     {
         CodeEditorDocument or WebViewDocument => new[] { dockable },
-        IDock { VisibleDockables: { } children } => children.SelectMany(DocumentTabs),
+        WelcomeDocument when withStartPage => new[] { dockable },
+        IDock { VisibleDockables: { } children } => children.SelectMany(c => DocumentTabs(c, withStartPage)),
         _ => Enumerable.Empty<IDockable>()
     };
 

@@ -1,6 +1,7 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:idc="using:Dock.Avalonia.Controls">
+        xmlns:idc="using:Dock.Avalonia.Controls"
+        xmlns:ctl="using:VisualGameStudio.Shell.Views.Controls">
 
   <!-- The IDE styles' SELECTORS only. Their COLOURS live in AppStyles.axaml's ThemeDictionaries:
        a palette put here loses silently to Light/Dark there (see SkinPaletteTests).
@@ -67,6 +68,21 @@
     <Setter Property="FontSize" Value="11"/>
     <Setter Property="MinHeight" Value="0"/>
     <Setter Property="Padding" Value="6,2"/>
+  </Style>
+  <!-- Workbench 6's Workspace window: the five views' tabs are icons, the chosen one also named (plan Task 4.4).
+       ToolTabIcon marks a tab that has an icon "iconTab"; a tool with none (the output tabs) keeps its name. -->
+  <Style Selector=":is(Window).bevel idc|ToolControl">
+    <Setter Property="IconTemplate">
+      <DataTemplate>
+        <ctl:ToolTabIcon Margin="0,0,3,0"/>
+      </DataTemplate>
+    </Setter>
+  </Style>
+  <Style Selector=":is(Window).bevel idc|ToolTabStripItem.iconTab:not(:selected) /template/ ContentPresenter#PART_HeaderPresenter">
+    <Setter Property="IsVisible" Value="False"/>
+  </Style>
+  <Style Selector=":is(Window).bevel idc|ToolTabStripItem.iconTab:not(:selected)">
+    <Setter Property="Padding" Value="4,2,1,2"/>
   </Style>
   <Style Selector=":is(Window).compact idc|DocumentTabStripItem">
     <Setter Property="FontSize" Value="11"/>
