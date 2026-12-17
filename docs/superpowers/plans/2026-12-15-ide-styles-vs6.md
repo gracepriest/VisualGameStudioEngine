@@ -936,6 +936,15 @@ Ships: choosing Workbench 6 moves the tools into its layout, live, and moves the
 
 **Gate:** as before, plus: switch styles ten times with edited files and a floating panel open.
 
+**Built on `feat/ide-styles-phase4`** (from master `e4d1b713`): Tasks 4.1, 4.2, 4.4 and 4.5. What later phases need to know:
+- `LayoutPreset` (`Shell/Dock/LayoutPreset.cs`) is the one place a style's arrangement is written down: the tools each region starts with, in order, and every tool's home. `LayoutPresetTests.ModernsDefaultTree_IsTodaysTree` pins Modern to the tree from before presets; a Visual Basic 6 preset is one more entry. ⚠ A tool whose home is `BottomRightTools` is a debug tool and is closed when debugging ends (`LayoutPreset.DebugTools`): Workbench 6 homes Breakpoints in the Workspace window so its Debug tab survives.
+- `DockFactory.ArrangeKeepingDocuments` is the only rebuild route: Reset Layout and the style switch both MOVE the tabs. A switch moves the Start Page too, or leaves it closed; Reset Layout opens it, as a fresh start would. A floating panel is closed by a switch and comes back to its home when reopened.
+- `StyleLayouts` holds each style's arrangement for the open project and writes `LayoutsByStyle` (Modern's is also `DockLayout`). The switch runs on `StyleManager.StyleChanged`, after the classes are stamped.
+- ⚠ The saved-layout format (`DockNode`) has never kept a tool dock's `Alignment`; a restored tree has `Unset`. Nothing visible depends on it today. Add the field if pinning ever does.
+- The Workspace tabs are Dock's own tab icon slot (`ToolControl.IconTemplate`, set in `SkinStyles.axaml` for `.bevel`) filled by `ToolTabIcon`, which marks a tab with an icon `iconTab`.
+- ⏳ **Task 4.3 (docked Toolbox and Properties) is not built.** Workbench 6's mockup draws them inside the document, beside the canvas — which the designer already does — so the docked windows matter first for a Visual Basic 6 style. Its tests stand as written above.
+- ⚠ Tests: `MainWindowRig` closes its window on dispose, but the IDE now holds a window open over unsaved edits, and the rig then strips the app's styles off a live window (Avalonia throws re-templating it, after the test body). A test that edits a file must undo the edit before the rig is disposed.
+
 ---
 
 # Phase 5: VS Code behaviour
