@@ -23,7 +23,7 @@ public static class EditorTheme
     public static bool IsHighContrast { get; private set; }
 
     /// <summary>
-    /// Gets whether a custom VS Code theme is currently active (overriding built-in colors).
+    /// Gets whether custom colors (a VS Code theme's, or the IDE's classic look) override the built-in ones.
     /// </summary>
     public static bool IsCustomTheme { get; private set; }
 
@@ -223,21 +223,20 @@ public static class EditorTheme
         _customKeywordBold = false;
     }
 
-    private static Color? TryParseColor(Dictionary<string, string> colors, string key)
+    /// <summary>
+    /// Parses a color as VS Code themes write it. Transparency comes last there (#RGBA, #RRGGBBAA) and first in
+    /// <see cref="Color.Parse(string)"/>.
+    /// </summary>
+    public static bool TryParseVsCodeColor(string? hex, out Color color)
     {
-        if (colors.TryGetValue(key, out var hex) && !string.IsNullOrEmpty(hex))
-        {
-            try
-            {
-                return Color.Parse(hex);
-            }
-            catch
-            {
-                return null;
-            }
-        }
-        return null;
+        hex = hex?.Trim();
+        if (hex is { Length: 9 } && hex[0] == '#') hex = "#" + hex[7..] + hex[1..7];
+        else if (hex is { Length: 5 } && hex[0] == '#') hex = "#" + hex[4..] + hex[1..4];
+        return Color.TryParse(hex, out color);
     }
+
+    private static Color? TryParseColor(Dictionary<string, string> colors, string key) =>
+        colors.TryGetValue(key, out var hex) && TryParseVsCodeColor(hex, out var color) ? color : null;
 
     private static void ApplyTokenColor(
         Dictionary<string, (string? foreground, bool bold, bool italic)> tokenColors,
@@ -252,19 +251,12 @@ public static class EditorTheme
 
         foreach (var scope in scopeCandidates)
         {
-            if (tokenColors.TryGetValue(scope, out var style) && style.foreground != null)
+            if (tokenColors.TryGetValue(scope, out var style) && TryParseVsCodeColor(style.foreground, out var parsed))
             {
-                try
-                {
-                    color = Color.Parse(style.foreground);
-                    bold = style.bold;
-                    italic = style.italic;
-                    return;
-                }
-                catch
-                {
-                    // Skip invalid color
-                }
+                color = parsed;
+                bold = style.bold;
+                italic = style.italic;
+                return;
             }
         }
     }

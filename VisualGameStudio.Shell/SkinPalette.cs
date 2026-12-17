@@ -32,10 +32,17 @@ public static class SkinPalette
                     new GradientStop(Mix(caption, face, 0.5), 1)
                 }
             },
-            ["SkinCaptionFg"] = new SolidColorBrush(
-                Contrast(caption, Colors.White) >= Contrast(caption, Colors.Black) ? Colors.White : Colors.Black)
+            ["SkinCaptionFg"] = new SolidColorBrush(BlackOrWhiteOn(caption))
         };
     }
+
+    /// <summary><paramref name="preferred"/> when it can be read on every background, else <see cref="BlackOrWhiteOn"/>.</summary>
+    public static Color ReadableOn(Color preferred, params Color[] backgrounds) =>
+        backgrounds.All(b => Contrast(b, preferred) >= 4.5) ? preferred : BlackOrWhiteOn(backgrounds);
+
+    /// <summary>Whichever of the two is easier to read on the worst of <paramref name="backgrounds"/>.</summary>
+    public static Color BlackOrWhiteOn(params Color[] backgrounds) =>
+        backgrounds.Min(b => Contrast(b, Colors.White)) >= backgrounds.Min(b => Contrast(b, Colors.Black)) ? Colors.White : Colors.Black;
 
     /// <summary>WCAG contrast ratio, 1 to 21.</summary>
     public static double Contrast(Color a, Color b)

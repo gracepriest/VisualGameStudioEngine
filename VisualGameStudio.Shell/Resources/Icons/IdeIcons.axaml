@@ -1,0 +1,257 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- The IDE's own command icons, 16 x 16. Drawn for this project; nothing here is copied from another product.
+       Use one with Source="{DynamicResource IconSave}" on an Image.
+       - The first, invisible square in each icon fixes its size: a DrawingImage is only as big as what it draws.
+       - IdeIconLine is the outline colour. It follows the theme, which is why there is no second set for Dark. The icons
+         on the activity bar (Folder, Search, Git, Debug, Problems, Extensions) don't use it, because that bar is dark in
+         Light too.
+       IdeIconTests draws every icon in every theme and refuses a blank one or a pair that looks the same. -->
+
+  <DrawingImage x:Key="IconNew">
+    <DrawingGroup>
+      <GeometryDrawing Brush="Transparent" Geometry="M0,0H16V16H0z"/>
+      <GeometryDrawing Brush="#FFFFFF" Geometry="M3,1h7l3,3v11H3z">
+        <GeometryDrawing.Pen><Pen Brush="{DynamicResource IdeIconLine}" Thickness="1"/></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M10,1v3h3">
+        <GeometryDrawing.Pen><Pen Brush="{DynamicResource IdeIconLine}" Thickness="1"/></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <DrawingImage x:Key="IconOpen">
+    <DrawingGroup>
+      <GeometryDrawing Brush="Transparent" Geometry="M0,0H16V16H0z"/>
+      <GeometryDrawing Brush="#E8B93C" Geometry="M1,4h5l1,2h6v8H1z">
+        <GeometryDrawing.Pen><Pen Brush="#6B4E00" Thickness="1"/></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Brush="#FFE08A" Geometry="M1,14l3,-6h12l-3,6z">
+        <GeometryDrawing.Pen><Pen Brush="#6B4E00" Thickness="1"/></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <DrawingImage x:Key="IconSave">
+    <DrawingGroup>
+      <GeometryDrawing Brush="Transparent" Geometry="M0,0H16V16H0z"/>
+      <GeometryDrawing Brush="#2F5FA8" Geometry="M1.5,1.5h13v13h-13z">
+        <GeometryDrawing.Pen><Pen Brush="#14284A" Thickness="1"/></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Brush="#FFFFFF" Geometry="M4,2h8v5H4z"/>
+      <GeometryDrawing Brush="#CFD6E2" Geometry="M5,10h6v4H5z"/>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <DrawingImage x:Key="IconSaveAll">
+    <DrawingGroup>
+      <GeometryDrawing Brush="Transparent" Geometry="M0,0H16V16H0z"/>
+      <GeometryDrawing Brush="#2F5FA8" Geometry="M4.5,1.5h10v10h-10z">
+        <GeometryDrawing.Pen><Pen Brush="#14284A" Thickness="1"/></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Brush="#2F5FA8" Geometry="M1.5,4.5h10v10h-10z">
+        <GeometryDrawing.Pen><Pen Brush="#14284A" Thickness="1"/></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Brush="#FFFFFF" Geometry="M3,5h7v4H3z"/>
+      <GeometryDrawing Brush="#CFD6E2" Geometry="M4,11h5v3H4z"/>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <DrawingImage x:Key="IconCut">
+    <DrawingGroup>
+      <GeometryDrawing Brush="Transparent" Geometry="M0,0H16V16H0z"/>
+      <GeometryDrawing Geometry="M5,1l5,9M11,1L6,10">
+        <GeometryDrawing.Pen><Pen Brush="{DynamicResource IdeIconLine}" Thickness="1.4"/></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M3,12 a2,2 0 1 0 4,0 a2,2 0 1 0 -4,0z">
+        <GeometryDrawing.Pen><Pen Brush="#3F74C4" Thickness="1.5"/></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M9,12 a2,2 0 1 0 4,0 a2,2 0 1 0 -4,0z">
+        <GeometryDrawing.Pen><Pen Brush="#3F74C4" Thickness="1.5"/></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <DrawingImage x:Key="IconCopy">
+    <DrawingGroup>
+      <GeometryDrawing Brush="Transparent" Geometry="M0,0H16V16H0z"/>
+      <GeometryDrawing Brush="#FFFFFF" Geometry="M1.5,1.5h8v10h-8z">
+        <GeometryDrawing.Pen><Pen Brush="#3F74C4" Thickness="1"/></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Brush="#FFFFFF" Geometry="M6.5,4.5h8v10h-8z">
+        <GeometryDrawing.Pen><Pen Brush="#3F74C4" Thickness="1"/></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M8,7.5h5M8,9.5h5M8,11.5h5">
+        <GeometryDrawing.Pen><Pen Brush="#3F74C4" Thickness="1"/></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <DrawingImage x:Key="IconPaste">
+    <DrawingGroup>
+      <GeometryDrawing Brush="Transparent" Geometry="M0,0H16V16H0z"/>
+      <GeometryDrawing Brush="#B98A3A" Geometry="M1.5,2.5h10v12h-10z">
+        <GeometryDrawing.Pen><Pen Brush="#5A3D08" Thickness="1"/></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Brush="#D7D7D7" Geometry="M4,1h5v3H4z">
+        <GeometryDrawing.Pen><Pen Brush="{DynamicResource IdeIconLine}" Thickness="1"/></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Brush="#FFFFFF" Geometry="M6.5,6.5h8v8h-8z">
+        <GeometryDrawing.Pen><Pen Brush="#3F74C4" Thickness="1"/></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <DrawingImage x:Key="IconUndo">
+    <DrawingGroup>
+      <GeometryDrawing Brush="Transparent" Geometry="M0,0H16V16H0z"/>
+      <GeometryDrawing Brush="#3F74C4" Geometry="M3,3v6h6L6.5,6.5c3,-2 6,0 5.5,5.5c3,-6 -2,-10 -7,-7z"/>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <DrawingImage x:Key="IconRedo">
+    <DrawingGroup>
+      <GeometryDrawing Brush="Transparent" Geometry="M0,0H16V16H0z"/>
+      <GeometryDrawing Brush="#3F74C4" Geometry="M13,3v6H7l2.5,-2.5c-3,-2 -6,0 -5.5,5.5c-3,-6 2,-10 7,-7z"/>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <DrawingImage x:Key="IconBuild">
+    <DrawingGroup>
+      <GeometryDrawing Brush="Transparent" Geometry="M0,0H16V16H0z"/>
+      <GeometryDrawing Brush="#D8B24A" Geometry="M2,2h12v3H2zM3,6h10v3H3zM4,10h8v4H4z">
+        <GeometryDrawing.Pen><Pen Brush="#5A3D08" Thickness="0.8"/></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <DrawingImage x:Key="IconStart">
+    <DrawingGroup>
+      <GeometryDrawing Brush="Transparent" Geometry="M0,0H16V16H0z"/>
+      <GeometryDrawing Brush="#2A9D4A" Geometry="M4,2l9,6l-9,6z"/>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <DrawingImage x:Key="IconPause">
+    <DrawingGroup>
+      <GeometryDrawing Brush="Transparent" Geometry="M0,0H16V16H0z"/>
+      <GeometryDrawing Brush="#4A75BB" Geometry="M4,3h3v10H4zM9,3h3v10H9z"/>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <DrawingImage x:Key="IconStop">
+    <DrawingGroup>
+      <GeometryDrawing Brush="Transparent" Geometry="M0,0H16V16H0z"/>
+      <GeometryDrawing Brush="#C63A28" Geometry="M3.5,3.5h9v9h-9z"/>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <DrawingImage x:Key="IconRestart">
+    <DrawingGroup>
+      <GeometryDrawing Brush="Transparent" Geometry="M0,0H16V16H0z"/>
+      <GeometryDrawing Geometry="M8,3.2A5,5 0 1 0 13,8.2">
+        <GeometryDrawing.Pen><Pen Brush="#2A9D4A" Thickness="1.8"/></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Brush="#2A9D4A" Geometry="M7.5,0.2L12,3.2L7.5,6.2z"/>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <DrawingImage x:Key="IconStepOver">
+    <DrawingGroup>
+      <GeometryDrawing Brush="Transparent" Geometry="M0,0H16V16H0z"/>
+      <GeometryDrawing Geometry="M2,9c0,-7 10,-7 11,-1">
+        <GeometryDrawing.Pen><Pen Brush="#3F74C4" Thickness="1.8"/></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Brush="#3F74C4" Geometry="M15.5,6l-2,5l-4,-3z"/>
+      <GeometryDrawing Brush="#C63A28" Geometry="M5.2,12 a1.8,1.8 0 1 0 3.6,0 a1.8,1.8 0 1 0 -3.6,0z"/>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <DrawingImage x:Key="IconStepInto">
+    <DrawingGroup>
+      <GeometryDrawing Brush="Transparent" Geometry="M0,0H16V16H0z"/>
+      <GeometryDrawing Geometry="M8,1v7">
+        <GeometryDrawing.Pen><Pen Brush="#3F74C4" Thickness="2"/></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Brush="#3F74C4" Geometry="M4.5,6h7L8,10.5z"/>
+      <GeometryDrawing Brush="#C63A28" Geometry="M6.2,13 a1.8,1.8 0 1 0 3.6,0 a1.8,1.8 0 1 0 -3.6,0z"/>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <DrawingImage x:Key="IconStepOut">
+    <DrawingGroup>
+      <GeometryDrawing Brush="Transparent" Geometry="M0,0H16V16H0z"/>
+      <GeometryDrawing Geometry="M8,10V4">
+        <GeometryDrawing.Pen><Pen Brush="#3F74C4" Thickness="2"/></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Brush="#3F74C4" Geometry="M4.5,5.5h7L8,1z"/>
+      <GeometryDrawing Brush="#C63A28" Geometry="M6.2,13 a1.8,1.8 0 1 0 3.6,0 a1.8,1.8 0 1 0 -3.6,0z"/>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <DrawingImage x:Key="IconFolder">
+    <DrawingGroup>
+      <GeometryDrawing Brush="Transparent" Geometry="M0,0H16V16H0z"/>
+      <GeometryDrawing Brush="#FFD970" Geometry="M1.5,3.5h5l1,2h7v8h-13z">
+        <GeometryDrawing.Pen><Pen Brush="#6B4E00" Thickness="1"/></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <DrawingImage x:Key="IconSearch">
+    <DrawingGroup>
+      <GeometryDrawing Brush="Transparent" Geometry="M0,0H16V16H0z"/>
+      <GeometryDrawing Brush="#808A9C" Geometry="M2,6h4v8H1zM10,6h4l1,8h-5zM6,7h4v3H6z"/>
+      <GeometryDrawing Brush="#A3ACBC" Geometry="M3,3h3v3H3zM10,3h3v3h-3z"/>
+      <GeometryDrawing Brush="#5B93DE" Geometry="M1.6,11h4v2h-4zM10.4,11h4v2h-4z"/>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <DrawingImage x:Key="IconGit">
+    <DrawingGroup>
+      <GeometryDrawing Brush="Transparent" Geometry="M0,0H16V16H0z"/>
+      <GeometryDrawing Geometry="M4,5v6M12,7c0,3 -5,2 -8,4">
+        <GeometryDrawing.Pen><Pen Brush="#8A8A8A" Thickness="1.3"/></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Brush="#D2503E" Geometry="M2,3.5 a2,2 0 1 0 4,0 a2,2 0 1 0 -4,0z"/>
+      <GeometryDrawing Brush="#4F86D8" Geometry="M2,12.5 a2,2 0 1 0 4,0 a2,2 0 1 0 -4,0z"/>
+      <GeometryDrawing Brush="#2FA84F" Geometry="M10,5.5 a2,2 0 1 0 4,0 a2,2 0 1 0 -4,0z"/>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <DrawingImage x:Key="IconDebug">
+    <DrawingGroup>
+      <GeometryDrawing Brush="Transparent" Geometry="M0,0H16V16H0z"/>
+      <GeometryDrawing Geometry="M1,6l4,2M15,6l-4,2M1,13l4,-2M15,13l-4,-2M1,9.5h4M11,9.5h4">
+        <GeometryDrawing.Pen><Pen Brush="#8A8A8A" Thickness="1.1"/></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Brush="#2FA84F" Geometry="M4.4,9a3.6,4.6 0 1 0 7.2,0a3.6,4.6 0 1 0 -7.2,0z"/>
+      <GeometryDrawing Brush="#1E7A38" Geometry="M6,4 a2,2 0 1 0 4,0 a2,2 0 1 0 -4,0z"/>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <DrawingImage x:Key="IconProblems">
+    <DrawingGroup>
+      <GeometryDrawing Brush="Transparent" Geometry="M0,0H16V16H0z"/>
+      <GeometryDrawing Brush="#E8B93C" Geometry="M8,1.5L15,14.5H1z">
+        <GeometryDrawing.Pen><Pen Brush="#6B4E00" Thickness="1"/></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M8,6v4.5M8,11.6v1.6">
+        <GeometryDrawing.Pen><Pen Brush="#3A2A00" Thickness="1.5"/></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <DrawingImage x:Key="IconExtensions">
+    <DrawingGroup>
+      <GeometryDrawing Brush="Transparent" Geometry="M0,0H16V16H0z"/>
+      <GeometryDrawing Brush="#8A6BB8" Geometry="M1.5,8.5h6v6h-6zM8.5,8.5h6v6h-6zM1.5,1.5h6v6h-6z">
+        <GeometryDrawing.Pen><Pen Brush="#3B2560" Thickness="1"/></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Brush="#E8B93C" Geometry="M10,1h5v5h-5z">
+        <GeometryDrawing.Pen><Pen Brush="#6B4E00" Thickness="1"/></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+</ResourceDictionary>

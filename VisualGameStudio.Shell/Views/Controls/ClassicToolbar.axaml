@@ -1,0 +1,131 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:VisualGameStudio.Shell.ViewModels"
+             x:Class="VisualGameStudio.Shell.Views.Controls.ClassicToolbar"
+             x:DataType="vm:MainWindowViewModel">
+
+  <!-- The 6.0-flavoured styles' toolbars: two bars of icon buttons that wrap when the window is narrow.
+       The looks are in SkinStyles.axaml. Debug buttons grey out instead of disappearing, so nothing moves under the mouse. -->
+  <WrapPanel AutomationProperties.Name="Main Toolbar">
+
+    <Border Classes="toolbarBand">
+      <StackPanel Orientation="Horizontal">
+        <Border Classes="toolbarGrip"/>
+        <Button Classes="toolbarButton icon" Command="{Binding NewProjectCommand}" ToolTip.Tip="New Project"
+                AutomationProperties.Name="New Project">
+          <Image Source="{DynamicResource IconNew}"/>
+        </Button>
+        <Button Classes="toolbarButton icon" Command="{Binding OpenProjectCommand}" ToolTip.Tip="Open Project"
+                AutomationProperties.Name="Open Project">
+          <Image Source="{DynamicResource IconOpen}"/>
+        </Button>
+        <Button Classes="toolbarButton icon" Command="{Binding SaveCommand}" ToolTip.Tip="Save (Ctrl+S)"
+                AutomationProperties.Name="Save">
+          <Image Source="{DynamicResource IconSave}"/>
+        </Button>
+        <Button Classes="toolbarButton icon" Command="{Binding SaveAllCommand}" ToolTip.Tip="Save All (Ctrl+Shift+S)"
+                AutomationProperties.Name="Save All">
+          <Image Source="{DynamicResource IconSaveAll}"/>
+        </Button>
+        <Border Classes="toolbarSeparator"/>
+        <Button Classes="toolbarButton icon" Command="{Binding CutCommand}" ToolTip.Tip="Cut (Ctrl+X)"
+                AutomationProperties.Name="Cut">
+          <Image Source="{DynamicResource IconCut}"/>
+        </Button>
+        <Button Classes="toolbarButton icon" Command="{Binding CopyCommand}" ToolTip.Tip="Copy (Ctrl+C)"
+                AutomationProperties.Name="Copy">
+          <Image Source="{DynamicResource IconCopy}"/>
+        </Button>
+        <Button Classes="toolbarButton icon" Command="{Binding PasteCommand}" ToolTip.Tip="Paste (Ctrl+V)"
+                AutomationProperties.Name="Paste">
+          <Image Source="{DynamicResource IconPaste}"/>
+        </Button>
+        <Border Classes="toolbarSeparator"/>
+        <Button Classes="toolbarButton icon" Command="{Binding UndoCommand}" ToolTip.Tip="Undo (Ctrl+Z)"
+                AutomationProperties.Name="Undo">
+          <Image Source="{DynamicResource IconUndo}"/>
+        </Button>
+        <Button Classes="toolbarButton icon" Command="{Binding RedoCommand}" ToolTip.Tip="Redo (Ctrl+Y)"
+                AutomationProperties.Name="Redo">
+          <Image Source="{DynamicResource IconRedo}"/>
+        </Button>
+        <Border Classes="toolbarSeparator"/>
+        <!-- Looks like a box to type in; opens Quick Open, where ">" switches to commands. -->
+        <Button Classes="quickOpenBox ownColors" Command="{Binding OpenQuickOpenCommand}"
+                ToolTip.Tip="Go to file (Ctrl+P) or type &gt; for a command"
+                AutomationProperties.Name="Go to file or command">
+          <DockPanel>
+            <Image DockPanel.Dock="Left" Source="{DynamicResource IconSearch}" Margin="0,0,5,0"/>
+            <TextBlock Text="Go to file or command" VerticalAlignment="Center"/>
+          </DockPanel>
+        </Button>
+      </StackPanel>
+    </Border>
+
+    <Border Classes="toolbarBand">
+      <StackPanel Orientation="Horizontal">
+        <Border Classes="toolbarGrip"/>
+        <ComboBox ItemsSource="{Binding Configurations}" SelectedItem="{Binding CurrentConfiguration}"
+                  MinWidth="84" Margin="1,0,3,0" VerticalAlignment="Center"
+                  ToolTip.Tip="Build configuration"
+                  AutomationProperties.Name="Build Configuration"
+                  AutomationProperties.HelpText="Select build configuration such as Debug or Release"/>
+        <Button Classes="toolbarButton icon" Command="{Binding BuildCommand}" ToolTip.Tip="Build (Ctrl+Shift+B)"
+                AutomationProperties.Name="Build Project">
+          <Image Source="{DynamicResource IconBuild}"/>
+        </Button>
+        <Border Classes="toolbarSeparator"/>
+        <!-- Start and Continue share one place: only one of them can be meant at a time. -->
+        <Panel>
+          <Button Classes="toolbarButton icon" Command="{Binding StartDebuggingCommand}" ToolTip.Tip="Start Debugging (F5)"
+                  IsVisible="{Binding !IsPaused}" IsEnabled="{Binding !IsDebugging}"
+                  AutomationProperties.Name="Start Debugging">
+            <Image Source="{DynamicResource IconStart}"/>
+          </Button>
+          <Button Classes="toolbarButton icon" Command="{Binding ContinueCommand}" ToolTip.Tip="Continue (F5)"
+                  IsVisible="{Binding IsPaused}"
+                  AutomationProperties.Name="Continue Debugging">
+            <Image Source="{DynamicResource IconStart}"/>
+          </Button>
+        </Panel>
+        <Button Classes="toolbarButton icon" Command="{Binding PauseCommand}" ToolTip.Tip="Pause"
+                AutomationProperties.Name="Pause Debugging">
+          <Button.IsEnabled>
+            <MultiBinding Converter="{x:Static BoolConverters.And}">
+              <Binding Path="IsDebugging"/>
+              <Binding Path="!IsPaused"/>
+            </MultiBinding>
+          </Button.IsEnabled>
+          <Image Source="{DynamicResource IconPause}"/>
+        </Button>
+        <Button Classes="toolbarButton icon" Command="{Binding StopDebuggingCommand}" ToolTip.Tip="Stop Debugging (Shift+F5)"
+                IsEnabled="{Binding IsDebugging}" AutomationProperties.Name="Stop Debugging">
+          <Image Source="{DynamicResource IconStop}"/>
+        </Button>
+        <Button Classes="toolbarButton icon" Command="{Binding RestartDebuggingCommand}" ToolTip.Tip="Restart Debugging (Ctrl+Shift+F5)"
+                IsEnabled="{Binding IsDebugging}" AutomationProperties.Name="Restart Debugging">
+          <Image Source="{DynamicResource IconRestart}"/>
+        </Button>
+        <Border Classes="toolbarSeparator"/>
+        <Button Classes="toolbarButton icon" Command="{Binding StepIntoCommand}" ToolTip.Tip="Step Into (F11)"
+                IsEnabled="{Binding IsPaused}" AutomationProperties.Name="Step Into">
+          <Image Source="{DynamicResource IconStepInto}"/>
+        </Button>
+        <Button Classes="toolbarButton icon" Command="{Binding StepOverCommand}" ToolTip.Tip="Step Over (F10)"
+                IsEnabled="{Binding IsPaused}" AutomationProperties.Name="Step Over">
+          <Image Source="{DynamicResource IconStepOver}"/>
+        </Button>
+        <Button Classes="toolbarButton icon" Command="{Binding StepOutCommand}" ToolTip.Tip="Step Out (Shift+F11)"
+                IsEnabled="{Binding IsPaused}" AutomationProperties.Name="Step Out">
+          <Image Source="{DynamicResource IconStepOut}"/>
+        </Button>
+        <!-- Its room is always there, so a session that starts cannot wrap the bar. -->
+        <Border Width="120" Margin="8,0,4,0">
+          <TextBlock Text="{Binding DebugStatusText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                     IsVisible="{Binding IsDebugging}" ToolTip.Tip="{Binding DebugStatusText}"
+                     AutomationProperties.Name="Debug Status"/>
+        </Border>
+      </StackPanel>
+    </Border>
+  </WrapPanel>
+</UserControl>

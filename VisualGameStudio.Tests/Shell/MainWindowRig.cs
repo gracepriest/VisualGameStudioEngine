@@ -32,6 +32,9 @@ internal sealed class MainWindowRig : IDisposable
     private readonly Dictionary<Type, Mock> _mocks = new();
     private readonly List<StyleInclude> _appStyles = new();
     private MainWindowViewModel? _shell;
+    private VisualGameStudio.Shell.Views.MainWindow? _mainWindow;
+    private string? _settingsFolder;
+    private (bool Changed, Avalonia.Styling.ThemeVariant? Variant)? _themeBefore;
 
     public MainWindowRig()
     {
@@ -81,6 +84,29 @@ internal sealed class MainWindowRig : IDisposable
             BindingFlags.Instance | BindingFlags.NonPublic, new[] { typeof(string) })!;
         await (Task)open.Invoke(Shell, new object[] { path })!;
         return OpenTabs.Single(d => string.Equals(d.FilePath, path, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>The whole real main window, in the application's styles, over settings kept in a temporary folder.</summary>
+    public VisualGameStudio.Shell.Views.MainWindow ShowMainWindow()
+    {
+        _settingsFolder = Path.Combine(Path.GetTempPath(), "vgs-rig-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(_settingsFolder);
+        Use<ISettingsService>(new SettingsService(_settingsFolder)); // a stub's zoom level is 0, which draws nothing
+        UseTheme();
+        _mainWindow = new VisualGameStudio.Shell.Views.MainWindow { DataContext = Shell };
+        _mainWindow.DataTemplates.Add(new ViewLocator());
+        _mainWindow.Show();
+        return _mainWindow;
+    }
+
+    /// <summary>Switches theme and style as the menus do. The headless app has no window list to sweep, so this window
+    /// is stamped by hand.</summary>
+    public void Look(string theme, IdeStyle style)
+    {
+        _themeBefore ??= (true, Avalonia.Application.Current!.RequestedThemeVariant);
+        ThemeManager.Apply(theme);
+        StyleManager.Apply(style);
+        if (_mainWindow != null) ThemeManager.Register(_mainWindow);
     }
 
     /// <summary>The main window's document area: the real dock control over the shell's layout, with the real views.</summary>
@@ -147,11 +173,23 @@ internal sealed class MainWindowRig : IDisposable
     public void Dispose()
     {
         // The headless application is shared by every [AvaloniaTest]; leave it as it was found.
+        _mainWindow?.Close();
+        if (_themeBefore is { } before)
+        {
+            StyleManager.Apply(IdeStyle.Modern);
+            ThemeManager.Apply("Dark");
+            Avalonia.Application.Current!.RequestedThemeVariant = before.Variant;
+        }
         foreach (var style in _appStyles) Avalonia.Application.Current?.Styles.Remove(style);
 
         foreach (var service in _services.Values.OfType<IDisposable>())
         {
             try { service.Dispose(); } catch { /* a stub's or a half-used service's teardown is not under test */ }
+        }
+
+        if (_settingsFolder != null)
+        {
+            try { Directory.Delete(_settingsFolder, recursive: true); } catch (IOException) { /* a late save; it is in %TEMP% */ }
         }
     }
 }

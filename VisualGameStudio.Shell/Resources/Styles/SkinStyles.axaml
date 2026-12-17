@@ -77,7 +77,57 @@
     <Setter Property="IsVisible" Value="False"/>
   </Style>
   <Style Selector=":is(Window).compact idc|ToolControl Border.panelHeader">
+    <Setter Property="Background" Value="{DynamicResource IdeHeaderBg}"/>
     <Setter Property="Padding" Value="2,1"/>
+  </Style>
+
+  <!-- ===== the icon toolbars (ClassicToolbar) ===== -->
+  <Style Selector="Border.toolbarBand">
+    <Setter Property="Background" Value="{DynamicResource IdeMenuBg}"/>
+    <Setter Property="Padding" Value="3,2,6,2"/>
+    <Setter Property="Height" Value="27"/>
+  </Style>
+  <Style Selector="Border.toolbarGrip">
+    <Setter Property="Background" Value="{DynamicResource IdeBorder}"/>
+    <Setter Property="Width" Value="3"/>
+    <Setter Property="Margin" Value="0,2,4,2"/>
+  </Style>
+  <Style Selector="Border.toolbarSeparator">
+    <Setter Property="Background" Value="{DynamicResource IdeBorder}"/>
+    <Setter Property="Width" Value="1"/>
+    <Setter Property="Margin" Value="3,2"/>
+  </Style>
+  <Style Selector=":is(Window) Button.toolbarButton.icon">
+    <!-- Clicking Paste must leave the keyboard in the editor. Every command is also in the menus. -->
+    <Setter Property="Focusable" Value="False"/>
+    <Setter Property="Width" Value="23"/>
+    <Setter Property="Height" Value="22"/>
+    <Setter Property="MinWidth" Value="0"/>
+    <Setter Property="MinHeight" Value="0"/>
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="Button.toolbarButton.icon Image, Button.quickOpenBox Image">
+    <Setter Property="Width" Value="16"/>
+    <Setter Property="Height" Value="16"/>
+  </Style>
+  <!-- Greyed out: the icon fades, and Fluent's grey box behind it goes. -->
+  <Style Selector="Button.toolbarButton.icon:disabled Image">
+    <Setter Property="Opacity" Value="0.35"/>
+  </Style>
+  <Style Selector="Button.toolbarButton.icon:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent"/>
+  </Style>
+  <Style Selector="Button.quickOpenBox">
+    <Setter Property="Width" Value="190"/>
+    <Setter Property="Height" Value="21"/>
+    <Setter Property="Padding" Value="5,0"/>
+    <Setter Property="Margin" Value="1,0"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Setter Property="Background" Value="{DynamicResource IdeInputBg}"/>
+    <Setter Property="Foreground" Value="{DynamicResource IdeFgMuted}"/>
   </Style>
 
   <!-- ===== bevel: the 6.0 chrome ===== -->
@@ -112,12 +162,43 @@
   <Style Selector=":is(Window).bevel Button:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="BoxShadow" Value="{DynamicResource SkinSunken}"/>
   </Style>
+  <!-- Two boxes of icons, each with a raised edge and a ridge at its left end. -->
+  <Style Selector=":is(Window).bevel Border.toolbarBand">
+    <Setter Property="BoxShadow" Value="{DynamicResource SkinRaised}"/>
+  </Style>
+  <Style Selector=":is(Window).bevel Border.toolbarGrip">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BoxShadow" Value="{DynamicResource SkinRaised}"/>
+  </Style>
+  <Style Selector=":is(Window).bevel Border.toolbarSeparator">
+    <Setter Property="Width" Value="2"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BoxShadow" Value="{DynamicResource SkinSunken}"/>
+  </Style>
+  <Style Selector=":is(Window).bevel Button.quickOpenBox /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BoxShadow" Value="{DynamicResource SkinSunken}"/>
+  </Style>
   <!-- Coolbar buttons are flat until you point at them. -->
   <Style Selector=":is(Window).bevel Button.toolbarButton:not(:pointerover) /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="BoxShadow" Value="none"/>
   </Style>
+  <!-- The status bar: one sunken cell per item, all in one text colour. The icons keep theirs. -->
   <Style Selector=":is(Window).bevel Button.statusBarButton /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="BoxShadow" Value="none"/>
+    <Setter Property="BoxShadow" Value="{DynamicResource SkinSunken}"/>
+  </Style>
+  <Style Selector=":is(Window).bevel Border.statusCell">
+    <Setter Property="BoxShadow" Value="{DynamicResource SkinSunken}"/>
+    <Setter Property="Margin" Value="1,2,1,1"/>
+  </Style>
+  <Style Selector=":is(Window).bevel Button.statusBarButton">
+    <Setter Property="Foreground" Value="{DynamicResource IdeStatusBarFg}"/>
+    <Setter Property="Margin" Value="1,2,1,1"/>
+    <Setter Property="Padding" Value="6,0"/>
+    <Setter Property="VerticalAlignment" Value="Stretch"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+  </Style>
+  <Style Selector=":is(Window).bevel TextBlock.statusItem">
+    <Setter Property="Foreground" Value="{DynamicResource IdeStatusBarFg}"/>
   </Style>
   <Style Selector=":is(Window).bevel Button.activityBarButton /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="BoxShadow" Value="none"/>

@@ -186,7 +186,10 @@ public static class ThemeManager
 
         // Update editor colors (Editor project doesn't reference Shell,
         // so we bridge via the static EditorTheme class)
-        EditorTheme.SetTheme(IsDark, IsHighContrast);
+        if (StyleManager.Current.Skin == IdeSkin.Bevel && !IsHighContrast)
+            ClassicEditorColors.Apply(IsDark);
+        else
+            EditorTheme.SetTheme(IsDark, IsHighContrast);
 
         if (raiseEvent)
         {
@@ -480,23 +483,15 @@ public static class ThemeManager
         var ideResources = _themeLoader.MapToIdeResourceKeys(theme);
         foreach (var kvp in ideResources)
         {
-            try
-            {
-                var color = Color.Parse(kvp.Value);
+            if (EditorTheme.TryParseVsCodeColor(kvp.Value, out var color))
                 Application.Current.Resources[kvp.Key] = new SolidColorBrush(color);
-            }
-            catch { }
         }
 
         var detailedResources = _themeLoader.MapToResourceKeys(theme);
         foreach (var kvp in detailedResources)
         {
-            try
-            {
-                var color = Color.Parse(kvp.Value);
+            if (EditorTheme.TryParseVsCodeColor(kvp.Value, out var color))
                 Application.Current.Resources[kvp.Key] = new SolidColorBrush(color);
-            }
-            catch { }
         }
     }
 
@@ -508,6 +503,13 @@ public static class ThemeManager
         {
             var caption = resources.TryGetValue("IdeSelectionBg", out var sel) && sel is ISolidColorBrush s ? s.Color : face.Color;
             foreach (var (key, value) in SkinPalette.Derive(face.Color, caption)) resources[key] = value;
+            // The status bar is the face too, and orange while debugging. Its text is the theme's own when that can be
+            // read on both.
+            resources["IdeStatusBarBg"] = new SolidColorBrush(face.Color);
+            var text = resources.TryGetValue("IdeFg", out var fg) && fg is ISolidColorBrush f ? f.Color : face.Color;
+            var debug = Application.Current.TryGetResource("IdeStatusBarDebugBg", VariantFor(IdeSkin.Bevel, IsDark, false), out var bg)
+                && bg is ISolidColorBrush d ? d.Color : face.Color;
+            resources["IdeStatusBarFg"] = new SolidColorBrush(SkinPalette.ReadableOn(text, face.Color, debug));
         }
     }
 
@@ -522,11 +524,11 @@ public static class ThemeManager
             "IdeThumbBg", "IdeThumbHover", "IdeContextBg", "IdeContextBorder",
             "IdeSecondaryBg", "IdeSecondaryFg", "IdeSecondaryBorder", "IdeSecondaryHover",
             "IdeListHover", "IdeListSelected", "IdeFooterBg", "IdeFooterBorder",
-            "IdeStatusBarBg", "IdeStatusBarDebugBg",
+            "IdeStatusBarBg", "IdeStatusBarDebugBg", "IdeStatusBarFg",
             // Task 1.6 surface keys — kept in sync so imported VS Code themes can retint and
             // cleanly release editor/accent/muted/overlay/activity-bar/semantic surfaces.
             "IdeEditorBg", "IdeAccent", "IdeFgMuted", "IdeFgSubtle", "IdeOverlayBg",
-            "IdeActivityBarBg", "IdeActivityBarFg",
+            "IdeActivityBarBg", "IdeActivityBarFg", "IdeIconLine",
             "IdeWarningBg", "IdeWarningBorder", "IdeWarningFg",
             "IdeSuccessBg", "IdeSuccessBorder", "IdeSuccessFg",
             "IdeErrorBg", "IdeErrorBorder", "IdeErrorFg",

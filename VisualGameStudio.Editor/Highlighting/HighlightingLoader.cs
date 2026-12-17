@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Xml;
+using Avalonia.Media;
 using AvaloniaEdit.Highlighting;
 using AvaloniaEdit.Highlighting.Xshd;
 using VisualGameStudio.Core.Extensions;
@@ -16,6 +17,11 @@ public static class HighlightingLoader
     private static IHighlightingDefinition? _highContrastDefinition;
     private static IHighlightingDefinition? _cppDarkDefinition;
     private static IHighlightingDefinition? _cppLightDefinition;
+
+    private const string ResourcePrefix = "VisualGameStudio.Editor.Highlighting.";
+
+    private static readonly string[] BasicLangExtensions =
+        { ".bas", ".bl", ".basic", ".mod", ".cls", ".class", ".bli" };
 
     /// <summary>
     /// Authoritative C++ extension list <b>for syntax highlighting</b> (HighlightingManager
@@ -58,7 +64,7 @@ public static class HighlightingLoader
         {
             HighlightingManager.Instance.RegisterHighlighting(
                 "BasicLang",
-                new[] { ".bas", ".bl", ".basic", ".mod", ".cls", ".class", ".bli" },
+                BasicLangExtensions,
                 definition);
             _isRegistered = true;
         }
@@ -117,7 +123,7 @@ public static class HighlightingLoader
         {
             HighlightingManager.Instance.RegisterHighlighting(
                 "BasicLang",
-                new[] { ".bas", ".bl", ".basic", ".mod", ".cls", ".class", ".bli" },
+                BasicLangExtensions,
                 definition);
             _basicLangDefinition = definition;
         }
@@ -307,14 +313,55 @@ public static class HighlightingLoader
     }
 
     /// <summary>
-    /// Updates the syntax highlighting definitions when a custom theme is applied.
-    /// Re-registers the highlighting with the new custom colors from EditorTheme.
+    /// Registers the light or dark definitions recoloured with whatever syntax colors <see cref="EditorTheme"/> holds.
+    /// Fresh copies, so the cached stock ones <see cref="UpdateForTheme"/> goes back to stay as they were.
     /// </summary>
     public static void UpdateForCustomTheme()
     {
-        // Re-register highlighting to pick up the new custom colors
-        _isRegistered = false;
-        RegisterHighlighting();
+        var basic = LoadDefinitionFromResource(
+            ResourcePrefix + (EditorTheme.IsDark ? "BasicLang.xshd" : "BasicLangLight.xshd"), ApplyCustomColors);
+        if (basic != null)
+        {
+            HighlightingManager.Instance.RegisterHighlighting("BasicLang", BasicLangExtensions, basic);
+            _basicLangDefinition = basic;
+        }
+
+        var cpp = LoadDefinitionFromResource(
+            ResourcePrefix + (EditorTheme.IsDark ? "Cpp.xshd" : "CppLight.xshd"), ApplyCustomColors);
+        if (cpp != null)
+        {
+            HighlightingManager.Instance.RegisterHighlighting("C++", CppExtensions, cpp);
+        }
+
+        _isRegistered = true;
+    }
+
+    /// <summary>A color the theme does not name keeps the stock one.</summary>
+    private static void ApplyCustomColors(XshdSyntaxDefinition xshd)
+    {
+        foreach (var color in xshd.Elements.OfType<XshdColor>())
+        {
+            var custom = color.Name switch
+            {
+                "Comment" => EditorTheme.CommentColor,
+                "String" or "InterpolatedString" or "Char" => EditorTheme.StringColor,
+                "Number" => EditorTheme.NumberColor,
+                "Keyword" or "Modifier" => EditorTheme.KeywordColor,
+                "ControlKeyword" or "Preprocessor" => EditorTheme.ControlKeywordColor ?? EditorTheme.KeywordColor,
+                "Type" or "TypeKeyword" => EditorTheme.TypeColor,
+                "BuiltinFunction" => EditorTheme.FunctionColor,
+                "Constant" => EditorTheme.ConstantColor,
+                "Operator" => EditorTheme.OperatorColor,
+                _ => null
+            };
+            if (custom == null) continue;
+
+            color.Foreground = new SimpleHighlightingBrush(custom.Value);
+            if (color.Name is "Keyword" or "ControlKeyword")
+                color.FontWeight = EditorTheme.KeywordBold ? FontWeight.Bold : FontWeight.Normal;
+            else if (color.Name == "Comment")
+                color.FontStyle = EditorTheme.CommentItalic ? FontStyle.Italic : FontStyle.Normal;
+        }
     }
 
     #endregion
@@ -342,7 +389,7 @@ public static class HighlightingLoader
         return _cppLightDefinition;
     }
 
-    private static IHighlightingDefinition? LoadDefinitionFromResource(string resourceName)
+    private static IHighlightingDefinition? LoadDefinitionFromResource(string resourceName, Action<XshdSyntaxDefinition>? edit = null)
     {
         var assembly = Assembly.GetExecutingAssembly();
 
@@ -350,25 +397,27 @@ public static class HighlightingLoader
         if (stream == null)
         {
             // Fallback: try to load from file
-            var fileName = resourceName.Replace("VisualGameStudio.Editor.Highlighting.", "");
+            var fileName = resourceName.Replace(ResourcePrefix, "");
             var assemblyLocation = Path.GetDirectoryName(assembly.Location);
             var filePath = Path.Combine(assemblyLocation ?? "", "Highlighting", fileName);
             if (File.Exists(filePath))
             {
                 using var fileStream = File.OpenRead(filePath);
                 using var reader = new XmlTextReader(fileStream);
-                return Load(reader, HighlightingManager.Instance);
+                return Load(reader, HighlightingManager.Instance, edit);
             }
             return null;
         }
 
         using var xmlReader = new XmlTextReader(stream);
-        return Load(xmlReader, HighlightingManager.Instance);
+        return Load(xmlReader, HighlightingManager.Instance, edit);
     }
 
-    private static IHighlightingDefinition Load(XmlReader reader, IHighlightingDefinitionReferenceResolver resolver)
+    private static IHighlightingDefinition Load(XmlReader reader, IHighlightingDefinitionReferenceResolver resolver,
+        Action<XshdSyntaxDefinition>? edit)
     {
         var xshd = LoadXshd(reader);
+        edit?.Invoke(xshd);
         return Load(xshd, resolver);
     }
 
