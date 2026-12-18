@@ -89,9 +89,11 @@ public partial class MainWindow
         if (outcome == ChordOutcome.NotMine) return;
 
         e.Handled = true;
-        // A key with no Ctrl or Alt types a character next; it was the chord's, so that character is too.
-        if (outcome is ChordOutcome.Fired or ChordOutcome.Cancelled
-            && (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.Meta)) == 0)
+        // The second key may type a character next (a plain Z, or AltGr+Q = Ctrl+Alt+Q typing "@"); it was the chord's, so
+        // that character is too. Ctrl without Alt never types, and setting the flag then could eat text that arrives with
+        // no KeyDown of its own (an input method).
+        var ctrlOnly = e.KeyModifiers.HasFlag(KeyModifiers.Control) && !e.KeyModifiers.HasFlag(KeyModifiers.Alt);
+        if (outcome is ChordOutcome.Fired or ChordOutcome.Cancelled && !ctrlOnly)
             _swallowNextTextInput = true;
     }
 
@@ -123,14 +125,15 @@ public partial class MainWindow
         }
     }
 
-    /// <summary>Ends a temporary status bar message now, putting back the text it replaced.</summary>
+    /// <summary>
+    /// Ends the "waiting" message now, putting back the text it replaced — unless something else (a build) has written
+    /// the status bar meanwhile: that newer text stays.
+    /// </summary>
     private void RestoreStatusBarMessage()
     {
+        if (_subscribedVm == null || _previousStatusText == null || !_subscribedVm.StatusText.Contains("Waiting for the second key")) return;
         _statusBarMessageTimer?.Stop();
-        if (_subscribedVm != null && _previousStatusText != null)
-        {
-            _subscribedVm.StatusText = _previousStatusText;
-            _previousStatusText = null;
-        }
+        _subscribedVm.StatusText = _previousStatusText;
+        _previousStatusText = null;
     }
 }

@@ -90,11 +90,16 @@ internal sealed class MainWindowRig : IDisposable
     }
 
     /// <summary>The whole real main window, in the application's styles, over settings kept in a temporary folder.</summary>
-    public VisualGameStudio.Shell.Views.MainWindow ShowMainWindow()
+    /// <param name="firstStart">The first start after the Phase 6 update: the "keys changed" notice has not been seen yet.</param>
+    public VisualGameStudio.Shell.Views.MainWindow ShowMainWindow(bool firstStart = false)
     {
         _settingsFolder = Path.Combine(Path.GetTempPath(), "vgs-rig-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_settingsFolder);
-        Use<ISettingsService>(new SettingsService(_settingsFolder)); // a stub's zoom level is 0, which draws nothing
+        var settings = new SettingsService(_settingsFolder); // a stub's zoom level is 0, which draws nothing
+        // As a returning user: the "keys changed" notice (Phase 6) would otherwise put a notification in every test's
+        // status bar. The notice's own tests clear this.
+        if (!firstStart) settings.Set(VisualGameStudio.Shell.Services.Keymaps.NoticeShownKey, true, SettingsScope.User);
+        Use<ISettingsService>(settings);
         UseTheme();
         _mainWindow = new VisualGameStudio.Shell.Views.MainWindow { DataContext = Shell };
         _mainWindow.DataTemplates.Add(new ViewLocator());

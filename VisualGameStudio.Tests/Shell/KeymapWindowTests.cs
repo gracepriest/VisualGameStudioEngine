@@ -296,12 +296,12 @@ public class KeymapWindowTests
         Assert.That((drawn, cleared), Is.EqualTo(("Ctrl+K Ctrl+S", "")));
     }
 
-    /// <summary>Opening the window says it (the first start after the update); nothing says it again.</summary>
+    /// <summary>On the first start after the update it is said; nothing says it again.</summary>
     [AvaloniaTest]
     public void TheKeysChangedNotice_IsShownOnce()
     {
         using var rig = new MainWindowRig();
-        var window = rig.ShowMainWindow();
+        var window = rig.ShowMainWindow(firstStart: true); // opening the window says it
         MainWindowRig.Pump(window);
         rig.Shell.ShowKeymapNoticeOnce();
         MainWindowRig.Pump(window);
@@ -309,7 +309,7 @@ public class KeymapWindowTests
         var said = rig.Shell.StatusBar.Notifications.Where(n => n.Message.Contains("follow VS Code")).ToList();
         Assert.Multiple(() =>
         {
-            Assert.That(said, Has.Count.EqualTo(1), "opening the window said it; asking again says nothing");
+            Assert.That(said, Has.Count.EqualTo(1), "said once; asking again says nothing");
             Assert.That(said[0].Message, Does.Contain("original"), "it says how to get the old keys back");
             Assert.That(rig.Settings.Get(Keymaps.NoticeShownKey, false, SettingsScope.User), Is.True);
         });
