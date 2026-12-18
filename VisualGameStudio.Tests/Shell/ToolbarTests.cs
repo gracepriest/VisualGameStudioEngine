@@ -13,6 +13,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using NUnit.Framework;
 using VisualGameStudio.Shell;
+using VisualGameStudio.Shell.Services;
 using VisualGameStudio.Shell.ViewModels;
 using VisualGameStudio.Shell.Views.Controls;
 using VisualGameStudio.Shell.ViewModels.Dialogs;
@@ -154,11 +155,15 @@ public class ToolbarTests
         Assert.That(stolen, Is.Empty);
     }
 
-    /// <summary>A tooltip that names a key nothing listens to. The editor itself handles the five editing keys.</summary>
-    [TestCase("ModernToolbar"), TestCase("ClassicToolbar")]
-    public void EveryShortcutAToolbarNames_Works(string toolbar)
+    /// <summary>
+    /// A tooltip that names a key nothing listens to. The tooltip is fixed text, so the key has to do the same thing in
+    /// EVERY keymap (plan Phase 6). Keys the editor owns (Ctrl+Z …) count: they are rows of the table too.
+    /// </summary>
+    [TestCase("ModernToolbar", KeymapKind.VSCode), TestCase("ClassicToolbar", KeymapKind.VSCode)]
+    [TestCase("ModernToolbar", KeymapKind.Original), TestCase("ClassicToolbar", KeymapKind.Original)]
+    public void EveryShortcutAToolbarNames_Works(string toolbar, KeymapKind keymap)
     {
-        var real = KeyboardShortcutRegistry.Global.Select(s => s.DisplayGesture).Concat(new[] { "Ctrl+X", "Ctrl+C", "Ctrl+V", "Ctrl+Z", "Ctrl+Y" });
+        var real = KeyboardShortcutRegistry.For(keymap).SelectMany(s => s.DisplayGesture.Split(", ")).ToHashSet();
         var named = Markup(toolbar).Descendants().Select(e => e.Attribute("ToolTip.Tip")?.Value).OfType<string>()
             .SelectMany(t => Regex.Matches(t, @"\(([^)]+)\)")).Select(m => m.Groups[1].Value).ToList();
         Assert.That(named, Is.Not.Empty);

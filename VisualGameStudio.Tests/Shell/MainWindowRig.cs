@@ -72,6 +72,9 @@ internal sealed class MainWindowRig : IDisposable
 
     public DockFactory Dock => (DockFactory)Resolve(typeof(DockFactory))!;
 
+    /// <summary>The settings the shell reads: a stub, or after <see cref="ShowMainWindow"/> the real store in a temporary folder.</summary>
+    public ISettingsService Settings => (ISettingsService)Resolve(typeof(ISettingsService))!;
+
     public WelcomeDocumentViewModel StartPage => (WelcomeDocumentViewModel)Resolve(typeof(WelcomeDocumentViewModel))!;
 
     public List<CodeEditorDocumentViewModel> OpenTabs =>

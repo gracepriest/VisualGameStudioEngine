@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using VisualGameStudio.Core.Abstractions.Services;
 using VisualGameStudio.Core.Abstractions.ViewModels;
 using VisualGameStudio.Core.Models;
+using VisualGameStudio.Shell.Services;
 
 namespace VisualGameStudio.Shell.ViewModels.Dialogs;
 
@@ -219,187 +220,187 @@ public partial class CommandPaletteViewModel : ViewModelBase
         _allCommands.Clear();
 
         // --- File commands ---
-        AddCommand("File", "New Project...", "Ctrl+Shift+N", () => vm.NewProjectCommand.Execute(null));
-        AddCommand("File", "New File...", null, () => vm.NewFileCommand.Execute(null));
-        AddCommand("File", "New Window", null, () => vm.NewWindowCommand.Execute(null));
-        AddCommand("File", "Open Project...", "Ctrl+Shift+O", () => vm.OpenProjectCommand.Execute(null));
-        AddCommand("File", "Open File...", "Ctrl+O", () => vm.OpenFileCommand.Execute(null));
-        AddCommand("File", "Open Folder...", null, () => vm.OpenFolderCommand.Execute(null));
-        AddCommand("File", "Open Workspace...", null, () => vm.OpenWorkspaceCommand.Execute(null));
-        AddCommand("File", "Add Folder to Workspace...", null, () => vm.AddFolderToWorkspaceCommand.Execute(null));
-        AddCommand("File", "Save", "Ctrl+S", () => vm.SaveCommand.Execute(null));
-        AddCommand("File", "Save As...", null, () => vm.SaveAsCommand.Execute(null));
-        AddCommand("File", "Save All", "Ctrl+Shift+S", () => vm.SaveAllCommand.Execute(null));
-        AddCommand("File", "Save Workspace As...", null, () => vm.SaveWorkspaceAsCommand.Execute(null));
-        AddCommand("File", "Close Editor", "Ctrl+W", () => vm.CloseEditorCommand.Execute(null));
-        AddCommand("File", "Close Project", null, () => vm.CloseProjectCommand.Execute(null));
-        AddCommand("File", "Clear Recent Projects", null, () => vm.ClearRecentProjectsCommand.Execute(null));
-        AddCommand("File", "Exit", "Alt+F4", () => vm.ExitCommand.Execute(null));
+        AddCommand("File", "New Project...", KeyFor("NewProjectCommand"), () => vm.NewProjectCommand.Execute(null));
+        AddCommand("File", "New File...", KeyFor("NewFileCommand"), () => vm.NewFileCommand.Execute(null));
+        AddCommand("File", "New Window", KeyFor("NewWindowCommand"), () => vm.NewWindowCommand.Execute(null));
+        AddCommand("File", "Open Project...", KeyFor("OpenProjectCommand"), () => vm.OpenProjectCommand.Execute(null));
+        AddCommand("File", "Open File...", KeyFor("OpenFileCommand"), () => vm.OpenFileCommand.Execute(null));
+        AddCommand("File", "Open Folder...", KeyFor("OpenFolderCommand"), () => vm.OpenFolderCommand.Execute(null));
+        AddCommand("File", "Open Workspace...", KeyFor("OpenWorkspaceCommand"), () => vm.OpenWorkspaceCommand.Execute(null));
+        AddCommand("File", "Add Folder to Workspace...", KeyFor("AddFolderToWorkspaceCommand"), () => vm.AddFolderToWorkspaceCommand.Execute(null));
+        AddCommand("File", "Save", KeyFor("SaveCommand"), () => vm.SaveCommand.Execute(null));
+        AddCommand("File", "Save As...", KeyFor("SaveAsCommand"), () => vm.SaveAsCommand.Execute(null));
+        AddCommand("File", "Save All", KeyFor("SaveAllCommand"), () => vm.SaveAllCommand.Execute(null));
+        AddCommand("File", "Save Workspace As...", KeyFor("SaveWorkspaceAsCommand"), () => vm.SaveWorkspaceAsCommand.Execute(null));
+        AddCommand("File", "Close Editor", KeyFor("CloseEditorCommand"), () => vm.CloseEditorCommand.Execute(null));
+        AddCommand("File", "Close Project", KeyFor("CloseProjectCommand"), () => vm.CloseProjectCommand.Execute(null));
+        AddCommand("File", "Clear Recent Projects", KeyFor("ClearRecentProjectsCommand"), () => vm.ClearRecentProjectsCommand.Execute(null));
+        AddCommand("File", "Exit", KeyFor("ExitCommand"), () => vm.ExitCommand.Execute(null));
 
         // --- Edit commands ---
-        AddCommand("Edit", "Find...", "Ctrl+F", () => vm.FindCommand.Execute(null));
-        AddCommand("Edit", "Replace...", "Ctrl+H", () => vm.ReplaceCommand.Execute(null));
-        AddCommand("Edit", "Find in Files...", "Ctrl+Shift+F", () => vm.ShowFindInFilesCommand.Execute(null));
-        AddCommand("Edit", "Replace in Files...", null, () => vm.ReplaceInFilesCommand.Execute(null));
-        AddCommand("Edit", "Select All", "Ctrl+A", () => vm.SelectAllCommand.Execute(null));
-        AddCommand("Edit", "Go to Definition", "F12", () => vm.GoToDefinitionCommand.Execute(null));
-        AddCommand("Edit", "Go to Declaration", null, () => vm.GoToDeclarationCommand.Execute(null));
-        AddCommand("Edit", "Go to Type Definition", null, () => vm.GoToTypeDefinitionCommand.Execute(null));
-        AddCommand("Edit", "Go to Implementation", null, () => vm.GoToImplementationCommand.Execute(null));
-        AddCommand("Edit", "Peek Definition", null, () => vm.PeekDefinitionCommand.Execute(null));
-        AddCommand("Edit", "Find All References", "Shift+F12", () => vm.FindReferencesCommand.Execute(null));
-        AddCommand("Edit", "Show Call Hierarchy", null, () => vm.ShowCallHierarchyCommand.Execute(null));
-        AddCommand("Edit", "Show Type Hierarchy", null, () => vm.ShowTypeHierarchyCommand.Execute(null));
-        AddCommand("Edit", "Go to Line...", "Ctrl+G", () => vm.GoToLineCommand.Execute(null));
-        AddCommand("Edit", "Go to Symbol...", "Ctrl+T", () => vm.GoToSymbolCommand.Execute(null));
-        AddCommand("Edit", "Go to Workspace Symbol...", null, () => vm.GoToWorkspaceSymbolCommand.Execute(null));
-        AddCommand("Edit", "Go to Bracket", null, () => vm.GoToBracketCommand.Execute(null));
-        AddCommand("Edit", "Rename Symbol...", "Ctrl+R", () => vm.RenameSymbolCommand.Execute(null));
-        AddCommand("Edit", "Toggle Comment", "Ctrl+/", () => vm.ToggleCommentCommand.Execute(null));
-        AddCommand("Edit", "Toggle Block Comment", null, () => vm.ToggleBlockCommentCommand.Execute(null));
-        AddCommand("Edit", "Duplicate Line", "Ctrl+D", () => vm.DuplicateLineCommand.Execute(null));
-        AddCommand("Edit", "Copy Line Up", null, () => vm.CopyLineUpCommand.Execute(null));
-        AddCommand("Edit", "Copy Line Down", null, () => vm.CopyLineDownCommand.Execute(null));
-        AddCommand("Edit", "Move Line Up", "Alt+Up", () => vm.MoveLineUpCommand.Execute(null));
-        AddCommand("Edit", "Move Line Down", "Alt+Down", () => vm.MoveLineDownCommand.Execute(null));
-        AddCommand("Edit", "Delete Line", "Ctrl+Shift+K", () => vm.DeleteLineCommand.Execute(null));
-        AddCommand("Edit", "Add Cursor Above", "Ctrl+Alt+Up", () => vm.AddCursorAboveCommand.Execute(null));
-        AddCommand("Edit", "Add Cursor Below", "Ctrl+Alt+Down", () => vm.AddCursorBelowCommand.Execute(null));
-        AddCommand("Edit", "Add Cursors to Line Ends", null, () => vm.AddCursorsToLineEndsCommand.Execute(null));
-        AddCommand("Edit", "Surround With...", null, () => vm.SurroundWithCommand.Execute(null));
+        AddCommand("Edit", "Find...", KeyFor("FindCommand"), () => vm.FindCommand.Execute(null));
+        AddCommand("Edit", "Replace...", KeyFor("ReplaceCommand"), () => vm.ReplaceCommand.Execute(null));
+        AddCommand("Edit", "Find in Files...", KeyFor("ShowFindInFilesCommand"), () => vm.ShowFindInFilesCommand.Execute(null));
+        AddCommand("Edit", "Replace in Files...", KeyFor("ReplaceInFilesCommand"), () => vm.ReplaceInFilesCommand.Execute(null));
+        AddCommand("Edit", "Select All", KeyFor("SelectAllCommand"), () => vm.SelectAllCommand.Execute(null));
+        AddCommand("Edit", "Go to Definition", KeyFor("GoToDefinitionCommand"), () => vm.GoToDefinitionCommand.Execute(null));
+        AddCommand("Edit", "Go to Declaration", KeyFor("GoToDeclarationCommand"), () => vm.GoToDeclarationCommand.Execute(null));
+        AddCommand("Edit", "Go to Type Definition", KeyFor("GoToTypeDefinitionCommand"), () => vm.GoToTypeDefinitionCommand.Execute(null));
+        AddCommand("Edit", "Go to Implementation", KeyFor("GoToImplementationCommand"), () => vm.GoToImplementationCommand.Execute(null));
+        AddCommand("Edit", "Peek Definition", KeyFor("PeekDefinitionCommand"), () => vm.PeekDefinitionCommand.Execute(null));
+        AddCommand("Edit", "Find All References", KeyFor("FindReferencesCommand"), () => vm.FindReferencesCommand.Execute(null));
+        AddCommand("Edit", "Show Call Hierarchy", KeyFor("ShowCallHierarchyCommand"), () => vm.ShowCallHierarchyCommand.Execute(null));
+        AddCommand("Edit", "Show Type Hierarchy", KeyFor("ShowTypeHierarchyCommand"), () => vm.ShowTypeHierarchyCommand.Execute(null));
+        AddCommand("Edit", "Go to Line...", KeyFor("GoToLineCommand"), () => vm.GoToLineCommand.Execute(null));
+        AddCommand("Edit", "Go to Symbol...", KeyFor("GoToSymbolCommand"), () => vm.GoToSymbolCommand.Execute(null));
+        AddCommand("Edit", "Go to Workspace Symbol...", KeyFor("GoToWorkspaceSymbolCommand"), () => vm.GoToWorkspaceSymbolCommand.Execute(null));
+        AddCommand("Edit", "Go to Bracket", KeyFor("GoToBracketCommand"), () => vm.GoToBracketCommand.Execute(null));
+        AddCommand("Edit", "Rename Symbol...", KeyFor("RenameSymbolCommand"), () => vm.RenameSymbolCommand.Execute(null));
+        AddCommand("Edit", "Toggle Comment", KeyFor("ToggleCommentCommand"), () => vm.ToggleCommentCommand.Execute(null));
+        AddCommand("Edit", "Toggle Block Comment", KeyFor("ToggleBlockCommentCommand"), () => vm.ToggleBlockCommentCommand.Execute(null));
+        AddCommand("Edit", "Duplicate Line", KeyFor("DuplicateLineCommand"), () => vm.DuplicateLineCommand.Execute(null));
+        AddCommand("Edit", "Copy Line Up", KeyFor("CopyLineUpCommand"), () => vm.CopyLineUpCommand.Execute(null));
+        AddCommand("Edit", "Copy Line Down", KeyFor("CopyLineDownCommand"), () => vm.CopyLineDownCommand.Execute(null));
+        AddCommand("Edit", "Move Line Up", KeyFor("MoveLineUpCommand"), () => vm.MoveLineUpCommand.Execute(null));
+        AddCommand("Edit", "Move Line Down", KeyFor("MoveLineDownCommand"), () => vm.MoveLineDownCommand.Execute(null));
+        AddCommand("Edit", "Delete Line", KeyFor("DeleteLineCommand"), () => vm.DeleteLineCommand.Execute(null));
+        AddCommand("Edit", "Add Cursor Above", KeyFor("AddCursorAboveCommand"), () => vm.AddCursorAboveCommand.Execute(null));
+        AddCommand("Edit", "Add Cursor Below", KeyFor("AddCursorBelowCommand"), () => vm.AddCursorBelowCommand.Execute(null));
+        AddCommand("Edit", "Add Cursors to Line Ends", KeyFor("AddCursorsToLineEndsCommand"), () => vm.AddCursorsToLineEndsCommand.Execute(null));
+        AddCommand("Edit", "Surround With...", KeyFor("SurroundWithCommand"), () => vm.SurroundWithCommand.Execute(null));
 
         // --- Refactoring commands ---
-        AddCommand("Refactor", "Extract Method...", "Ctrl+Shift+M", () => vm.ExtractMethodCommand.Execute(null));
-        AddCommand("Refactor", "Inline Method...", "Ctrl+Shift+I", () => vm.InlineMethodCommand.Execute(null));
-        AddCommand("Refactor", "Introduce Variable...", "Ctrl+Shift+V", () => vm.IntroduceVariableCommand.Execute(null));
-        AddCommand("Refactor", "Extract Constant...", null, () => vm.ExtractConstantCommand.Execute(null));
-        AddCommand("Refactor", "Inline Constant...", null, () => vm.InlineConstantCommand.Execute(null));
-        AddCommand("Refactor", "Introduce Field...", null, () => vm.IntroduceFieldCommand.Execute(null));
-        AddCommand("Refactor", "Inline Field...", null, () => vm.InlineFieldCommand.Execute(null));
-        AddCommand("Refactor", "Change Signature...", "Ctrl+Shift+-", () => vm.ChangeSignatureCommand.Execute(null));
-        AddCommand("Refactor", "Encapsulate Field...", null, () => vm.EncapsulateFieldCommand.Execute(null));
-        AddCommand("Refactor", "Extract Interface...", null, () => vm.ExtractInterfaceCommand.Execute(null));
-        AddCommand("Refactor", "Generate Constructor...", null, () => vm.GenerateConstructorCommand.Execute(null));
-        AddCommand("Refactor", "Implement Interface...", "Ctrl+.", () => vm.ImplementInterfaceCommand.Execute(null));
-        AddCommand("Refactor", "Override Method...", null, () => vm.OverrideMethodCommand.Execute(null));
-        AddCommand("Refactor", "Add Parameter...", null, () => vm.AddParameterCommand.Execute(null));
-        AddCommand("Refactor", "Safe Delete...", null, () => vm.SafeDeleteCommand.Execute(null));
-        AddCommand("Refactor", "Pull Members Up...", null, () => vm.PullMembersUpCommand.Execute(null));
-        AddCommand("Refactor", "Push Members Down...", null, () => vm.PushMembersDownCommand.Execute(null));
-        AddCommand("Refactor", "Use Base Type...", null, () => vm.UseBaseTypeCommand.Execute(null));
-        AddCommand("Refactor", "Convert to Interface...", null, () => vm.ConvertToInterfaceCommand.Execute(null));
-        AddCommand("Refactor", "Invert If...", null, () => vm.InvertIfCommand.Execute(null));
-        AddCommand("Refactor", "Convert to Select Case...", null, () => vm.ConvertToSelectCaseCommand.Execute(null));
-        AddCommand("Refactor", "Split Declaration...", null, () => vm.SplitDeclarationCommand.Execute(null));
-        AddCommand("Refactor", "Move Type to File...", null, () => vm.MoveTypeToFileCommand.Execute(null));
+        AddCommand("Refactor", "Extract Method...", KeyFor("ExtractMethodCommand"), () => vm.ExtractMethodCommand.Execute(null));
+        AddCommand("Refactor", "Inline Method...", KeyFor("InlineMethodCommand"), () => vm.InlineMethodCommand.Execute(null));
+        AddCommand("Refactor", "Introduce Variable...", KeyFor("IntroduceVariableCommand"), () => vm.IntroduceVariableCommand.Execute(null));
+        AddCommand("Refactor", "Extract Constant...", KeyFor("ExtractConstantCommand"), () => vm.ExtractConstantCommand.Execute(null));
+        AddCommand("Refactor", "Inline Constant...", KeyFor("InlineConstantCommand"), () => vm.InlineConstantCommand.Execute(null));
+        AddCommand("Refactor", "Introduce Field...", KeyFor("IntroduceFieldCommand"), () => vm.IntroduceFieldCommand.Execute(null));
+        AddCommand("Refactor", "Inline Field...", KeyFor("InlineFieldCommand"), () => vm.InlineFieldCommand.Execute(null));
+        AddCommand("Refactor", "Change Signature...", KeyFor("ChangeSignatureCommand"), () => vm.ChangeSignatureCommand.Execute(null));
+        AddCommand("Refactor", "Encapsulate Field...", KeyFor("EncapsulateFieldCommand"), () => vm.EncapsulateFieldCommand.Execute(null));
+        AddCommand("Refactor", "Extract Interface...", KeyFor("ExtractInterfaceCommand"), () => vm.ExtractInterfaceCommand.Execute(null));
+        AddCommand("Refactor", "Generate Constructor...", KeyFor("GenerateConstructorCommand"), () => vm.GenerateConstructorCommand.Execute(null));
+        AddCommand("Refactor", "Implement Interface...", KeyFor("ImplementInterfaceCommand"), () => vm.ImplementInterfaceCommand.Execute(null));
+        AddCommand("Refactor", "Override Method...", KeyFor("OverrideMethodCommand"), () => vm.OverrideMethodCommand.Execute(null));
+        AddCommand("Refactor", "Add Parameter...", KeyFor("AddParameterCommand"), () => vm.AddParameterCommand.Execute(null));
+        AddCommand("Refactor", "Safe Delete...", KeyFor("SafeDeleteCommand"), () => vm.SafeDeleteCommand.Execute(null));
+        AddCommand("Refactor", "Pull Members Up...", KeyFor("PullMembersUpCommand"), () => vm.PullMembersUpCommand.Execute(null));
+        AddCommand("Refactor", "Push Members Down...", KeyFor("PushMembersDownCommand"), () => vm.PushMembersDownCommand.Execute(null));
+        AddCommand("Refactor", "Use Base Type...", KeyFor("UseBaseTypeCommand"), () => vm.UseBaseTypeCommand.Execute(null));
+        AddCommand("Refactor", "Convert to Interface...", KeyFor("ConvertToInterfaceCommand"), () => vm.ConvertToInterfaceCommand.Execute(null));
+        AddCommand("Refactor", "Invert If...", KeyFor("InvertIfCommand"), () => vm.InvertIfCommand.Execute(null));
+        AddCommand("Refactor", "Convert to Select Case...", KeyFor("ConvertToSelectCaseCommand"), () => vm.ConvertToSelectCaseCommand.Execute(null));
+        AddCommand("Refactor", "Split Declaration...", KeyFor("SplitDeclarationCommand"), () => vm.SplitDeclarationCommand.Execute(null));
+        AddCommand("Refactor", "Move Type to File...", KeyFor("MoveTypeToFileCommand"), () => vm.MoveTypeToFileCommand.Execute(null));
 
         // --- Selection commands ---
-        AddCommand("Selection", "Expand Selection", null, () => vm.ExpandSelectionCommand.Execute(null));
-        AddCommand("Selection", "Shrink Selection", null, () => vm.ShrinkSelectionCommand.Execute(null));
+        AddCommand("Selection", "Expand Selection", KeyFor("ExpandSelectionCommand"), () => vm.ExpandSelectionCommand.Execute(null));
+        AddCommand("Selection", "Shrink Selection", KeyFor("ShrinkSelectionCommand"), () => vm.ShrinkSelectionCommand.Execute(null));
 
         // --- View commands ---
-        AddCommand("View", "Solution Explorer", null, () => vm.ShowSolutionExplorerCommand.Execute(null));
-        AddCommand("View", "Search", null, () => vm.ShowSearchPanelCommand.Execute(null));
-        AddCommand("View", "Source Control", null, () => vm.ShowSourceControlCommand.Execute(null));
-        AddCommand("View", "Debug Panel", null, () => vm.ShowDebugPanelCommand.Execute(null));
-        AddCommand("View", "Extensions", null, () => vm.ShowExtensionsCommand.Execute(null));
-        AddCommand("View", "Output", "Ctrl+Alt+O", () => vm.ShowOutputCommand.Execute(null));
-        AddCommand("View", "Error List", "Ctrl+Alt+E", () => vm.ShowErrorListCommand.Execute(null));
-        AddCommand("View", "Problems", null, () => vm.ShowProblemsCommand.Execute(null));
-        AddCommand("View", "Terminal", null, () => vm.ShowTerminalCommand.Execute(null));
-        AddCommand("View", "Create New Terminal", null, () => vm.CreateNewTerminalCommand.Execute(null));
-        AddCommand("View", "Find Results", null, () => vm.ShowFindResultsCommand.Execute(null));
-        AddCommand("View", "Bookmarks", null, () => vm.ShowBookmarksCommand.Execute(null));
-        AddCommand("View", "Toggle Full Screen", "F11", () => vm.ToggleFullScreenCommand.Execute(null));
-        AddCommand("View", "Toggle Menu Bar", null, () => vm.ToggleMenuBarCommand.Execute(null));
-        AddCommand("View", "Toggle Status Bar", null, () => vm.ToggleStatusBarCommand.Execute(null));
-        AddCommand("View", "Toggle Side Bar", null, () => vm.ToggleSideBarCommand.Execute(null));
-        AddCommand("View", "Toggle Panel", null, () => vm.TogglePanelCommand.Execute(null));
-        AddCommand("Go", "Go Back", null, () => vm.NavigateBackCommand.Execute(null));
-        AddCommand("Go", "Go Forward", null, () => vm.NavigateForwardCommand.Execute(null));
-        AddCommand("View", "Split Editor Right", null, () => vm.SplitEditorRightCommand.Execute(null));
-        AddCommand("View", "Split Editor Down", null, () => vm.SplitEditorDownCommand.Execute(null));
-        AddCommand("View", "Move Editor into Right Group", null, () => vm.MoveEditorToRightGroupCommand.Execute(null));
-        AddCommand("View", "Move Editor into Below Group", null, () => vm.MoveEditorToBelowGroupCommand.Execute(null));
-        AddCommand("View", "Single Editor Layout", null, () => vm.SingleEditorLayoutCommand.Execute(null));
-        AddCommand("View", "Two Columns Layout", null, () => vm.TwoColumnsLayoutCommand.Execute(null));
-        AddCommand("View", "Grid Layout", null, () => vm.GridLayoutCommand.Execute(null));
-        AddCommand("View", "Focus First Editor Group", null, () => vm.FocusEditorGroupCommand.Execute("1"));
-        AddCommand("View", "Focus Second Editor Group", null, () => vm.FocusEditorGroupCommand.Execute("2"));
-        AddCommand("View", "Focus Third Editor Group", null, () => vm.FocusEditorGroupCommand.Execute("3"));
-        AddCommand("View", "Toggle Minimap", null, () => vm.ToggleMinimapCommand.Execute(null));
-        AddCommand("View", "Toggle Breadcrumbs", null, () => vm.ToggleBreadcrumbsCommand.Execute(null));
-        AddCommand("View", "Toggle Sticky Scroll", null, () => vm.ToggleStickyScrollCommand.Execute(null));
-        AddCommand("View", "Toggle Word Wrap", null, () => vm.ToggleWordWrapCommand.Execute(null));
-        AddCommand("View", "Toggle Whitespace", null, () => vm.ToggleWhitespaceCommand.Execute(null));
-        AddCommand("View", "Toggle Column Selection Mode", "Alt+Shift+Insert", () => vm.ToggleColumnSelectionModeCommand.Execute(null));
-        AddCommand("View", "Toggle Zen Mode", null, () => vm.ToggleZenModeCommand.Execute(null));
-        AddCommand("View", "Zoom In", "Ctrl++", () => vm.ZoomInCommand.Execute(null));
-        AddCommand("View", "Zoom Out", "Ctrl+-", () => vm.ZoomOutCommand.Execute(null));
-        AddCommand("View", "Reset Zoom", "Ctrl+0", () => vm.ZoomResetCommand.Execute(null));
+        AddCommand("View", "Solution Explorer", KeyFor("ShowSolutionExplorerCommand"), () => vm.ShowSolutionExplorerCommand.Execute(null));
+        AddCommand("View", "Search", KeyFor("ShowSearchPanelCommand"), () => vm.ShowSearchPanelCommand.Execute(null));
+        AddCommand("View", "Source Control", KeyFor("ShowSourceControlCommand"), () => vm.ShowSourceControlCommand.Execute(null));
+        AddCommand("View", "Debug Panel", KeyFor("ShowDebugPanelCommand"), () => vm.ShowDebugPanelCommand.Execute(null));
+        AddCommand("View", "Extensions", KeyFor("ShowExtensionsCommand"), () => vm.ShowExtensionsCommand.Execute(null));
+        AddCommand("View", "Output", KeyFor("ShowOutputCommand"), () => vm.ShowOutputCommand.Execute(null));
+        AddCommand("View", "Error List", KeyFor("ShowErrorListCommand"), () => vm.ShowErrorListCommand.Execute(null));
+        AddCommand("View", "Problems", KeyFor("ShowProblemsCommand"), () => vm.ShowProblemsCommand.Execute(null));
+        AddCommand("View", "Terminal", KeyFor("ShowTerminalCommand"), () => vm.ShowTerminalCommand.Execute(null));
+        AddCommand("View", "Create New Terminal", KeyFor("CreateNewTerminalCommand"), () => vm.CreateNewTerminalCommand.Execute(null));
+        AddCommand("View", "Find Results", KeyFor("ShowFindResultsCommand"), () => vm.ShowFindResultsCommand.Execute(null));
+        AddCommand("View", "Bookmarks", KeyFor("ShowBookmarksCommand"), () => vm.ShowBookmarksCommand.Execute(null));
+        AddCommand("View", "Toggle Full Screen", KeyFor("ToggleFullScreenCommand"), () => vm.ToggleFullScreenCommand.Execute(null));
+        AddCommand("View", "Toggle Menu Bar", KeyFor("ToggleMenuBarCommand"), () => vm.ToggleMenuBarCommand.Execute(null));
+        AddCommand("View", "Toggle Status Bar", KeyFor("ToggleStatusBarCommand"), () => vm.ToggleStatusBarCommand.Execute(null));
+        AddCommand("View", "Toggle Side Bar", KeyFor("ToggleSideBarCommand"), () => vm.ToggleSideBarCommand.Execute(null));
+        AddCommand("View", "Toggle Panel", KeyFor("TogglePanelCommand"), () => vm.TogglePanelCommand.Execute(null));
+        AddCommand("Go", "Go Back", KeyFor("NavigateBackCommand"), () => vm.NavigateBackCommand.Execute(null));
+        AddCommand("Go", "Go Forward", KeyFor("NavigateForwardCommand"), () => vm.NavigateForwardCommand.Execute(null));
+        AddCommand("View", "Split Editor Right", KeyFor("SplitEditorRightCommand"), () => vm.SplitEditorRightCommand.Execute(null));
+        AddCommand("View", "Split Editor Down", KeyFor("SplitEditorDownCommand"), () => vm.SplitEditorDownCommand.Execute(null));
+        AddCommand("View", "Move Editor into Right Group", KeyFor("MoveEditorToRightGroupCommand"), () => vm.MoveEditorToRightGroupCommand.Execute(null));
+        AddCommand("View", "Move Editor into Below Group", KeyFor("MoveEditorToBelowGroupCommand"), () => vm.MoveEditorToBelowGroupCommand.Execute(null));
+        AddCommand("View", "Single Editor Layout", KeyFor("SingleEditorLayoutCommand"), () => vm.SingleEditorLayoutCommand.Execute(null));
+        AddCommand("View", "Two Columns Layout", KeyFor("TwoColumnsLayoutCommand"), () => vm.TwoColumnsLayoutCommand.Execute(null));
+        AddCommand("View", "Grid Layout", KeyFor("GridLayoutCommand"), () => vm.GridLayoutCommand.Execute(null));
+        AddCommand("View", "Focus First Editor Group", KeyFor("FocusEditorGroupCommand", "1"), () => vm.FocusEditorGroupCommand.Execute("1"));
+        AddCommand("View", "Focus Second Editor Group", KeyFor("FocusEditorGroupCommand", "2"), () => vm.FocusEditorGroupCommand.Execute("2"));
+        AddCommand("View", "Focus Third Editor Group", KeyFor("FocusEditorGroupCommand", "3"), () => vm.FocusEditorGroupCommand.Execute("3"));
+        AddCommand("View", "Toggle Minimap", KeyFor("ToggleMinimapCommand"), () => vm.ToggleMinimapCommand.Execute(null));
+        AddCommand("View", "Toggle Breadcrumbs", KeyFor("ToggleBreadcrumbsCommand"), () => vm.ToggleBreadcrumbsCommand.Execute(null));
+        AddCommand("View", "Toggle Sticky Scroll", KeyFor("ToggleStickyScrollCommand"), () => vm.ToggleStickyScrollCommand.Execute(null));
+        AddCommand("View", "Toggle Word Wrap", KeyFor("ToggleWordWrapCommand"), () => vm.ToggleWordWrapCommand.Execute(null));
+        AddCommand("View", "Toggle Whitespace", KeyFor("ToggleWhitespaceCommand"), () => vm.ToggleWhitespaceCommand.Execute(null));
+        AddCommand("View", "Toggle Column Selection Mode", KeyFor("ToggleColumnSelectionModeCommand"), () => vm.ToggleColumnSelectionModeCommand.Execute(null));
+        AddCommand("View", "Toggle Zen Mode", KeyFor("ToggleZenModeCommand"), () => vm.ToggleZenModeCommand.Execute(null));
+        AddCommand("View", "Zoom In", KeyFor("ZoomInCommand"), () => vm.ZoomInCommand.Execute(null));
+        AddCommand("View", "Zoom Out", KeyFor("ZoomOutCommand"), () => vm.ZoomOutCommand.Execute(null));
+        AddCommand("View", "Reset Zoom", KeyFor("ZoomResetCommand"), () => vm.ZoomResetCommand.Execute(null));
 
         // --- Focus commands ---
-        AddCommand("View", "Focus Solution Explorer", null, () => vm.FocusSolutionExplorerCommand.Execute(null));
-        AddCommand("View", "Focus Editor", null, () => vm.FocusEditorCommand.Execute(null));
-        AddCommand("View", "Focus Output", null, () => vm.FocusOutputCommand.Execute(null));
-        AddCommand("View", "Focus Terminal", null, () => vm.FocusTerminalCommand.Execute(null));
-        AddCommand("View", "Focus Error List", null, () => vm.FocusErrorListCommand.Execute(null));
-        AddCommand("View", "Focus Variables", null, () => vm.FocusVariablesCommand.Execute(null));
-        AddCommand("View", "Focus Next Panel", null, () => vm.FocusNextPanelCommand.Execute(null));
-        AddCommand("View", "Focus Previous Panel", null, () => vm.FocusPreviousPanelCommand.Execute(null));
+        AddCommand("View", "Focus Solution Explorer", KeyFor("FocusSolutionExplorerCommand"), () => vm.FocusSolutionExplorerCommand.Execute(null));
+        AddCommand("View", "Focus Editor", KeyFor("FocusEditorCommand"), () => vm.FocusEditorCommand.Execute(null));
+        AddCommand("View", "Focus Output", KeyFor("FocusOutputCommand"), () => vm.FocusOutputCommand.Execute(null));
+        AddCommand("View", "Focus Terminal", KeyFor("FocusTerminalCommand"), () => vm.FocusTerminalCommand.Execute(null));
+        AddCommand("View", "Focus Error List", KeyFor("FocusErrorListCommand"), () => vm.FocusErrorListCommand.Execute(null));
+        AddCommand("View", "Focus Variables", KeyFor("FocusVariablesCommand"), () => vm.FocusVariablesCommand.Execute(null));
+        AddCommand("View", "Focus Next Panel", KeyFor("FocusNextPanelCommand"), () => vm.FocusNextPanelCommand.Execute(null));
+        AddCommand("View", "Focus Previous Panel", KeyFor("FocusPreviousPanelCommand"), () => vm.FocusPreviousPanelCommand.Execute(null));
 
         // --- Navigate commands ---
-        AddCommand("Navigate", "Go to Next Error", "F8", () => vm.GoToNextErrorCommand.Execute(null));
-        AddCommand("Navigate", "Go to Previous Error", "Shift+F8", () => vm.GoToPreviousErrorCommand.Execute(null));
+        AddCommand("Navigate", "Go to Next Error", KeyFor("GoToNextErrorCommand"), () => vm.GoToNextErrorCommand.Execute(null));
+        AddCommand("Navigate", "Go to Previous Error", KeyFor("GoToPreviousErrorCommand"), () => vm.GoToPreviousErrorCommand.Execute(null));
 
         // --- Build commands ---
-        AddCommand("Build", "Build Project", "Ctrl+Shift+B", () => vm.BuildCommand.Execute(null));
-        AddCommand("Build", "Rebuild Project", null, () => vm.RebuildCommand.Execute(null));
-        AddCommand("Build", "Clean Project", null, () => vm.CleanCommand.Execute(null));
-        AddCommand("Build", "Cancel Build", null, () => vm.CancelBuildCommand.Execute(null));
+        AddCommand("Build", "Build Project", KeyFor("BuildCommand"), () => vm.BuildCommand.Execute(null));
+        AddCommand("Build", "Rebuild Project", KeyFor("RebuildCommand"), () => vm.RebuildCommand.Execute(null));
+        AddCommand("Build", "Clean Project", KeyFor("CleanCommand"), () => vm.CleanCommand.Execute(null));
+        AddCommand("Build", "Cancel Build", KeyFor("CancelBuildCommand"), () => vm.CancelBuildCommand.Execute(null));
 
         // --- Language server ---
         // Lets the user start the BasicLang language server manually when basiclang.lsp.autoStart
         // is off (or after a stop) — otherwise IntelliSense would have no way to come up.
-        AddCommand("Language", "Start Language Server", null, () => vm.StartLanguageServerCommand.Execute(null));
+        AddCommand("Language", "Start Language Server", KeyFor("StartLanguageServerCommand"), () => vm.StartLanguageServerCommand.Execute(null));
 
         // --- Debug commands ---
-        AddCommand("Debug", "Start Debugging", "F5", () => vm.StartDebuggingCommand.Execute(null));
-        AddCommand("Debug", "Start Without Debugging", "Ctrl+F5", () => vm.StartWithoutDebuggingCommand.Execute(null));
-        AddCommand("Debug", "Run in External Console", null, () => vm.RunInExternalConsoleCommand.Execute(null));
-        AddCommand("Debug", "Attach to Process...", null, () => vm.AttachToProcessCommand.Execute(null));
-        AddCommand("Debug", "Stop Debugging", "Shift+F5", () => vm.StopDebuggingCommand.Execute(null));
-        AddCommand("Debug", "Restart Debugging", "Ctrl+Shift+F5", () => vm.RestartDebuggingCommand.Execute(null));
-        AddCommand("Debug", "Continue", "F5", () => vm.ContinueCommand.Execute(null));
-        AddCommand("Debug", "Pause", null, () => vm.PauseCommand.Execute(null));
-        AddCommand("Debug", "Step Over", "F10", () => vm.StepOverCommand.Execute(null));
-        AddCommand("Debug", "Step Into", "F11", () => vm.StepIntoCommand.Execute(null));
-        AddCommand("Debug", "Step Out", "Shift+F11", () => vm.StepOutCommand.Execute(null));
-        AddCommand("Debug", "Run to Cursor", "Ctrl+F10", () => vm.RunToCursorCommand.Execute(null));
-        AddCommand("Debug", "Set Next Statement", null, () => vm.SetNextStatementCommand.Execute(null));
-        AddCommand("Debug", "Toggle Breakpoint", "F9", () => vm.ToggleBreakpointCommand.Execute(null));
-        AddCommand("Debug", "New Function Breakpoint...", "Ctrl+Shift+F9", () => vm.NewFunctionBreakpointCommand.Execute(null));
-        AddCommand("Debug", "New Conditional Breakpoint...", null, () => vm.NewConditionalBreakpointCommand.Execute(null));
-        AddCommand("Debug", "New Logpoint...", null, () => vm.NewLogpointCommand.Execute(null));
-        AddCommand("Debug", "Add Data Breakpoint...", null, () => vm.AddDataBreakpointCommand.Execute(null));
-        AddCommand("Debug", "Exception Settings...", "Ctrl+Alt+X", () => vm.ShowExceptionSettingsCommand.Execute(null));
-        AddCommand("Debug", "Edit Launch Configuration...", null, () => vm.EditLaunchConfigurationCommand.Execute(null));
+        AddCommand("Debug", "Start Debugging", KeyFor("StartDebuggingCommand"), () => vm.StartDebuggingCommand.Execute(null));
+        AddCommand("Debug", "Start Without Debugging", KeyFor("StartWithoutDebuggingCommand"), () => vm.StartWithoutDebuggingCommand.Execute(null));
+        AddCommand("Debug", "Run in External Console", KeyFor("RunInExternalConsoleCommand"), () => vm.RunInExternalConsoleCommand.Execute(null));
+        AddCommand("Debug", "Attach to Process...", KeyFor("AttachToProcessCommand"), () => vm.AttachToProcessCommand.Execute(null));
+        AddCommand("Debug", "Stop Debugging", KeyFor("StopDebuggingCommand"), () => vm.StopDebuggingCommand.Execute(null));
+        AddCommand("Debug", "Restart Debugging", KeyFor("RestartDebuggingCommand"), () => vm.RestartDebuggingCommand.Execute(null));
+        AddCommand("Debug", "Continue", KeyFor("ContinueCommand"), () => vm.ContinueCommand.Execute(null));
+        AddCommand("Debug", "Pause", KeyFor("PauseCommand"), () => vm.PauseCommand.Execute(null));
+        AddCommand("Debug", "Step Over", KeyFor("StepOverCommand"), () => vm.StepOverCommand.Execute(null));
+        AddCommand("Debug", "Step Into", KeyFor("StepIntoCommand"), () => vm.StepIntoCommand.Execute(null));
+        AddCommand("Debug", "Step Out", KeyFor("StepOutCommand"), () => vm.StepOutCommand.Execute(null));
+        AddCommand("Debug", "Run to Cursor", KeyFor("RunToCursorCommand"), () => vm.RunToCursorCommand.Execute(null));
+        AddCommand("Debug", "Set Next Statement", KeyFor("SetNextStatementCommand"), () => vm.SetNextStatementCommand.Execute(null));
+        AddCommand("Debug", "Toggle Breakpoint", KeyFor("ToggleBreakpointCommand"), () => vm.ToggleBreakpointCommand.Execute(null));
+        AddCommand("Debug", "New Function Breakpoint...", KeyFor("NewFunctionBreakpointCommand"), () => vm.NewFunctionBreakpointCommand.Execute(null));
+        AddCommand("Debug", "New Conditional Breakpoint...", KeyFor("NewConditionalBreakpointCommand"), () => vm.NewConditionalBreakpointCommand.Execute(null));
+        AddCommand("Debug", "New Logpoint...", KeyFor("NewLogpointCommand"), () => vm.NewLogpointCommand.Execute(null));
+        AddCommand("Debug", "Add Data Breakpoint...", KeyFor("AddDataBreakpointCommand"), () => vm.AddDataBreakpointCommand.Execute(null));
+        AddCommand("Debug", "Exception Settings...", KeyFor("ShowExceptionSettingsCommand"), () => vm.ShowExceptionSettingsCommand.Execute(null));
+        AddCommand("Debug", "Edit Launch Configuration...", KeyFor("EditLaunchConfigurationCommand"), () => vm.EditLaunchConfigurationCommand.Execute(null));
 
         // --- Debug Windows ---
-        AddCommand("Debug", "Show Breakpoints", "Ctrl+Alt+B", () => vm.ShowBreakpointsCommand.Execute(null));
-        AddCommand("Debug", "Show Call Stack", "Ctrl+Alt+C", () => vm.ShowCallStackCommand.Execute(null));
-        AddCommand("Debug", "Show Variables", "Ctrl+Alt+V", () => vm.ShowVariablesCommand.Execute(null));
-        AddCommand("Debug", "Show Watch", "Ctrl+Alt+W", () => vm.ShowWatchCommand.Execute(null));
-        AddCommand("Debug", "Show Immediate Window", "Ctrl+Alt+I", () => vm.ShowImmediateWindowCommand.Execute(null));
+        AddCommand("Debug", "Show Breakpoints", KeyFor("ShowBreakpointsCommand"), () => vm.ShowBreakpointsCommand.Execute(null));
+        AddCommand("Debug", "Show Call Stack", KeyFor("ShowCallStackCommand"), () => vm.ShowCallStackCommand.Execute(null));
+        AddCommand("Debug", "Show Variables", KeyFor("ShowVariablesCommand"), () => vm.ShowVariablesCommand.Execute(null));
+        AddCommand("Debug", "Show Watch", KeyFor("ShowWatchCommand"), () => vm.ShowWatchCommand.Execute(null));
+        AddCommand("Debug", "Show Immediate Window", KeyFor("ShowImmediateWindowCommand"), () => vm.ShowImmediateWindowCommand.Execute(null));
 
         // --- Bookmarks ---
-        AddCommand("Bookmarks", "Toggle Bookmark", "Ctrl+K", () => vm.ToggleBookmarkCommand.Execute(null));
-        AddCommand("Bookmarks", "Next Bookmark", "F2", () => vm.NextBookmarkCommand.Execute(null));
-        AddCommand("Bookmarks", "Previous Bookmark", "Shift+F2", () => vm.PreviousBookmarkCommand.Execute(null));
-        AddCommand("Bookmarks", "Clear All Bookmarks", null, () => vm.ClearAllBookmarksCommand.Execute(null));
+        AddCommand("Bookmarks", "Toggle Bookmark", KeyFor("ToggleBookmarkCommand"), () => vm.ToggleBookmarkCommand.Execute(null));
+        AddCommand("Bookmarks", "Next Bookmark", KeyFor("NextBookmarkCommand"), () => vm.NextBookmarkCommand.Execute(null));
+        AddCommand("Bookmarks", "Previous Bookmark", KeyFor("PreviousBookmarkCommand"), () => vm.PreviousBookmarkCommand.Execute(null));
+        AddCommand("Bookmarks", "Clear All Bookmarks", KeyFor("ClearAllBookmarksCommand"), () => vm.ClearAllBookmarksCommand.Execute(null));
 
         // --- Git / Source Control ---
-        AddCommand("Git", "Show Source Control", null, () => vm.ShowSourceControlCommand.Execute(null));
+        AddCommand("Git", "Show Source Control", KeyFor("ShowSourceControlCommand"), () => vm.ShowSourceControlCommand.Execute(null));
         AddCommand("Git", "Commit", null, () => vm.GitChanges?.CommitCommand.Execute(null));
         AddCommand("Git", "Pull", null, () => vm.GitChanges?.PullCommand.Execute(null));
         AddCommand("Git", "Push", null, () => vm.GitChanges?.PushCommand.Execute(null));
@@ -412,32 +413,32 @@ public partial class CommandPaletteViewModel : ViewModelBase
         AddCommand("Git", "Initialize Repository", null, () => vm.GitChanges?.InitRepositoryCommand.Execute(null));
 
         // --- Terminal ---
-        AddCommand("Terminal", "New Terminal", null, () => vm.CreateNewTerminalCommand.Execute(null));
-        AddCommand("Terminal", "Split Terminal", null, () => vm.SplitTerminalCommand.Execute(null));
-        AddCommand("Terminal", "Configure Default Shell...", null, () => vm.ConfigureDefaultShellCommand.Execute(null));
+        AddCommand("Terminal", "New Terminal", KeyFor("CreateNewTerminalCommand"), () => vm.CreateNewTerminalCommand.Execute(null));
+        AddCommand("Terminal", "Split Terminal", KeyFor("SplitTerminalCommand"), () => vm.SplitTerminalCommand.Execute(null));
+        AddCommand("Terminal", "Configure Default Shell...", KeyFor("ConfigureDefaultShellCommand"), () => vm.ConfigureDefaultShellCommand.Execute(null));
 
         // --- Tasks ---
-        AddCommand("Tasks", "Run Task...", null, () => vm.RunTaskCommand.Execute(null));
-        AddCommand("Tasks", "Run Build Task...", null, () => vm.RunBuildTaskCommand.Execute(null));
-        AddCommand("Tasks", "Run Test Task...", null, () => vm.RunTestTaskCommand.Execute(null));
-        AddCommand("Tasks", "Configure Tasks...", null, () => vm.ConfigureTasksCommand.Execute(null));
+        AddCommand("Tasks", "Run Task...", KeyFor("RunTaskCommand"), () => vm.RunTaskCommand.Execute(null));
+        AddCommand("Tasks", "Run Build Task...", KeyFor("RunBuildTaskCommand"), () => vm.RunBuildTaskCommand.Execute(null));
+        AddCommand("Tasks", "Run Test Task...", KeyFor("RunTestTaskCommand"), () => vm.RunTestTaskCommand.Execute(null));
+        AddCommand("Tasks", "Configure Tasks...", KeyFor("ConfigureTasksCommand"), () => vm.ConfigureTasksCommand.Execute(null));
 
         // --- Preferences ---
-        AddCommand("Preferences", "Settings...", null, () => vm.SettingsCommand.Execute(null));
-        AddCommand("Preferences", "Open Settings (JSON)...", null, () => vm.OpenSettingsCommand.Execute(null));
-        AddCommand("Preferences", "Color Theme...", null, () => vm.OpenColorThemeCommand.Execute(null));
-        AddCommand("Preferences", "IDE Style...", null, () => vm.OpenIdeStyleCommand.Execute(null));
+        AddCommand("Preferences", "Settings...", KeyFor("SettingsCommand"), () => vm.SettingsCommand.Execute(null));
+        AddCommand("Preferences", "Open Settings (JSON)...", KeyFor("OpenSettingsCommand"), () => vm.OpenSettingsCommand.Execute(null));
+        AddCommand("Preferences", "Color Theme...", KeyFor("OpenColorThemeCommand"), () => vm.OpenColorThemeCommand.Execute(null));
+        AddCommand("Preferences", "IDE Style...", KeyFor("OpenIdeStyleCommand"), () => vm.OpenIdeStyleCommand.Execute(null));
         // "File Icon Theme..." removed (D3) — the underlying picker was a no-op stub.
-        AddCommand("Preferences", "Keyboard Shortcuts...", null, () => vm.ShowKeyboardShortcutsCommand.Execute(null));
+        AddCommand("Preferences", "Keyboard Shortcuts...", KeyFor("ShowKeyboardShortcutsCommand"), () => vm.ShowKeyboardShortcutsCommand.Execute(null));
 
         // --- Help ---
-        AddCommand("Help", "Welcome", null, () => vm.ShowWelcomeCommand.Execute(null));
-        AddCommand("Help", "Documentation", null, () => vm.ShowDocumentationCommand.Execute(null));
-        AddCommand("Help", "Release Notes", null, () => vm.ShowReleaseNotesCommand.Execute(null));
-        AddCommand("Help", "Report Issue", null, () => vm.ReportIssueCommand.Execute(null));
-        AddCommand("Help", "View License", null, () => vm.ViewLicenseCommand.Execute(null));
-        AddCommand("Help", "Check for Updates", null, () => vm.CheckForUpdatesCommand.Execute(null));
-        AddCommand("Help", "About", null, () => vm.ShowAboutCommand.Execute(null));
+        AddCommand("Help", "Welcome", KeyFor("ShowWelcomeCommand"), () => vm.ShowWelcomeCommand.Execute(null));
+        AddCommand("Help", "Documentation", KeyFor("ShowDocumentationCommand"), () => vm.ShowDocumentationCommand.Execute(null));
+        AddCommand("Help", "Release Notes", KeyFor("ShowReleaseNotesCommand"), () => vm.ShowReleaseNotesCommand.Execute(null));
+        AddCommand("Help", "Report Issue", KeyFor("ReportIssueCommand"), () => vm.ReportIssueCommand.Execute(null));
+        AddCommand("Help", "View License", KeyFor("ViewLicenseCommand"), () => vm.ViewLicenseCommand.Execute(null));
+        AddCommand("Help", "Check for Updates", KeyFor("CheckForUpdatesCommand"), () => vm.CheckForUpdatesCommand.Execute(null));
+        AddCommand("Help", "About", KeyFor("ShowAboutCommand"), () => vm.ShowAboutCommand.Execute(null));
     }
 
     /// <summary>
@@ -541,6 +542,18 @@ public partial class CommandPaletteViewModel : ViewModelBase
     /// Sets the path of the currently active document for symbol search.
     /// </summary>
     public string? ActiveDocumentPath { get; set; }
+
+    /// <summary>
+    /// The key a command answers to in the keymap the main window is using (plan Phase 6): read from the one table the
+    /// window builds its keys from, so the palette cannot name a key that does nothing. Null when the command has none.
+    /// </summary>
+    private string? KeyFor(string commandName, object? parameter = null)
+    {
+        var keymap = _mainVm?.ActiveKeymap ?? KeymapKind.VSCode;
+        var row = Keymaps.Table.FirstOrDefault(r => r.CommandName == commandName && r.Parameter == parameter?.ToString());
+        var keys = row == null ? "" : KeymapDisplay.Keys(row.KeysFor(keymap));
+        return keys.Length > 0 ? keys : null;
+    }
 
     private void AddCommand(string category, string name, string? shortcut, Action execute)
     {

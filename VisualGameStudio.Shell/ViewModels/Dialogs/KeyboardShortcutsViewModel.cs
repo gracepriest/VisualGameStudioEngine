@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using VisualGameStudio.Shell.Services;
 using VisualGameStudio.Core.Abstractions.ViewModels;
 
 namespace VisualGameStudio.Shell.ViewModels.Dialogs;
@@ -43,19 +44,17 @@ public partial class KeyboardShortcutsViewModel : ViewModelBase
     public Action? CloseDialog { get; set; }
 
     /// <summary>
-    /// Populates the keybinding list from <see cref="KeyboardShortcutRegistry"/> — whose global
-    /// entries mirror <c>MainWindow.axaml</c>'s real <c>Window.KeyBindings</c> (cross-validated by a
-    /// unit test). The <paramref name="mainVm"/> parameter is retained for call-site compatibility;
-    /// the list no longer depends on it.
+    /// Populates the keybinding list for the keymap the main window is using: the same table row by row
+    /// that the window's bindings were built from (plan Task 6.1), so the list cannot name a key that does nothing.
     /// </summary>
-    public void LoadFromCommandPalette(MainWindowViewModel mainVm) => LoadShortcuts();
+    public void LoadFromCommandPalette(MainWindowViewModel mainVm) => LoadShortcuts(mainVm.ActiveKeymap);
 
-    /// <summary>Rebuilds the entry list from the shared shortcut registry.</summary>
-    public void LoadShortcuts()
+    /// <summary>Rebuilds the entry list from the shared shortcut table, for <paramref name="keymap"/>.</summary>
+    public void LoadShortcuts(KeymapKind keymap = KeymapKind.VSCode)
     {
         _allEntries.Clear();
 
-        foreach (var s in KeyboardShortcutRegistry.All)
+        foreach (var s in KeyboardShortcutRegistry.For(keymap))
         {
             _allEntries.Add(new KeybindingEntry
             {
