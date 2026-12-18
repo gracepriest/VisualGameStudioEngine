@@ -26,6 +26,14 @@ public enum StartupEditorMode
     NewProjectDialog
 }
 
+/// <summary>View ▸ Editor Layout's arrangements of editor groups (plan Task 5.3).</summary>
+public enum EditorGroupLayout
+{
+    Single,
+    TwoColumns,
+    Grid
+}
+
 public class DockFactory : Factory
 {
     public event EventHandler<string>? DocumentClosed;
@@ -169,6 +177,8 @@ public class DockFactory : Factory
         // takes precedence. WelcomePage seeds the Start Page here; None / NewUntitledFile start with an
         // empty document dock (MainWindowViewModel materializes the untitled file after InitLayout).
         var startupMode = ResolveStartupEditorMode(_settingsService);
+        ForgetHiddenRegions(); // a new tree shows both regions
+        _activeGroup = null;
 
         // Every tool is made by the one factory map; the preset says which ones each region starts with and in what
         // order (plan Task 4.2). Modern's preset is pinned to today's tree by LayoutPresetTests.
@@ -375,6 +385,7 @@ public class DockFactory : Factory
     /// <returns>True if the bottom panel is now maximized, false if restored.</returns>
     public bool ToggleBottomPanelMaximize()
     {
+        ShowPanel(); // maximizing a hidden panel shows it first
         if (_leftDock == null || _documentDock == null || _bottomDock == null || _mainArea == null)
             return false;
 
@@ -382,25 +393,40 @@ public class DockFactory : Factory
         {
             // Restore saved proportions
             _leftDock.Proportion = _savedLeftProportion;
-            _documentDock.Proportion = _savedDocumentProportion;
+            if (_savedDocumentArea != null) _savedDocumentArea.Proportion = _savedDocumentProportion;
             _bottomDock.Proportion = _savedBottomProportion;
             _isBottomPanelMaximized = false;
         }
         else
         {
+            // With editor groups the main group sits inside a split: the documents' share of MainArea is that split's.
+            _savedDocumentArea = DocumentArea();
+
             // Save current proportions
             _savedLeftProportion = _leftDock.Proportion;
-            _savedDocumentProportion = _documentDock.Proportion;
+            _savedDocumentProportion = _savedDocumentArea.Proportion;
             _savedBottomProportion = _bottomDock.Proportion;
 
             // Maximize: collapse sidebar and documents, expand bottom panel
             _leftDock.Proportion = 0.001;
-            _documentDock.Proportion = 0.001;
+            _savedDocumentArea.Proportion = 0.001;
             _bottomDock.Proportion = 0.998;
             _isBottomPanelMaximized = true;
         }
 
         return _isBottomPanelMaximized;
+    }
+
+    private IDock? _savedDocumentArea;
+
+    /// <summary>The child of MainArea that holds the editor groups: the main group itself, or the split it is in.</summary>
+    private IDock DocumentArea()
+    {
+        for (IDockable? d = _documentDock; d != null; d = d.Owner)
+        {
+            if (d.Owner == _mainArea && d is IDock area) return area;
+        }
+        return _documentDock!;
     }
 
     /// <summary>
@@ -417,6 +443,141 @@ public class DockFactory : Factory
         {
             ToggleBottomPanelMaximize();
         }
+    }
+
+    /// <summary>
+    /// A region taken out of the tree by a toggle (plan Task 5.1). The SAME dock object is kept, so it comes back with
+    /// its windows, its active tab and its size; <see cref="WasFirst"/> says which side of its parent it was on.
+    /// </summary>
+    private sealed record HiddenRegion(ProportionalDock Region, bool WasFirst);
+
+    private HiddenRegion? _hiddenSideBar;
+    private HiddenRegion? _hiddenPanel;
+
+    /// <summary>Raised when the side bar or the panel is hidden or shown, by a toggle, by opening a window in it, or by a new arrangement.</summary>
+    public event EventHandler? RegionVisibilityChanged;
+
+    private void ForgetHiddenRegions()
+    {
+        if (_hiddenSideBar == null && _hiddenPanel == null) return;
+        _hiddenSideBar = _hiddenPanel = null;
+        RegionVisibilityChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>False while View ▸ Side Bar has the side bar put away.</summary>
+    public bool IsSideBarVisible => _hiddenSideBar == null;
+
+    /// <summary>False while View ▸ Panel has the bottom panel put away.</summary>
+    public bool IsPanelVisible => _hiddenPanel == null;
+
+    /// <summary>Hides the side bar, or brings it back as it was. Returns whether it is now shown.</summary>
+    public bool ToggleSideBar()
+    {
+        if (_hiddenSideBar != null)
+        {
+            ShowSideBar();
+            return true;
+        }
+
+        _hiddenSideBar = Hide("LeftDock");
+        if (_hiddenSideBar != null) RegionVisibilityChanged?.Invoke(this, EventArgs.Empty);
+        return _hiddenSideBar == null;
+    }
+
+    /// <summary>Hides the bottom panel, debug windows and all, or brings it back as it was. Returns whether it is now shown.</summary>
+    public bool TogglePanel()
+    {
+        if (_hiddenPanel != null)
+        {
+            ShowPanel();
+            return true;
+        }
+
+        _hiddenPanel = Hide("BottomDock");
+        if (_hiddenPanel != null) RegionVisibilityChanged?.Invoke(this, EventArgs.Empty);
+        return _hiddenPanel == null;
+    }
+
+    private HiddenRegion? Hide(string regionId)
+    {
+        if (_rootDock == null) return null;
+        RestoreBottomPanelIfMaximized(); // maximize keeps sizes for the regions; it must not keep a hidden one's
+
+        if (FindDockableWithParent(_rootDock, regionId, null) is not (ProportionalDock region, IDock { VisibleDockables: { } siblings } parent))
+            return null; // the user has already closed everything in it: nothing to hide
+
+        var wasFirst = siblings.IndexOf(region) == 0;
+        RemoveDockable(region, collapse: false);
+        RemoveStraySplitters(parent);
+        return new HiddenRegion(region, wasFirst);
+    }
+
+    private void ShowSideBar()
+    {
+        if (_hiddenSideBar is not { } hidden) return;
+        _hiddenSideBar = null;
+        PutBack(hidden, RootLayout());
+        _leftDock = hidden.Region;
+        RegionVisibilityChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void ShowPanel()
+    {
+        if (_hiddenPanel is not { } hidden) return;
+        _hiddenPanel = null;
+        PutBack(hidden, EnsureMainArea());
+        _bottomDock = hidden.Region;
+        RegionVisibilityChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void PutBack(HiddenRegion hidden, ProportionalDock parent)
+    {
+        if (hidden.WasFirst && parent.VisibleDockables is { Count: > 0 })
+        {
+            InsertDockable(parent, hidden.Region, 0);
+            InsertDockable(parent, new ProportionalDockSplitter(), 1);
+        }
+        else
+        {
+            if (parent.VisibleDockables is { Count: > 0 })
+                AddDockable(parent, new ProportionalDockSplitter());
+            AddDockable(parent, hidden.Region);
+        }
+    }
+
+    /// <summary>A splitter belongs between two docks: one left at either end, or beside another, goes.</summary>
+    private void RemoveStraySplitters(IDock parent)
+    {
+        if (parent.VisibleDockables is not { } children) return;
+        for (var i = children.Count - 1; i >= 0; i--)
+        {
+            if (children[i] is not IProportionalDockSplitter) continue;
+            var atAnEnd = i == 0 || i == children.Count - 1;
+            var besideAnother = i > 0 && children[i - 1] is IProportionalDockSplitter;
+            if (atAnEnd || besideAnother) RemoveDockable(children[i], collapse: false);
+        }
+    }
+
+    /// <summary>
+    /// Opening a window that lives in a hidden region shows the region, as VS Code does. Without it the reopen helpers
+    /// would find no region and build a second one beside the hidden one.
+    /// </summary>
+    private void RevealRegionFor(string toolId)
+    {
+        var openNow = _rootDock != null && FindDockableById(_rootDock, toolId) != null;
+        var homeIsLeft = Preset.HomeOf(toolId) == "LeftTools";
+
+        if (_hiddenSideBar != null && (FindDockableById(_hiddenSideBar.Region, toolId) != null || (!openNow && homeIsLeft)))
+            ShowSideBar();
+        if (_hiddenPanel != null && (FindDockableById(_hiddenPanel.Region, toolId) != null || (!openNow && !homeIsLeft)))
+            ShowPanel();
+    }
+
+    /// <summary>The hidden regions, so a search for a window can look in them too.</summary>
+    private IEnumerable<IDockable> HiddenRegions()
+    {
+        if (_hiddenSideBar != null) yield return _hiddenSideBar.Region;
+        if (_hiddenPanel != null) yield return _hiddenPanel.Region;
     }
 
     /// <summary>
@@ -520,11 +681,326 @@ public class DockFactory : Factory
         }
 
         base.CloseDockable(dockable);
+        TidyGroups();
+    }
+
+    // ── Editor groups (plan Phase 5, Task 5.2) ──────────────────────────────────────────────────────────────────────
+    // ⛔ Every question about documents is answered from the TREE: a tab dragged into a second group, or into a floating
+    // window, is as much an open document as one in the main group. _documentDock is only "the group that never closes".
+
+    private IDocumentDock? _activeGroup;
+    private bool _arranging;
+    private bool _tidying;
+
+    /// <summary>Every editor group, the main window's first (in tree order), then the floating windows'.</summary>
+    public IReadOnlyList<IDocumentDock> DocumentGroups()
+    {
+        var groups = new List<IDocumentDock>();
+        if (_rootDock == null) return groups;
+
+        Collect(_rootDock);
+        foreach (var window in _rootDock.Windows ?? Enumerable.Empty<IDockWindow>())
+        {
+            if (window.Layout != null) Collect(window.Layout);
+        }
+        return groups;
+
+        void Collect(IDockable dockable)
+        {
+            if (dockable is IDocumentDock group) groups.Add(group);
+            else if (dockable is IDock { VisibleDockables: { } children })
+                foreach (var child in children) Collect(child);
+        }
+    }
+
+    /// <summary>The group last focused, while it is still open; otherwise the main one. New files open here.</summary>
+    public IDocumentDock? ActiveGroup
+    {
+        get
+        {
+            var groups = DocumentGroups();
+            if (_activeGroup != null && groups.Contains(_activeGroup)) return _activeGroup;
+            // The main group, if it is still in the tree; never a detached dock no one can see.
+            return _documentDock != null && groups.Contains(_documentDock) ? _documentDock : groups.FirstOrDefault() ?? _documentDock;
+        }
+    }
+
+    /// <summary>
+    /// ⚠ Floating a tab copies its group's id onto the new window's group, so a file floated out of the main group sits in
+    /// a second "DocumentDock" (measured). Only the main group may carry that id: a session would put the floated file
+    /// back in the main group, and the heir rule in <see cref="TidyGroups"/> could not tell the two apart.
+    /// </summary>
+    private void GiveEveryGroupItsOwnId()
+    {
+        var seen = new HashSet<string>();
+        if (_documentDock?.Id is { Length: > 0 } mainId && DocumentGroups().Contains(_documentDock)) seen.Add(mainId);
+        foreach (var group in DocumentGroups())
+        {
+            if (ReferenceEquals(group, _documentDock)) continue;
+            if (string.IsNullOrEmpty(group.Id) || !seen.Add(group.Id))
+            {
+                group.Id = $"DocumentGroup-{Guid.NewGuid():N}"[..22];
+                seen.Add(group.Id);
+            }
+        }
+    }
+
+    public override void OnWindowAdded(IDockWindow? window)
+    {
+        base.OnWindowAdded(window);
+        GiveEveryGroupItsOwnId();
+    }
+
+    private bool InMainWindow(IDockable dockable)
+    {
+        for (IDockable? d = dockable; d != null; d = d.Owner)
+        {
+            if (ReferenceEquals(d, _rootDock)) return true;
+        }
+        return false;
+    }
+
+    private IEnumerable<IDockable> AllDocumentTabs() =>
+        DocumentGroups().SelectMany(g => g.VisibleDockables ?? Enumerable.Empty<IDockable>());
+
+    /// <summary>A group made by a drag or a Move command gets an id of its own; Dock leaves it empty.</summary>
+    public override IDocumentDock CreateDocumentDock()
+    {
+        var group = base.CreateDocumentDock();
+        if (string.IsNullOrEmpty(group.Id)) group.Id = $"DocumentGroup-{Guid.NewGuid():N}"[..22];
+        group.CanCreateDocument = false;
+        return group;
+    }
+
+    public override void OnFocusedDockableChanged(IDockable? dockable)
+    {
+        NoteGroup(dockable);
+        base.OnFocusedDockableChanged(dockable);
+    }
+
+    public override void OnActiveDockableChanged(IDockable? dockable)
+    {
+        NoteGroup(dockable);
+        base.OnActiveDockableChanged(dockable);
+    }
+
+    /// <summary>A tool taking focus leaves the last document group active, as VS Code does.</summary>
+    private void NoteGroup(IDockable? dockable)
+    {
+        if ((dockable as IDocumentDock ?? dockable?.Owner as IDocumentDock) is { } group) _activeGroup = group;
+    }
+
+    public override void OnDockableMoved(IDockable? dockable)
+    {
+        base.OnDockableMoved(dockable);
+        TidyGroupsSoon();
+    }
+
+    public override void OnDockableRemoved(IDockable? dockable)
+    {
+        base.OnDockableRemoved(dockable);
+        TidyGroupsSoon();
+    }
+
+    /// <summary>
+    /// After a drag, once Dock has finished re-shaping the tree: never in the middle of its own move, where a group can
+    /// be briefly out of the tree or briefly empty.
+    /// </summary>
+    private void TidyGroupsSoon()
+    {
+        if (_arranging || _tidying) return;
+        Avalonia.Threading.Dispatcher.UIThread.Post(TidyGroups, Avalonia.Threading.DispatcherPriority.Background);
+    }
+
+    /// <summary>
+    /// An emptied group closes, unless it is the only one (spec §5.6). Dock already closes an emptied extra group; the
+    /// main group cannot close itself, so when it empties while another group has files, that group takes over its id and
+    /// becomes the one that never closes. A restored group whose files are gone closes too.
+    /// </summary>
+    public void TidyGroups()
+    {
+        if (_arranging || _tidying || _holdingGroups > 0) return;
+        _tidying = true;
+        try
+        {
+            GiveEveryGroupItsOwnId();
+            var groups = DocumentGroups();
+            if (groups.Count < 2) return;
+
+            var empty = groups.Where(g => g.VisibleDockables is not { Count: > 0 }).ToList();
+            var keep = groups.Except(empty).ToList();
+            if (empty.Count == 0) return;
+            if (keep.Count == 0)
+            {
+                // Nothing has files: the main group stays, as it does when there is only one.
+                var stay = _documentDock != null && empty.Contains(_documentDock) ? _documentDock : empty[0];
+                empty.Remove(stay);
+                keep.Add(stay);
+            }
+
+            if (_documentDock == null || empty.Contains(_documentDock))
+            {
+                // ⛔ Only a group in the MAIN window may inherit: a floating window can close, and the main window must
+                // always keep an editor area (EnsureMainArea and the panel rely on DocumentDock living there). With every
+                // file in floating windows, the main group stays, empty.
+                var mainTree = groups.Where(InMainWindow).ToHashSet();
+                var heir = keep.FirstOrDefault(g => mainTree.Contains(g));
+                if (heir == null)
+                {
+                    if (_documentDock != null) empty.Remove(_documentDock);
+                }
+                else
+                {
+                    if (_documentDock != null) _documentDock.Id = "";
+                    heir.Id = "DocumentDock";
+                    heir.IsCollapsable = false;
+                    _documentDock = heir as DocumentDock ?? _documentDock;
+                }
+            }
+
+            foreach (var group in empty)
+            {
+                if (group.Owner is IDock owner)
+                {
+                    RemoveDockable(group, collapse: true);
+                    RemoveStraySplitters(owner);
+                }
+            }
+        }
+        finally
+        {
+            _tidying = false;
+        }
+    }
+
+    // ── Move and split (plan Task 5.3) ──
+
+    /// <summary>
+    /// Moves <paramref name="document"/> into a new group on <paramref name="side"/> of the group it is in (VS Code's Move
+    /// Editor into Right/Below Group). False, and nothing moves, when it is the only tab there: the old group would close
+    /// and leave the file where it was.
+    /// </summary>
+    public bool MoveToNewGroup(CodeEditorDocumentViewModel document, DockOperation side)
+    {
+        var tab = AllDocumentTabs().OfType<CodeEditorDocument>().FirstOrDefault(d => d.ViewModel == document);
+        if (tab?.Owner is not IDocumentDock from || from.VisibleDockables is not { Count: > 1 }) return false;
+
+        MoveIntoNewGroup(tab, from, side);
+        return true;
+    }
+
+    /// <summary>What Dock does for a tab dropped on a group's edge: a new group beside <paramref name="beside"/>, holding the tab.</summary>
+    private IDocumentDock MoveIntoNewGroup(IDockable tab, IDock beside, DockOperation side)
+    {
+        var group = CreateDocumentDock();
+        group.VisibleDockables = CreateList<IDockable>();
+        group.Factory = this;
+        if (tab.Owner is IDock from) MoveDockable(from, group, tab, null);
+        SplitToDock(beside, group, side);
+        SetActiveDockable(tab);
+        SetFocusedDockable(group, tab);
+        _activeGroup = group;
+        return group;
+    }
+
+    /// <summary>
+    /// View ▸ Editor Layout. Single puts every file back in one group. Two Columns and Grid start from that and move files
+    /// out: there are no empty groups here, so a grid holds as many groups as there are files to put in them, up to four.
+    /// </summary>
+    public void ArrangeEditorGroups(EditorGroupLayout layout)
+    {
+        var active = ActiveGroup?.ActiveDockable;
+
+        // Everything back into the main group, in group order.
+        var main = _documentDock;
+        if (main == null) return;
+        foreach (var group in DocumentGroups().Where(g => g != main).ToList())
+        {
+            foreach (var tab in group.VisibleDockables!.ToList())
+            {
+                MoveDockable(group, main, tab, null);
+            }
+        }
+        TidyGroups();
+
+        var tabs = main.VisibleDockables?.Where(t => t is CodeEditorDocument or WebViewDocument or WelcomeDocument).ToList() ?? new();
+        switch (layout)
+        {
+            case EditorGroupLayout.TwoColumns when tabs.Count > 1:
+                var moved = active != null && tabs.Contains(active) ? active : tabs[^1];
+                MoveIntoNewGroup(moved, main, DockOperation.Right);
+                break;
+
+            case EditorGroupLayout.Grid when tabs.Count > 1:
+                // The main group keeps the first file (top left); the next three fill top right, bottom left, bottom right.
+                var topRight = MoveIntoNewGroup(tabs[1], main, DockOperation.Right);
+                if (tabs.Count > 2) MoveIntoNewGroup(tabs[2], main, DockOperation.Bottom);
+                if (tabs.Count > 3) MoveIntoNewGroup(tabs[3], topRight, DockOperation.Bottom);
+                break;
+        }
+
+        if (active?.Owner is IDock owner)
+        {
+            SetActiveDockable(active);
+            SetFocusedDockable(owner, active);
+            _activeGroup = owner as IDocumentDock;
+        }
+    }
+
+    /// <summary>Focus First/Second/Third Editor Group: the groups in tree order. False when there is no such group.</summary>
+    public bool FocusGroupAt(int index)
+    {
+        var groups = DocumentGroups();
+        if (index < 0 || index >= groups.Count) return false;
+
+        var group = groups[index];
+        _activeGroup = group;
+        if (group.ActiveDockable is { } tab)
+        {
+            SetActiveDockable(tab);
+            SetFocusedDockable(group, tab);
+        }
+        return true;
+    }
+
+    private int _holdingGroups;
+
+    /// <summary>
+    /// Keeps empty groups open until disposed, then tidies once. A session restore builds its groups empty and fills them
+    /// file by file across awaits; a tidy in between (one queued by a drag, say) would close them before their files came.
+    /// </summary>
+    public IDisposable KeepEmptyGroups()
+    {
+        _holdingGroups++;
+        return new Release(this);
+    }
+
+    private sealed class Release(DockFactory factory) : IDisposable
+    {
+        private bool _done;
+
+        public void Dispose()
+        {
+            if (_done) return;
+            _done = true;
+            factory._holdingGroups--;
+            factory.TidyGroups();
+        }
+    }
+
+    /// <summary>The id of the group <paramref name="document"/> is in, for session restore; null when it is not open.</summary>
+    public string? GroupIdOf(CodeEditorDocumentViewModel document) =>
+        AllDocumentTabs().OfType<CodeEditorDocument>().FirstOrDefault(d => d.ViewModel == document)?.Owner?.Id;
+
+    /// <summary>Makes the group with <paramref name="groupId"/> the active one, so the next file opens there. Unknown ids are ignored.</summary>
+    public void FocusGroup(string? groupId)
+    {
+        if (groupId != null && DocumentGroups().FirstOrDefault(g => g.Id == groupId) is { } group) _activeGroup = group;
     }
 
     public void AddDocument(CodeEditorDocumentViewModel document)
     {
-        if (_documentDock == null) return;
+        if (ActiveGroup is not { } group) return;
 
         var editorDocument = new CodeEditorDocument
         {
@@ -533,23 +1009,21 @@ public class DockFactory : Factory
             ViewModel = document
         };
 
-        AddDockable(_documentDock, editorDocument);
+        AddDockable(group, editorDocument);
         SetActiveDockable(editorDocument);
-        SetFocusedDockable(_documentDock, editorDocument);
+        SetFocusedDockable(group, editorDocument);
     }
 
     public void ActivateDocument(CodeEditorDocumentViewModel document)
     {
-        if (_documentDock?.VisibleDockables == null) return;
-
-        var existingDoc = _documentDock.VisibleDockables
+        var existingDoc = AllDocumentTabs()
             .OfType<CodeEditorDocument>()
             .FirstOrDefault(d => d.ViewModel == document);
 
-        if (existingDoc != null)
+        if (existingDoc?.Owner is IDock group)
         {
             SetActiveDockable(existingDoc);
-            SetFocusedDockable(_documentDock, existingDoc);
+            SetFocusedDockable(group, existingDoc);
         }
     }
 
@@ -559,25 +1033,22 @@ public class DockFactory : Factory
     /// </summary>
     public void ShowWelcomeDocument()
     {
-        if (_documentDock == null) return;
-
-        var welcome = _documentDock.VisibleDockables?
-            .OfType<WelcomeDocument>()
-            .FirstOrDefault();
+        var welcome = AllDocumentTabs().OfType<WelcomeDocument>().FirstOrDefault();
 
         if (welcome == null)
         {
+            if (ActiveGroup is not { } group) return;
             welcome = new WelcomeDocument { Id = "Welcome", Title = "Start Page" };
-            AddDockable(_documentDock, welcome);
+            AddDockable(group, welcome);
         }
 
         SetActiveDockable(welcome);
-        SetFocusedDockable(_documentDock, welcome);
+        if (welcome.Owner is IDock owner) SetFocusedDockable(owner, welcome);
     }
 
     public void AddWebViewDocument(WebViewDocumentViewModel viewModel)
     {
-        if (_documentDock == null) return;
+        if (ActiveGroup is not { } group) return;
 
         var webViewDocument = new WebViewDocument
         {
@@ -586,48 +1057,46 @@ public class DockFactory : Factory
             ViewModel = viewModel
         };
 
-        AddDockable(_documentDock, webViewDocument);
+        AddDockable(group, webViewDocument);
         SetActiveDockable(webViewDocument);
-        SetFocusedDockable(_documentDock, webViewDocument);
+        SetFocusedDockable(group, webViewDocument);
     }
 
     public void ActivateWebViewDocument(WebViewDocumentViewModel viewModel)
     {
-        if (_documentDock?.VisibleDockables == null) return;
-
-        var existingDoc = _documentDock.VisibleDockables
+        var existingDoc = AllDocumentTabs()
             .OfType<WebViewDocument>()
             .FirstOrDefault(d => d.ViewModel == viewModel);
 
-        if (existingDoc != null)
+        if (existingDoc?.Owner is IDock group)
         {
             SetActiveDockable(existingDoc);
-            SetFocusedDockable(_documentDock, existingDoc);
+            SetFocusedDockable(group, existingDoc);
         }
     }
 
     public object? GetActiveDocument()
     {
-        return (_documentDock?.ActiveDockable as CodeEditorDocument)?.ViewModel;
+        return (ActiveGroup?.ActiveDockable as CodeEditorDocument)?.ViewModel;
     }
 
     public void CloseActiveDocument()
     {
-        var activeDockable = _documentDock?.ActiveDockable;
+        var activeDockable = ActiveGroup?.ActiveDockable;
         if (activeDockable != null)
         {
             CloseDockable(activeDockable);
         }
     }
 
+    /// <summary>Every open editor, group by group in tree order, each group in tab order.</summary>
     public IEnumerable<object> GetAllDocuments()
     {
-        if (_documentDock?.VisibleDockables == null) return Enumerable.Empty<object>();
-
-        return _documentDock.VisibleDockables
+        return AllDocumentTabs()
             .OfType<CodeEditorDocument>()
             .Select(d => d.ViewModel)
-            .Where(vm => vm != null)!;
+            .Where(vm => vm != null)
+            .ToList()!;
     }
 
     /// <summary>
@@ -648,7 +1117,8 @@ public class DockFactory : Factory
         if (_rootDock == null) return;
         foreach (var id in Preset.DebugTools)
         {
-            var (tool, _) = FindDockableWithParent(_rootDock, id, null);
+            // A hidden panel still holds the debug windows it had (Task 5.1), and they close with the session too.
+            var tool = HiddenRegions().Prepend(_rootDock).Select(r => FindDockableById(r, id)).FirstOrDefault(t => t != null);
             if (tool != null)
                 CloseDockable(tool);
         }
@@ -664,6 +1134,7 @@ public class DockFactory : Factory
         // can recover from with View → Reset Layout; a throw here kills the whole app.
         try
         {
+            RevealRegionFor(toolId);
             var (tool, parent) = FindDockableWithParent(_rootDock, toolId, null);
 
             // If the tool isn't in the layout, the user closed it — recreate and re-dock it so the
@@ -941,7 +1412,24 @@ public class DockFactory : Factory
     /// it as a fresh start would.</param>
     public IRootDock ArrangeKeepingDocuments(Core.Models.DockNode? saved, bool keepStartPageAsItWas = true)
     {
-        var active = _documentDock?.ActiveDockable;
+        // ⚠ Every tab goes into the new arrangement's main group: editor groups are not carried across a style switch or a
+        // reset. Groups the saved arrangement had are emptied, and close once the tabs are in.
+        _arranging = true;
+        try
+        {
+            return ArrangeKeepingDocumentsCore(saved, keepStartPageAsItWas);
+        }
+        finally
+        {
+            _arranging = false;
+            _activeGroup = null;
+            TidyGroups();
+        }
+    }
+
+    private IRootDock ArrangeKeepingDocumentsCore(Core.Models.DockNode? saved, bool keepStartPageAsItWas)
+    {
+        var active = ActiveGroup?.ActiveDockable;
         var windows = _rootDock?.Windows?.ToList() ?? new List<IDockWindow>();
         var tabs = DocumentTabs(_rootDock, keepStartPageAsItWas)
             .Concat(windows.SelectMany(w => DocumentTabs(w.Layout, keepStartPageAsItWas))).Distinct().ToList();
@@ -1013,7 +1501,29 @@ public class DockFactory : Factory
     /// <summary>Captures the current layout tree as a serializable DTO (documents excluded).</summary>
     public Core.Models.DockNode? SerializeCurrentLayout()
     {
-        return new DockLayoutSerializer().Capture(_rootDock);
+        var serializer = new DockLayoutSerializer();
+        var node = serializer.Capture(_rootDock);
+        if (node == null) return null;
+
+        // ⛔ A hidden region is still the user's arrangement (Task 5.1): saved without it, the next start would lose its
+        // windows. It goes back into the saved tree where it came from; the live tree stays as it is.
+        if (_hiddenSideBar != null && node.Children.FirstOrDefault(c => c.Kind == Core.Models.DockNodeKind.Proportional) is { } rootLayout)
+            Splice(rootLayout, _hiddenSideBar);
+        if (_hiddenPanel != null && FindNode(node, "MainArea") is { } mainArea)
+            Splice(mainArea, _hiddenPanel);
+        return node;
+
+        void Splice(Core.Models.DockNode parent, HiddenRegion hidden)
+        {
+            if (serializer.CaptureDetached(hidden.Region) is not { } region) return;
+            var splitter = new Core.Models.DockNode { Kind = Core.Models.DockNodeKind.Splitter };
+            if (parent.Children.Count == 0) parent.Children.Add(region);
+            else if (hidden.WasFirst) parent.Children.InsertRange(0, new[] { region, splitter });
+            else parent.Children.AddRange(new[] { splitter, region });
+        }
+
+        static Core.Models.DockNode? FindNode(Core.Models.DockNode n, string id) =>
+            n.Id == id ? n : n.Children.Select(c => FindNode(c, id)).FirstOrDefault(f => f != null);
     }
 
     /// <summary>
@@ -1036,6 +1546,8 @@ public class DockFactory : Factory
         _mainArea = FindDockableById(root, "MainArea") as ProportionalDock;
         _bottomDock = FindDockableById(root, "BottomDock") as ProportionalDock;
         _isBottomPanelMaximized = false;
+        _activeGroup = null;
+        ForgetHiddenRegions();
 
         InitLayout(root);
         return root;

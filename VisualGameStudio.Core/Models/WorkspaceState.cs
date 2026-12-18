@@ -45,6 +45,12 @@ public class OpenDocumentState
     public string Path { get; set; } = "";
     public int CaretLine { get; set; } = 1;
     public int CaretColumn { get; set; } = 1;
+
+    /// <summary>
+    /// The editor group the file was in (the group's dock id), or null for the main one. Absent in older files, which
+    /// then open everything in the main group as they always did.
+    /// </summary>
+    public string? Group { get; set; }
 }
 
 /// <summary>

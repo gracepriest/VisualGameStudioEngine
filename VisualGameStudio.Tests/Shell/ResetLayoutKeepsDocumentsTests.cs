@@ -153,9 +153,11 @@ public class ResetLayoutKeepsDocumentsTests
         var floated = await _rig.OpenAsync(Source("B.bas"));
         MainWindowRig.Pump(window);
         Type(floated, "' not saved\n");
-        _rig.Dock.FloatDockable(Tab(floated));
+        var floatedTab = Tab(floated);
+        _rig.Dock.FloatDockable(floatedTab);
         MainWindowRig.Pump(window);
-        Assert.That(_rig.OpenTabs, Does.Not.Contain(floated), "precondition: B is in its own window");
+        // OpenTabs counts a floating window's files too (plan Task 5.2: Save All must see them), so ask the main group.
+        Assert.That(_rig.Dock.DocumentGroups()[0].VisibleDockables, Does.Not.Contain(floatedTab), "precondition: B is in its own window");
         var floating = (Window)_rig.Shell.Layout!.Windows!.Single().Host!;
         Assert.That(floating.IsVisible, Is.True, "precondition");
 

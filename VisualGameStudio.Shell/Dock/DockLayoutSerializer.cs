@@ -30,6 +30,9 @@ public class DockLayoutSerializer
         return root == null ? null : CaptureNode(root);
     }
 
+    /// <summary>Reads one dock that is not in the tree, such as a region the user has hidden, the same way.</summary>
+    public DockNode? CaptureDetached(IDockable dockable) => CaptureNode(dockable);
+
     private DockNode? CaptureNode(IDockable dockable)
     {
         var proportion = (dockable as IDock)?.Proportion ?? double.NaN;
@@ -134,7 +137,8 @@ public class DockLayoutSerializer
                     Proportion = ToProportion(node.Proportion),
                     VisibleDockables = new ObservableCollection<IDockable>(),
                     CanCreateDocument = false,
-                    IsCollapsable = false
+                    // Only the main group never closes; an extra editor group closes when emptied (spec §5.6).
+                    IsCollapsable = (node.Id ?? "DocumentDock") != "DocumentDock"
                 };
                 return documentDock;
 

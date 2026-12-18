@@ -894,8 +894,7 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private void ToggleSideBar()
     {
-        ShowSideBar = !ShowSideBar;
-        StatusText = ShowSideBar ? "Side bar visible" : "Side bar hidden";
+        StatusText = _dockFactory.ToggleSideBar() ? "Side bar visible" : "Side bar hidden";
     }
 
     [RelayCommand]
@@ -908,8 +907,7 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private void TogglePanel()
     {
-        ShowPanel = !ShowPanel;
-        StatusText = ShowPanel ? "Panel visible" : "Panel hidden";
+        StatusText = _dockFactory.TogglePanel() ? "Panel visible" : "Panel hidden";
     }
 
     /// <summary>
@@ -1002,52 +1000,197 @@ public partial class MainWindowViewModel : ViewModelBase
         StatusText = WordWrap ? "Word wrap enabled" : "Word wrap disabled";
     }
 
+    /// <summary>
+    /// Split Editor shows the SAME file twice through the split the editor already has (spec §5.6). ⚠ Not VS Code's
+    /// Ctrl+\, which makes a group: here a file is one document with one tab, and a tab cannot be in two groups. Pressed
+    /// again the same way, it closes the split.
+    /// </summary>
     [RelayCommand]
-    private void SplitEditorRight()
+    private void SplitEditorRight() => SplitActiveEditor(SplitOrientation.Vertical, "right");
+
+    [RelayCommand]
+    private void SplitEditorDown() => SplitActiveEditor(SplitOrientation.Horizontal, "down");
+
+    private void SplitActiveEditor(SplitOrientation orientation, string where)
     {
-        StatusText = "Split editor right";
-        ShowNotification("Editor split — use tabs to switch between split panes", "info");
+        if (_dockFactory.GetActiveDocument() is not CodeEditorDocumentViewModel doc)
+        {
+            StatusText = "Open a file to split it";
+            return;
+        }
+
+        if (doc.IsSplitView && doc.SplitOrientation == orientation)
+        {
+            doc.CloseSplitCommand.Execute(null);
+            StatusText = "Split closed";
+            return;
+        }
+
+        if (orientation == SplitOrientation.Vertical) doc.SplitVerticalCommand.Execute(null);
+        else doc.SplitHorizontalCommand.Execute(null);
+        StatusText = $"Editor split {where}";
     }
 
     [RelayCommand]
-    private void SplitEditorDown()
+    private void MoveEditorToRightGroup() => MoveActiveEditor(global::Dock.Model.Core.DockOperation.Right, "right");
+
+    [RelayCommand]
+    private void MoveEditorToBelowGroup() => MoveActiveEditor(global::Dock.Model.Core.DockOperation.Bottom, "below");
+
+    private void MoveActiveEditor(global::Dock.Model.Core.DockOperation side, string where)
     {
-        StatusText = "Split editor down";
+        if (_dockFactory.GetActiveDocument() is not CodeEditorDocumentViewModel doc)
+        {
+            StatusText = "Open a file to move it";
+            return;
+        }
+
+        StatusText = _dockFactory.MoveToNewGroup(doc, side)
+            ? $"Moved to a new group {where}"
+            : "It is the only file in its group";
     }
 
     [RelayCommand]
     private void SingleEditorLayout()
     {
-        StatusText = "Single editor layout";
+        _dockFactory.ArrangeEditorGroups(EditorGroupLayout.Single);
+        StatusText = "Single editor group";
     }
 
     [RelayCommand]
     private void TwoColumnsLayout()
     {
-        StatusText = "Two columns layout";
+        _dockFactory.ArrangeEditorGroups(EditorGroupLayout.TwoColumns);
+        StatusText = "Two columns";
     }
 
     [RelayCommand]
     private void GridLayout()
     {
-        StatusText = "Grid layout (2x2)";
+        _dockFactory.ArrangeEditorGroups(EditorGroupLayout.Grid);
+        StatusText = "Grid (2x2)";
+    }
+
+    /// <summary>Focus First/Second/Third Editor Group. The parameter is the group's number, from 1.</summary>
+    [RelayCommand]
+    private void FocusEditorGroup(string? number)
+    {
+        if (!int.TryParse(number, out var n) || !_dockFactory.FocusGroupAt(n - 1))
+        {
+            StatusText = $"There is no editor group {number}";
+            return;
+        }
+
+        FocusPanelRequested?.Invoke(this, "Editor");
     }
 
     #endregion
 
     #region Menu Commands — Go (additional)
 
-    [RelayCommand]
-    private void NavigateBack()
+    // Back and Forward (plan Phase 5, Task 5.4). The history is fed by RecordNavigationPoint: a file switch, and any
+    // caret move; the service keeps a move of five lines or fewer as the same place, so only a jump (Go to Definition,
+    // Go to Line, a click far away) becomes a new step.
+    private bool CanNavigateBack() => _navigationHistory.CanGoBack;
+
+    private bool CanNavigateForward() => _navigationHistory.CanGoForward;
+
+    [RelayCommand(CanExecute = nameof(CanNavigateBack))]
+    private Task NavigateBackAsync() => WalkHistoryAsync(back: true);
+
+    [RelayCommand(CanExecute = nameof(CanNavigateForward))]
+    private Task NavigateForwardAsync() => WalkHistoryAsync(back: false);
+
+    private bool _walkingHistory;
+
+    private async Task WalkHistoryAsync(bool back)
     {
-        // Navigation history: go back to previous caret position
-        StatusText = "Navigate back";
+        if (_walkingHistory) return;
+
+        // Where the user is now, first: not every arrival is recorded (closing a tab lands in another file without a
+        // switch), and Back from an unrecorded place would otherwise "go back" to where they already are.
+        if (_dockFactory.GetActiveDocument() is CodeEditorDocumentViewModel here) RecordNavigationPoint(here);
+
+        _walkingHistory = true;
+        try
+        {
+            while ((back ? _navigationHistory.GoBack() : _navigationHistory.GoForward()) is { } position)
+            {
+                // A step that is exactly where the user already is would make Back look like it did nothing.
+                if (_dockFactory.GetActiveDocument() is CodeEditorDocumentViewModel current
+                    && string.Equals(current.FilePath, position.FilePath, StringComparison.OrdinalIgnoreCase)
+                    && current.CaretLine == (position.Anchor is { IsDeleted: false } a ? a.Line : position.Line))
+                {
+                    continue;
+                }
+
+                if (await GoToHistoryPositionAsync(position)) return;
+
+                // Its file is gone: that step leads nowhere, so it is dropped and the walk goes on to the next one.
+                _navigationHistory.DropCurrent(walkingBack: back);
+            }
+
+            StatusText = back ? "Nothing to go back to" : "Nothing to go forward to";
+        }
+        finally
+        {
+            _walkingHistory = false;
+        }
     }
 
-    [RelayCommand]
-    private void NavigateForward()
+    private async Task<bool> GoToHistoryPositionAsync(Services.NavigationPosition position)
     {
-        StatusText = "Navigate forward";
+        if (!_openDocuments.TryGetValue(position.FilePath, out var document))
+        {
+            // A closed file opens again, if it is still there.
+            if (!File.Exists(position.FilePath)) return false;
+            await OpenFileAsync(position.FilePath);
+            if (!_openDocuments.TryGetValue(position.FilePath, out document)) return false;
+        }
+        else
+        {
+            _dockFactory.ActivateDocument(document);
+        }
+
+        // The anchor moved with the edits made since; a file closed since has no anchor (ForgetAnchors kept the line it
+        // had reached at the close).
+        var anchor = position.Anchor;
+        var line = anchor is { IsDeleted: false } ? anchor.Line : position.Line;
+        var column = anchor is { IsDeleted: false } ? anchor.Column : position.Column;
+        var lineCount = Math.Max(1, document.TextDocument.LineCount);
+        if (line > lineCount)
+        {
+            // The file got shorter: its last line, not a place past the end.
+            line = lineCount;
+            column = 1;
+        }
+
+        document.NavigateTo(Math.Max(1, line), Math.Max(1, column));
+        return true;
+    }
+
+    /// <summary>Where the caret is in <paramref name="document"/>, as a step in Back/Forward history.</summary>
+    private void RecordNavigationPoint(CodeEditorDocumentViewModel document)
+    {
+        if (_walkingHistory || _restoringLayout || string.IsNullOrEmpty(document.FilePath)) return;
+
+        AvaloniaEdit.Document.TextAnchor? anchor = null;
+        var text = document.TextDocument;
+        if (document.CaretLine >= 1 && document.CaretLine <= text.LineCount)
+        {
+            var line = text.GetLineByNumber(document.CaretLine);
+            anchor = text.CreateAnchor(line.Offset + Math.Clamp(document.CaretColumn - 1, 0, line.Length));
+            // Deleting the text around it leaves it where the text was, rather than nowhere.
+            anchor.SurviveDeletion = true;
+        }
+
+        _navigationHistory.RecordPosition(document.FilePath, document.CaretLine, document.CaretColumn, anchor);
+    }
+
+    private void OnNavigationHistoryChanged(object? sender, EventArgs e)
+    {
+        NavigateBackCommand.NotifyCanExecuteChanged();
+        NavigateForwardCommand.NotifyCanExecuteChanged();
     }
 
     [RelayCommand]

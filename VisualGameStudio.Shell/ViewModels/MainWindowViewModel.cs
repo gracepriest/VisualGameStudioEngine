@@ -249,17 +249,21 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private bool _showMenuBar = true;
 
-    /// <summary>Whether the side bar (solution explorer) is visible.</summary>
-    [ObservableProperty]
-    private bool _showSideBar = true;
+    /// <summary>Whether the side bar is shown. The dock factory owns it: opening a window in it shows it too.</summary>
+    public bool ShowSideBar => _dockFactory.IsSideBarVisible;
 
     /// <summary>Whether the status bar is visible.</summary>
     [ObservableProperty]
     private bool _showStatusBar = true;
 
-    /// <summary>Whether the bottom panel area is visible.</summary>
-    [ObservableProperty]
-    private bool _showPanel = true;
+    /// <summary>Whether the bottom panel is shown (owned by the dock factory, like <see cref="ShowSideBar"/>).</summary>
+    public bool ShowPanel => _dockFactory.IsPanelVisible;
+
+    private void OnRegionVisibilityChanged(object? sender, EventArgs e)
+    {
+        OnPropertyChanged(nameof(ShowSideBar));
+        OnPropertyChanged(nameof(ShowPanel));
+    }
 
     /// <summary>Whether full screen mode is active.</summary>
     [ObservableProperty]
@@ -1154,6 +1158,9 @@ public partial class MainWindowViewModel : ViewModelBase
         var previousPath = _lastActiveEditorFilePath;
         _lastActiveEditorFilePath = newPath;
 
+        // A file switch is a step in Back/Forward history (plan Task 5.4).
+        if (editorDoc.ViewModel is { } switchedTo) RecordNavigationPoint(switchedTo);
+
         if (!string.IsNullOrEmpty(previousPath) &&
             !string.Equals(previousPath, newPath, StringComparison.OrdinalIgnoreCase))
         {
@@ -1314,7 +1321,12 @@ public partial class MainWindowViewModel : ViewModelBase
     /// <see cref="DockFactory"/> without the view model's fifty-odd constructor dependencies
     /// (<c>FormHandlerGestureTests.ClosingTheTabThroughTheDockFactory_StopsAQueuedGesture</c>).
     /// </summary>
-    private void SubscribeToDocumentClose() => _dockFactory.DocumentClosed += OnDocumentClosed;
+    private void SubscribeToDocumentClose()
+    {
+        _dockFactory.DocumentClosed += OnDocumentClosed;
+        _dockFactory.RegionVisibilityChanged += OnRegionVisibilityChanged;
+        _navigationHistory.StateChanged += OnNavigationHistoryChanged;
+    }
 
     /// <summary>Closing a tab or a floating window with unsaved files in it asks first.</summary>
     private void AskBeforeLosingUnsavedWork() =>
@@ -1361,6 +1373,9 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         _openDocuments.Remove(filePath);
+
+        // Back/Forward steps in this file keep their place as a line, not as an anchor into a document that is gone.
+        _navigationHistory.ForgetAnchors(filePath);
 
         // Stop auto-save tracking for the closed document (cancels any pending timer)
         _autoSaveService.UnregisterDocument(filePath);
@@ -1817,7 +1832,8 @@ public partial class MainWindowViewModel : ViewModelBase
             {
                 Path = d.FilePath!,
                 CaretLine = d.CaretLine,
-                CaretColumn = d.CaretColumn
+                CaretColumn = d.CaretColumn,
+                Group = _dockFactory.GroupIdOf(d) is { } group && group != "DocumentDock" ? group : null
             })
             .ToList();
 
@@ -1898,6 +1914,8 @@ public partial class MainWindowViewModel : ViewModelBase
         DockNode? layout, List<OpenDocumentState> documents, string? activePath)
     {
         _restoringLayout = true;
+        // The saved groups arrive empty and fill file by file: none may close in between (plan Task 5.2).
+        using var holdGroups = _dockFactory.KeepEmptyGroups();
         try
         {
             // Cancel any debounced save that could otherwise fire against the outgoing tree.
@@ -1923,6 +1941,8 @@ public partial class MainWindowViewModel : ViewModelBase
             {
                 if (!string.IsNullOrEmpty(doc.Path) && File.Exists(doc.Path))
                 {
+                    // Back into the editor group it was in (plan Task 5.2); a group that no longer exists means the main one.
+                    _dockFactory.FocusGroup(doc.Group ?? "DocumentDock");
                     await OpenFileAsync(doc.Path);
                     if (_openDocuments.TryGetValue(doc.Path, out var vm))
                     {
@@ -1930,6 +1950,8 @@ public partial class MainWindowViewModel : ViewModelBase
                     }
                 }
             }
+
+            // A saved group whose files are all gone does not come back empty: KeepEmptyGroups tidies when released.
 
             if (!string.IsNullOrEmpty(activePath) && _openDocuments.TryGetValue(activePath, out var activeVm))
             {
@@ -3213,6 +3235,18 @@ public partial class MainWindowViewModel : ViewModelBase
             };
             document.EditorFocusLost += onEditorFocusLostAutoSave;
 
+            // Back/Forward (plan Task 5.4): a caret move is offered to the history, which keeps a move of five lines or
+            // fewer as the same place, so only a jump becomes a step of its own.
+            System.ComponentModel.PropertyChangedEventHandler onCaretMovedHistory = (_, e) =>
+            {
+                if (e.PropertyName == nameof(CodeEditorDocumentViewModel.CaretLine)
+                    && _dockFactory.GetActiveDocument() == document)
+                {
+                    RecordNavigationPoint(document);
+                }
+            };
+            document.PropertyChanged += onCaretMovedHistory;
+
             // Add code lens, semantic token, and auto-save handlers to cleanup
             var existingCleanup = _documentCleanupActions.GetValueOrDefault(filePath);
             _documentCleanupActions[filePath] = () =>
@@ -3223,6 +3257,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 document.TextChanged -= onTextChangedSemanticTokens;
                 document.TextChanged -= onTextChangedAutoSave;
                 document.EditorFocusLost -= onEditorFocusLostAutoSave;
+                document.PropertyChanged -= onCaretMovedHistory;
                 semanticTokenCts?.Cancel();
                 semanticTokenCts?.Dispose();
             };

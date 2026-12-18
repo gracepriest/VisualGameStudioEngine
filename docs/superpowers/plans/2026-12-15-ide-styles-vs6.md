@@ -962,6 +962,15 @@ Ships, in every style: side bar and panel toggles, editor groups, back and forwa
 
 **Task 5.5: take the live commands off the dead lists**: `DeadCommandsPinnedUntilWired` in `RelayCommandWiringTests` and the stub list in `MainMenuWiringTests`. ⛔ Remove an entry only when the command is bound **and** does its job.
 
+**Built on `feat/ide-styles-phase5`** (from master `05f541f9`): Tasks 5.1–5.5. What later phases need to know:
+- Menus: View ▸ Appearance ▸ Side Bar / Panel; View ▸ Editor Layout (split, move, Single / Two Columns / Grid, focus group 1–3); File ▸ Close Editor; Edit ▸ Go Back / Go Forward. All are in the command palette. **No key gestures were added** (D5: Phase 6 sets them). Ctrl+1–3 is already taken by Focus panels, so focusing a group needs Phase 6's map.
+- A hidden region is taken out of the tree and kept in `DockFactory`. `SerializeCurrentLayout` splices it back in, so a saved layout always has both regions. Opening a tool whose home is in a hidden region shows the region again. `CreateLayout` and `TryApplyLayout` forget hidden regions.
+- ⛔ **Never ask `_documentDock` for "the documents"**: it is only the group that never closes. `DocumentGroups()`, `ActiveGroup` and `AllDocumentTabs()` answer from the tree, floating windows included. A new group gets an id of its own (Dock leaves it empty). If the main group empties while another group has files, that group takes the id `DocumentDock`.
+- Empty extra groups close through `TidyGroups`, which runs after a close, and is queued after a Dock move or remove. `KeepEmptyGroups()` holds them open for the length of a session restore, because a restore builds the groups empty and fills them across awaits.
+- ⚠ Groups are **not** carried across a style switch or Reset Layout: `ArrangeKeepingDocuments` moves every tab into the main group. A session saves and restores groups through `OpenDocumentState.Group` (null means the main group); the schema version is unchanged.
+- Grid is built from the open files (Dock has no empty groups), so with fewer than four files it makes fewer groups.
+- Back/Forward: a file switch and every caret move are offered to `NavigationHistoryService`, which keeps a move of five lines or fewer as the same place. Each step holds a `TextAnchor`. A closed file reopens; a deleted one is dropped; a step where you already are is skipped. `CodeEditorDocumentViewModel.NavigateTo` called before an editor view exists now waits for the view instead of being lost.
+
 ---
 
 # Phase 6: shortcuts

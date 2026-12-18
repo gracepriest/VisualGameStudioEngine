@@ -749,7 +749,7 @@ public class FormHandlerGestureTests
             Activator.CreateInstance(shellType.GetField(field, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.FieldType)!;
         Set("_dockFactory", factory);
         Set("_openDocuments", new Dictionary<string, CodeEditorDocumentViewModel>(StringComparer.OrdinalIgnoreCase) { [h.Vm.FilePath!] = h.Vm });
-        foreach (var field in new[] { "_documentCleanupActions", "_filesWithErrors", "_blameCache" })
+        foreach (var field in new[] { "_documentCleanupActions", "_filesWithErrors", "_blameCache", "_navigationHistory" })
         {
             Set(field, New(field));
         }
