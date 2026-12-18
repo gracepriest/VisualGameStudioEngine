@@ -785,6 +785,9 @@ public partial class MainWindowViewModel : ViewModelBase
         // (very heavy, ~40-service) MainWindowViewModel.
         RegisterBuildAndLspSettingsConsumers();
 
+        // workbench.keymap (plan Phase 6): the window builds its keys from ActiveKeymap.
+        InitializeKeymap();
+
         // Status-bar Sync button: it raised SyncRequested but had ZERO subscribers, so clicking it
         // did nothing. Route it to the Git panel's Sync flow (pull-then-push, git.confirmSync-gated).
         StatusBar.SyncRequested += OnStatusBarSyncRequested;

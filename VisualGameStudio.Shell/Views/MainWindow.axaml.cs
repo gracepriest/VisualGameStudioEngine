@@ -55,6 +55,7 @@ public partial class MainWindow : Window
         ClosingBehavior = WindowClosingBehavior.OwnerWindowOnly;
 
         DataContextChanged += OnDataContextChanged;
+        InitializeKeymapHandling();
 
         // workbench.startupEditor = newProjectDialog. Opened, not the constructor: the dialog needs an owner on screen.
         Opened += async (_, _) =>
@@ -142,6 +143,8 @@ public partial class MainWindow : Window
             _subscribedVm.ExitRequested -= OnExitRequested;
             _subscribedVm = null;
         }
+
+        AttachKeymap(DataContext as MainWindowViewModel);
 
         if (DataContext is MainWindowViewModel vm)
         {

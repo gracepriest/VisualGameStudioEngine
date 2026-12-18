@@ -71,6 +71,7 @@ public class SettingsConsumerContractTests
         // ---- Static seams on the (too-heavy-to-construct) MainWindowViewModel. ----
         MainWindowViewModel.RegisterBuildAndLspSettingsConsumers();  // build.* + basiclang.lsp.autoStart
         MainWindowViewModel.RegisterEditorSaveSettingsConsumers();   // editor.formatOnSave + trimTrailingWhitespaceOnSave
+        MainWindowViewModel.RegisterKeymapSettingsConsumer();        // workbench.keymap
 
         // ---- Static-class registrants: call the method that performs the read. ----
         _ = ClangdLocator.Locate(service);                           // cpp.clangd.path

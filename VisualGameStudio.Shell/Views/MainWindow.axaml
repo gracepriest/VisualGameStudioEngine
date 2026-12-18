@@ -14,90 +14,7 @@
         Width="1200" Height="800"
         WindowStartupLocation="CenterScreen">
 
-  <Window.KeyBindings>
-    <KeyBinding Gesture="F5" Command="{Binding StartDebuggingCommand}"/>
-    <KeyBinding Gesture="Ctrl+F5" Command="{Binding StartWithoutDebuggingCommand}"/>
-    <KeyBinding Gesture="Ctrl+Shift+F5" Command="{Binding RestartDebuggingCommand}"/>
-    <KeyBinding Gesture="Shift+F5" Command="{Binding StopDebuggingCommand}"/>
-    <KeyBinding Gesture="Ctrl+Alt+P" Command="{Binding AttachToProcessCommand}"/>
-    <KeyBinding Gesture="F9" Command="{Binding ToggleBreakpointCommand}"/>
-    <KeyBinding Gesture="Ctrl+Shift+F9" Command="{Binding NewFunctionBreakpointCommand}"/>
-    <KeyBinding Gesture="Ctrl+F10" Command="{Binding RunToCursorCommand}"/>
-    <KeyBinding Gesture="Ctrl+Shift+F10" Command="{Binding SetNextStatementCommand}"/>
-    <KeyBinding Gesture="F10" Command="{Binding StepOverCommand}"/>
-    <KeyBinding Gesture="F11" Command="{Binding StepIntoCommand}"/>
-    <KeyBinding Gesture="Shift+F11" Command="{Binding StepOutCommand}"/>
-    <KeyBinding Gesture="Ctrl+Shift+B" Command="{Binding BuildCommand}"/>
-    <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}"/>
-    <KeyBinding Gesture="Ctrl+Shift+S" Command="{Binding SaveAllCommand}"/>
-    <KeyBinding Gesture="Ctrl+G" Command="{Binding GoToLineCommand}"/>
-    <KeyBinding Gesture="Ctrl+T" Command="{Binding GoToSymbolCommand}"/>
-    <KeyBinding Gesture="Ctrl+F" Command="{Binding FindCommand}"/>
-    <KeyBinding Gesture="Ctrl+H" Command="{Binding ReplaceCommand}"/>
-    <KeyBinding Gesture="Ctrl+Shift+F" Command="{Binding ShowFindInFilesCommand}"/>
-    <!-- Bookmark shortcuts -->
-    <KeyBinding Gesture="Ctrl+K" Command="{Binding ToggleBookmarkCommand}"/>
-    <KeyBinding Gesture="F2" Command="{Binding NextBookmarkCommand}"/>
-    <KeyBinding Gesture="Shift+F2" Command="{Binding PreviousBookmarkCommand}"/>
-    <!-- Navigation shortcuts -->
-    <KeyBinding Gesture="F12" Command="{Binding GoToDefinitionCommand}"/>
-    <KeyBinding Gesture="Ctrl+F12" Command="{Binding GoToImplementationCommand}"/>
-    <KeyBinding Gesture="Shift+F12" Command="{Binding FindReferencesCommand}"/>
-    <!-- Refactoring shortcuts -->
-    <KeyBinding Gesture="Ctrl+R" Command="{Binding RenameSymbolCommand}"/>
-    <KeyBinding Gesture="Ctrl+Shift+M" Command="{Binding ExtractMethodCommand}"/>
-    <KeyBinding Gesture="Ctrl+Shift+I" Command="{Binding InlineMethodCommand}"/>
-    <KeyBinding Gesture="Ctrl+Shift+V" Command="{Binding IntroduceVariableCommand}"/>
-    <KeyBinding Gesture="Ctrl+Shift+OemMinus" Command="{Binding ChangeSignatureCommand}"/>
-    <KeyBinding Gesture="Ctrl+Shift+E" Command="{Binding EncapsulateFieldCommand}"/>
-    <KeyBinding Gesture="Ctrl+Shift+T" Command="{Binding MoveTypeToFileCommand}"/>
-    <KeyBinding Gesture="Ctrl+Shift+X" Command="{Binding ExtractInterfaceCommand}"/>
-    <KeyBinding Gesture="Ctrl+Shift+G" Command="{Binding GenerateConstructorCommand}"/>
-    <KeyBinding Gesture="Ctrl+OemPeriod" Command="{Binding ImplementInterfaceCommand}"/>
-    <!-- Error navigation shortcuts -->
-    <KeyBinding Gesture="F8" Command="{Binding GoToNextErrorCommand}"/>
-    <KeyBinding Gesture="Shift+F8" Command="{Binding GoToPreviousErrorCommand}"/>
-    <!-- Panel shortcuts -->
-    <KeyBinding Gesture="Ctrl+Alt+B" Command="{Binding ShowBreakpointsCommand}"/>
-    <KeyBinding Gesture="Ctrl+Alt+O" Command="{Binding ShowOutputCommand}"/>
-    <KeyBinding Gesture="Ctrl+Alt+E" Command="{Binding ShowErrorListCommand}"/>
-    <KeyBinding Gesture="Ctrl+Alt+C" Command="{Binding ShowCallStackCommand}"/>
-    <KeyBinding Gesture="Ctrl+Alt+V" Command="{Binding ShowVariablesCommand}"/>
-    <KeyBinding Gesture="Ctrl+Alt+W" Command="{Binding ShowWatchCommand}"/>
-    <KeyBinding Gesture="Ctrl+Alt+I" Command="{Binding ShowImmediateWindowCommand}"/>
-    <KeyBinding Gesture="Ctrl+Alt+X" Command="{Binding ShowExceptionSettingsCommand}"/>
-    <!-- Terminal shortcuts -->
-    <KeyBinding Gesture="Ctrl+OemTilde" Command="{Binding ShowTerminalCommand}"/>
-    <KeyBinding Gesture="Ctrl+Shift+OemTilde" Command="{Binding CreateNewTerminalCommand}"/>
-    <!-- Command Palette -->
-    <KeyBinding Gesture="Ctrl+Shift+P" Command="{Binding OpenCommandPaletteCommand}"/>
-    <!-- Quick Open (File Search) -->
-    <KeyBinding Gesture="Ctrl+P" Command="{Binding OpenQuickOpenCommand}"/>
-    <!-- Zen Mode -->
-    <KeyBinding Gesture="Ctrl+Shift+Z" Command="{Binding ToggleZenModeCommand}"/>
-    <!-- Full Screen -->
-    <KeyBinding Gesture="Shift+Alt+Enter" Command="{Binding ToggleFullScreenCommand}"/>
-    <!-- Show Whitespace -->
-    <KeyBinding Gesture="Ctrl+Shift+W" Command="{Binding ToggleWhitespaceCommand}"/>
-    <!-- Column Selection Mode -->
-    <KeyBinding Gesture="Alt+Shift+Insert" Command="{Binding ToggleColumnSelectionModeCommand}"/>
-    <!-- Panel focus shortcuts (keyboard navigation) -->
-    <KeyBinding Gesture="Ctrl+D1" Command="{Binding FocusSolutionExplorerCommand}"/>
-    <KeyBinding Gesture="Ctrl+D2" Command="{Binding FocusEditorCommand}"/>
-    <KeyBinding Gesture="Ctrl+D3" Command="{Binding FocusOutputCommand}"/>
-    <KeyBinding Gesture="Ctrl+D4" Command="{Binding FocusTerminalCommand}"/>
-    <KeyBinding Gesture="Ctrl+D5" Command="{Binding FocusErrorListCommand}"/>
-    <KeyBinding Gesture="Ctrl+D0" Command="{Binding FocusVariablesCommand}"/>
-    <!-- Panel cycling (accessibility) -->
-    <KeyBinding Gesture="F6" Command="{Binding FocusNextPanelCommand}"/>
-    <KeyBinding Gesture="Shift+F6" Command="{Binding FocusPreviousPanelCommand}"/>
-    <!-- Keyboard shortcuts help -->
-    <KeyBinding Gesture="F1" Command="{Binding ShowKeyboardShortcutsCommand}"/>
-    <!-- IDE zoom -->
-    <KeyBinding Gesture="Ctrl+OemPlus" Command="{Binding ZoomInCommand}"/>
-    <KeyBinding Gesture="Ctrl+OemMinus" Command="{Binding ZoomOutCommand}"/>
-    <KeyBinding Gesture="Ctrl+Shift+D0" Command="{Binding ZoomResetCommand}"/>
-  </Window.KeyBindings>
+  <!-- The window's keys are built at run time from the active keymap (Services/Keymaps.cs, plan Phase 6): KeymapBinder.Apply. -->
 
   <Design.DataContext>
     <vm:MainWindowViewModel/>
@@ -142,12 +59,12 @@
     <Menu DockPanel.Dock="Top" IsVisible="{Binding IsMenuBarVisible}"
           AutomationProperties.Name="Main Menu">
       <MenuItem Header="_File">
-        <MenuItem Header="_New Project..." Command="{Binding NewProjectCommand}" InputGesture="Ctrl+Shift+N"/>
+        <MenuItem Header="_New Project..." Command="{Binding NewProjectCommand}"/>
         <MenuItem Header="New _Solution..." Command="{Binding NewSolutionCommand}"/>
         <Separator/>
-        <MenuItem Header="_Open Project..." Command="{Binding OpenProjectCommand}" InputGesture="Ctrl+Shift+O"/>
+        <MenuItem Header="_Open Project..." Command="{Binding OpenProjectCommand}"/>
         <MenuItem Header="Open _Solution..." Command="{Binding OpenSolutionCommand}"/>
-        <MenuItem Header="Open _File..." Command="{Binding OpenFileCommand}" InputGesture="Ctrl+O"/>
+        <MenuItem Header="Open _File..." Command="{Binding OpenFileCommand}"/>
         <MenuItem Header="Open F_older..." Command="{Binding OpenFolderCommand}"/>
         <MenuItem Header="Open _Workspace..." Command="{Binding OpenWorkspaceCommand}"/>
         <MenuItem Header="Open _Recent" ItemsSource="{Binding RecentProjectMenuItems}">
@@ -173,98 +90,98 @@
         <MenuItem Header="Add Folder to _Workspace..." Command="{Binding AddFolderToWorkspaceCommand}"/>
         <MenuItem Header="Save Workspace As..." Command="{Binding SaveWorkspaceAsCommand}"/>
         <Separator/>
-        <MenuItem Header="_Save" Command="{Binding SaveCommand}" InputGesture="Ctrl+S"/>
-        <MenuItem Header="Save _All" Command="{Binding SaveAllCommand}" InputGesture="Ctrl+Shift+S"/>
+        <MenuItem Header="_Save" Command="{Binding SaveCommand}"/>
+        <MenuItem Header="Save _All" Command="{Binding SaveAllCommand}"/>
         <Separator/>
         <MenuItem Header="Close _Editor" Command="{Binding CloseEditorCommand}"/>
         <MenuItem Header="Close _Project" Command="{Binding CloseProjectCommand}" IsEnabled="{Binding HasProjectOpen}"/>
         <MenuItem Header="C_lose Solution" Command="{Binding CloseSolutionCommand}" IsEnabled="{Binding HasSolutionOpen}"/>
-        <MenuItem Header="E_xit" Command="{Binding ExitCommand}" InputGesture="Alt+F4"/>
+        <MenuItem Header="E_xit" Command="{Binding ExitCommand}"/>
       </MenuItem>
 
       <MenuItem Header="_Edit">
-        <MenuItem Header="_Undo" Command="{Binding UndoCommand}" InputGesture="Ctrl+Z"/>
-        <MenuItem Header="_Redo" Command="{Binding RedoCommand}" InputGesture="Ctrl+Y"/>
+        <MenuItem Header="_Undo" Command="{Binding UndoCommand}"/>
+        <MenuItem Header="_Redo" Command="{Binding RedoCommand}"/>
         <Separator/>
-        <MenuItem Header="Cu_t" Command="{Binding CutCommand}" InputGesture="Ctrl+X"/>
-        <MenuItem Header="_Copy" Command="{Binding CopyCommand}" InputGesture="Ctrl+C"/>
-        <MenuItem Header="_Paste" Command="{Binding PasteCommand}" InputGesture="Ctrl+V"/>
+        <MenuItem Header="Cu_t" Command="{Binding CutCommand}"/>
+        <MenuItem Header="_Copy" Command="{Binding CopyCommand}"/>
+        <MenuItem Header="_Paste" Command="{Binding PasteCommand}"/>
         <Separator/>
-        <MenuItem Header="_Find..." Command="{Binding FindCommand}" InputGesture="Ctrl+F"/>
-        <MenuItem Header="_Replace..." Command="{Binding ReplaceCommand}" InputGesture="Ctrl+H"/>
-        <MenuItem Header="Find in _Files..." Command="{Binding ShowFindInFilesCommand}" InputGesture="Ctrl+Shift+F"/>
+        <MenuItem Header="_Find..." Command="{Binding FindCommand}"/>
+        <MenuItem Header="_Replace..." Command="{Binding ReplaceCommand}"/>
+        <MenuItem Header="Find in _Files..." Command="{Binding ShowFindInFilesCommand}"/>
         <Separator/>
-        <MenuItem Header="_Go to Definition" Command="{Binding GoToDefinitionCommand}" InputGesture="F12"/>
-        <MenuItem Header="Go to _Implementation" Command="{Binding GoToImplementationCommand}" InputGesture="Ctrl+F12"/>
-        <MenuItem Header="Find All _References" Command="{Binding FindReferencesCommand}" InputGesture="Shift+F12"/>
+        <MenuItem Header="_Go to Definition" Command="{Binding GoToDefinitionCommand}"/>
+        <MenuItem Header="Go to _Implementation" Command="{Binding GoToImplementationCommand}"/>
+        <MenuItem Header="Find All _References" Command="{Binding FindReferencesCommand}"/>
         <Separator/>
         <MenuItem Header="Ref_actor">
-          <MenuItem Header="_Rename Symbol..." Command="{Binding RenameSymbolCommand}" InputGesture="Ctrl+R"/>
-          <MenuItem Header="_Extract Method..." Command="{Binding ExtractMethodCommand}" InputGesture="Ctrl+Shift+M"/>
-          <MenuItem Header="_Inline Method..." Command="{Binding InlineMethodCommand}" InputGesture="Ctrl+Shift+I"/>
-          <MenuItem Header="Introduce _Variable..." Command="{Binding IntroduceVariableCommand}" InputGesture="Ctrl+Shift+V"/>
-          <MenuItem Header="Change _Signature..." Command="{Binding ChangeSignatureCommand}" InputGesture="Ctrl+Shift+-"/>
+          <MenuItem Header="_Rename Symbol..." Command="{Binding RenameSymbolCommand}"/>
+          <MenuItem Header="_Extract Method..." Command="{Binding ExtractMethodCommand}"/>
+          <MenuItem Header="_Inline Method..." Command="{Binding InlineMethodCommand}"/>
+          <MenuItem Header="Introduce _Variable..." Command="{Binding IntroduceVariableCommand}"/>
+          <MenuItem Header="Change _Signature..." Command="{Binding ChangeSignatureCommand}"/>
           <Separator/>
           <MenuItem Header="_Type &amp; Class Refactors">
-            <MenuItem Header="_Encapsulate Field..." Command="{Binding EncapsulateFieldCommand}" InputGesture="Ctrl+Shift+E"/>
-            <MenuItem Header="_Move Type to File..." Command="{Binding MoveTypeToFileCommand}" InputGesture="Ctrl+Shift+T"/>
-            <MenuItem Header="E_xtract Interface..." Command="{Binding ExtractInterfaceCommand}" InputGesture="Ctrl+Shift+X"/>
-            <MenuItem Header="_Generate Constructor..." Command="{Binding GenerateConstructorCommand}" InputGesture="Ctrl+Shift+G"/>
-            <MenuItem Header="_Implement Interface..." Command="{Binding ImplementInterfaceCommand}" InputGesture="Ctrl+."/>
+            <MenuItem Header="_Encapsulate Field..." Command="{Binding EncapsulateFieldCommand}"/>
+            <MenuItem Header="_Move Type to File..." Command="{Binding MoveTypeToFileCommand}"/>
+            <MenuItem Header="E_xtract Interface..." Command="{Binding ExtractInterfaceCommand}"/>
+            <MenuItem Header="_Generate Constructor..." Command="{Binding GenerateConstructorCommand}"/>
+            <MenuItem Header="_Implement Interface..." Command="{Binding ImplementInterfaceCommand}"/>
           </MenuItem>
         </MenuItem>
         <Separator/>
-        <MenuItem Header="Go to _Line..." Command="{Binding GoToLineCommand}" InputGesture="Ctrl+G"/>
-        <MenuItem Header="Go to _Symbol..." Command="{Binding GoToSymbolCommand}" InputGesture="Ctrl+T"/>
+        <MenuItem Header="Go to _Line..." Command="{Binding GoToLineCommand}"/>
+        <MenuItem Header="Go to _Symbol..." Command="{Binding GoToSymbolCommand}"/>
         <MenuItem Header="Go Bac_k" Command="{Binding NavigateBackCommand}"
                   ToolTip.Tip="Back to where you were before the last jump or file switch"/>
         <MenuItem Header="Go For_ward" Command="{Binding NavigateForwardCommand}"/>
         <Separator/>
         <MenuItem Header="_Bookmarks">
-          <MenuItem Header="_Toggle Bookmark" Command="{Binding ToggleBookmarkCommand}" InputGesture="Ctrl+K"/>
-          <MenuItem Header="_Next Bookmark" Command="{Binding NextBookmarkCommand}" InputGesture="F2"/>
-          <MenuItem Header="_Previous Bookmark" Command="{Binding PreviousBookmarkCommand}" InputGesture="Shift+F2"/>
+          <MenuItem Header="_Toggle Bookmark" Command="{Binding ToggleBookmarkCommand}"/>
+          <MenuItem Header="_Next Bookmark" Command="{Binding NextBookmarkCommand}"/>
+          <MenuItem Header="_Previous Bookmark" Command="{Binding PreviousBookmarkCommand}"/>
           <Separator/>
           <MenuItem Header="_Clear All Bookmarks" Command="{Binding ClearAllBookmarksCommand}"/>
           <MenuItem Header="_Show Bookmarks Panel" Command="{Binding ShowBookmarksCommand}"/>
         </MenuItem>
         <Separator/>
-        <MenuItem Header="Toggle _Comment" Command="{Binding ToggleCommentCommand}" InputGesture="Ctrl+OemQuestion"/>
+        <MenuItem Header="Toggle _Comment" Command="{Binding ToggleCommentCommand}"/>
         <Separator/>
         <MenuItem Header="_Line">
-          <MenuItem Header="_Duplicate Line" Command="{Binding DuplicateLineCommand}" InputGesture="Ctrl+D"/>
-          <MenuItem Header="Move Line _Up" Command="{Binding MoveLineUpCommand}" InputGesture="Alt+Up"/>
-          <MenuItem Header="Move Line _Down" Command="{Binding MoveLineDownCommand}" InputGesture="Alt+Down"/>
+          <MenuItem Header="_Duplicate Line" Command="{Binding DuplicateLineCommand}"/>
+          <MenuItem Header="Move Line _Up" Command="{Binding MoveLineUpCommand}"/>
+          <MenuItem Header="Move Line _Down" Command="{Binding MoveLineDownCommand}"/>
           <Separator/>
-          <MenuItem Header="De_lete Line" Command="{Binding DeleteLineCommand}" InputGesture="Ctrl+Shift+K"/>
+          <MenuItem Header="De_lete Line" Command="{Binding DeleteLineCommand}"/>
         </MenuItem>
       </MenuItem>
 
       <MenuItem Header="_View">
         <!-- Navigate -->
-        <MenuItem Header="_Command Palette..." Command="{Binding OpenCommandPaletteCommand}" InputGesture="Ctrl+Shift+P"/>
-        <MenuItem Header="_Quick Open..." Command="{Binding OpenQuickOpenCommand}" InputGesture="Ctrl+P"/>
+        <MenuItem Header="_Command Palette..." Command="{Binding OpenCommandPaletteCommand}"/>
+        <MenuItem Header="_Quick Open..." Command="{Binding OpenQuickOpenCommand}"/>
         <Separator/>
         <!-- Tool windows -->
         <MenuItem Header="_Solution Explorer" Command="{Binding ShowSolutionExplorerCommand}"/>
-        <MenuItem Header="_Output" Command="{Binding ShowOutputCommand}" InputGesture="Ctrl+Alt+O"/>
-        <MenuItem Header="_Error List" Command="{Binding ShowErrorListCommand}" InputGesture="Ctrl+Alt+E"/>
-        <MenuItem Header="_Terminal" Command="{Binding ShowTerminalCommand}" InputGesture="Ctrl+OemTilde"/>
-        <MenuItem Header="New Ter_minal" Command="{Binding CreateNewTerminalCommand}" InputGesture="Ctrl+Shift+OemTilde"/>
+        <MenuItem Header="_Output" Command="{Binding ShowOutputCommand}"/>
+        <MenuItem Header="_Error List" Command="{Binding ShowErrorListCommand}"/>
+        <MenuItem Header="_Terminal" Command="{Binding ShowTerminalCommand}"/>
+        <MenuItem Header="New Ter_minal" Command="{Binding CreateNewTerminalCommand}"/>
         <MenuItem Header="Find _Results" Command="{Binding ShowFindResultsCommand}"/>
         <Separator/>
         <!-- Error navigation -->
-        <MenuItem Header="_Next Error" Command="{Binding GoToNextErrorCommand}" InputGesture="F8"/>
-        <MenuItem Header="Pre_vious Error" Command="{Binding GoToPreviousErrorCommand}" InputGesture="Shift+F8"/>
+        <MenuItem Header="_Next Error" Command="{Binding GoToNextErrorCommand}"/>
+        <MenuItem Header="Pre_vious Error" Command="{Binding GoToPreviousErrorCommand}"/>
         <Separator/>
         <!-- Focus (keyboard panel navigation) -->
         <MenuItem Header="_Focus">
-          <MenuItem Header="_Solution Explorer" Command="{Binding FocusSolutionExplorerCommand}" InputGesture="Ctrl+1"/>
-          <MenuItem Header="_Editor" Command="{Binding FocusEditorCommand}" InputGesture="Ctrl+2"/>
-          <MenuItem Header="_Output" Command="{Binding FocusOutputCommand}" InputGesture="Ctrl+3"/>
-          <MenuItem Header="_Terminal" Command="{Binding FocusTerminalCommand}" InputGesture="Ctrl+4"/>
-          <MenuItem Header="Error _List" Command="{Binding FocusErrorListCommand}" InputGesture="Ctrl+5"/>
-          <MenuItem Header="_Variables" Command="{Binding FocusVariablesCommand}" InputGesture="Ctrl+0"/>
+          <MenuItem Header="_Solution Explorer" Command="{Binding FocusSolutionExplorerCommand}"/>
+          <MenuItem Header="_Editor" Command="{Binding FocusEditorCommand}"/>
+          <MenuItem Header="_Output" Command="{Binding FocusOutputCommand}"/>
+          <MenuItem Header="_Terminal" Command="{Binding FocusTerminalCommand}"/>
+          <MenuItem Header="Error _List" Command="{Binding FocusErrorListCommand}"/>
+          <MenuItem Header="_Variables" Command="{Binding FocusVariablesCommand}"/>
         </MenuItem>
         <!-- Editor groups (plan Phase 5, Task 5.3) -->
         <MenuItem Header="Editor La_yout">
@@ -298,12 +215,12 @@
         </MenuItem>
         <!-- Appearance -->
         <MenuItem Header="_Appearance">
-          <MenuItem Header="Show _Whitespace" Command="{Binding ToggleWhitespaceCommand}" InputGesture="Ctrl+Shift+W">
+          <MenuItem Header="Show _Whitespace" Command="{Binding ToggleWhitespaceCommand}">
             <MenuItem.Icon>
               <CheckBox IsChecked="{Binding ShowWhitespace}" IsHitTestVisible="False" BorderThickness="0" Padding="0" MinWidth="0"/>
             </MenuItem.Icon>
           </MenuItem>
-          <MenuItem Header="Column Se_lection Mode" Command="{Binding ToggleColumnSelectionModeCommand}" InputGesture="Alt+Shift+Insert">
+          <MenuItem Header="Column Se_lection Mode" Command="{Binding ToggleColumnSelectionModeCommand}">
             <MenuItem.Icon>
               <CheckBox IsChecked="{Binding IsColumnSelectionMode}" IsHitTestVisible="False" BorderThickness="0" Padding="0" MinWidth="0"/>
             </MenuItem.Icon>
@@ -324,8 +241,8 @@
               <CheckBox IsChecked="{Binding IsBottomPanelMaximized}" IsHitTestVisible="False" BorderThickness="0" Padding="0" MinWidth="0"/>
             </MenuItem.Icon>
           </MenuItem>
-          <MenuItem Header="_Zen Mode" Command="{Binding ToggleZenModeCommand}" InputGesture="Ctrl+Shift+Z"/>
-          <MenuItem Header="_Full Screen" Command="{Binding ToggleFullScreenCommand}" InputGesture="Shift+Alt+Enter">
+          <MenuItem Header="_Zen Mode" Command="{Binding ToggleZenModeCommand}"/>
+          <MenuItem Header="_Full Screen" Command="{Binding ToggleFullScreenCommand}">
             <MenuItem.Icon>
               <CheckBox IsChecked="{Binding IsFullScreen}" IsHitTestVisible="False" BorderThickness="0" Padding="0" MinWidth="0"/>
             </MenuItem.Icon>
@@ -349,7 +266,7 @@
 
       <MenuItem Header="_Build">
         <MenuItem Header="Build _Solution" Command="{Binding BuildSolutionCommand}" IsEnabled="{Binding HasSolutionOpen}"/>
-        <MenuItem Header="_Build Project" Command="{Binding BuildCommand}" InputGesture="Ctrl+Shift+B"/>
+        <MenuItem Header="_Build Project" Command="{Binding BuildCommand}"/>
         <MenuItem Header="_Rebuild Project" Command="{Binding RebuildCommand}"/>
         <MenuItem Header="_Clean Project" Command="{Binding CleanCommand}"/>
         <Separator/>
@@ -357,11 +274,11 @@
       </MenuItem>
 
       <MenuItem Header="Te_rminal">
-        <MenuItem Header="_New Terminal" Command="{Binding CreateNewTerminalCommand}" InputGesture="Ctrl+Shift+OemTilde"/>
+        <MenuItem Header="_New Terminal" Command="{Binding CreateNewTerminalCommand}"/>
         <MenuItem Header="_Split Terminal" Command="{Binding SplitTerminalCommand}"/>
         <Separator/>
         <MenuItem Header="Run _Task..." Command="{Binding RunTaskCommand}"/>
-        <MenuItem Header="Run _Build Task" Command="{Binding RunBuildTaskCommand}" InputGesture="Ctrl+Shift+B"/>
+        <MenuItem Header="Run _Build Task" Command="{Binding RunBuildTaskCommand}"/>
         <MenuItem Header="Run _Test Task" Command="{Binding RunTestTaskCommand}"/>
         <Separator/>
         <MenuItem Header="_Configure Tasks..." Command="{Binding ConfigureTasksCommand}"/>
@@ -369,33 +286,33 @@
       </MenuItem>
 
       <MenuItem Header="_Debug">
-        <MenuItem Header="_Start Debugging" Command="{Binding StartDebuggingCommand}" InputGesture="F5"/>
-        <MenuItem Header="Start _Without Debugging" Command="{Binding StartWithoutDebuggingCommand}" InputGesture="Ctrl+F5"/>
+        <MenuItem Header="_Start Debugging" Command="{Binding StartDebuggingCommand}"/>
+        <MenuItem Header="Start _Without Debugging" Command="{Binding StartWithoutDebuggingCommand}"/>
         <MenuItem Header="Run in _External Console" Command="{Binding RunInExternalConsoleCommand}"/>
-        <MenuItem Header="_Restart Debugging" Command="{Binding RestartDebuggingCommand}" InputGesture="Ctrl+Shift+F5" IsEnabled="{Binding IsDebugging}"/>
-        <MenuItem Header="_Stop Debugging" Command="{Binding StopDebuggingCommand}" InputGesture="Shift+F5"/>
-        <MenuItem Header="_Attach to Process..." Command="{Binding AttachToProcessCommand}" InputGesture="Ctrl+Alt+P"/>
+        <MenuItem Header="_Restart Debugging" Command="{Binding RestartDebuggingCommand}" IsEnabled="{Binding IsDebugging}"/>
+        <MenuItem Header="_Stop Debugging" Command="{Binding StopDebuggingCommand}"/>
+        <MenuItem Header="_Attach to Process..." Command="{Binding AttachToProcessCommand}"/>
         <Separator/>
-        <MenuItem Header="_Continue" Command="{Binding ContinueCommand}" InputGesture="F5" IsEnabled="{Binding IsPaused}"/>
-        <MenuItem Header="Step _Over" Command="{Binding StepOverCommand}" InputGesture="F10" IsEnabled="{Binding IsPaused}"/>
-        <MenuItem Header="Step _Into" Command="{Binding StepIntoCommand}" InputGesture="F11" IsEnabled="{Binding IsPaused}"/>
-        <MenuItem Header="Step O_ut" Command="{Binding StepOutCommand}" InputGesture="Shift+F11" IsEnabled="{Binding IsPaused}"/>
-        <MenuItem Header="_Run to Cursor" Command="{Binding RunToCursorCommand}" InputGesture="Ctrl+F10" IsEnabled="{Binding IsPaused}"/>
-        <MenuItem Header="Set _Next Statement" Command="{Binding SetNextStatementCommand}" InputGesture="Ctrl+Shift+F10" IsEnabled="{Binding IsPaused}"/>
+        <MenuItem Header="_Continue" Command="{Binding ContinueCommand}" IsEnabled="{Binding IsPaused}"/>
+        <MenuItem Header="Step _Over" Command="{Binding StepOverCommand}" IsEnabled="{Binding IsPaused}"/>
+        <MenuItem Header="Step _Into" Command="{Binding StepIntoCommand}" IsEnabled="{Binding IsPaused}"/>
+        <MenuItem Header="Step O_ut" Command="{Binding StepOutCommand}" IsEnabled="{Binding IsPaused}"/>
+        <MenuItem Header="_Run to Cursor" Command="{Binding RunToCursorCommand}" IsEnabled="{Binding IsPaused}"/>
+        <MenuItem Header="Set _Next Statement" Command="{Binding SetNextStatementCommand}" IsEnabled="{Binding IsPaused}"/>
         <MenuItem Header="_Pause" Command="{Binding PauseCommand}" IsEnabled="{Binding IsDebugging}"/>
         <Separator/>
-        <MenuItem Header="Toggle _Breakpoint" Command="{Binding ToggleBreakpointCommand}" InputGesture="F9"/>
-        <MenuItem Header="New _Function Breakpoint..." Command="{Binding NewFunctionBreakpointCommand}" InputGesture="Ctrl+Shift+F9"/>
-        <MenuItem Header="_Exception Settings..." Command="{Binding ShowExceptionSettingsCommand}" InputGesture="Ctrl+Alt+X"/>
+        <MenuItem Header="Toggle _Breakpoint" Command="{Binding ToggleBreakpointCommand}"/>
+        <MenuItem Header="New _Function Breakpoint..." Command="{Binding NewFunctionBreakpointCommand}"/>
+        <MenuItem Header="_Exception Settings..." Command="{Binding ShowExceptionSettingsCommand}"/>
         <Separator/>
         <MenuItem Header="Edit _Launch Configuration..." Command="{Binding EditLaunchConfigurationCommand}"/>
         <Separator/>
         <MenuItem Header="_Windows">
-          <MenuItem Header="_Breakpoints" Command="{Binding ShowBreakpointsCommand}" InputGesture="Ctrl+Alt+B"/>
-          <MenuItem Header="_Call Stack" Command="{Binding ShowCallStackCommand}" InputGesture="Ctrl+Alt+C"/>
-          <MenuItem Header="_Variables" Command="{Binding ShowVariablesCommand}" InputGesture="Ctrl+Alt+V"/>
-          <MenuItem Header="_Watch" Command="{Binding ShowWatchCommand}" InputGesture="Ctrl+Alt+W"/>
-          <MenuItem Header="_Immediate" Command="{Binding ShowImmediateWindowCommand}" InputGesture="Ctrl+Alt+I"/>
+          <MenuItem Header="_Breakpoints" Command="{Binding ShowBreakpointsCommand}"/>
+          <MenuItem Header="_Call Stack" Command="{Binding ShowCallStackCommand}"/>
+          <MenuItem Header="_Variables" Command="{Binding ShowVariablesCommand}"/>
+          <MenuItem Header="_Watch" Command="{Binding ShowWatchCommand}"/>
+          <MenuItem Header="_Immediate" Command="{Binding ShowImmediateWindowCommand}"/>
         </MenuItem>
       </MenuItem>
 
