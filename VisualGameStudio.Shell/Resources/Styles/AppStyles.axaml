@@ -59,6 +59,15 @@
           <SolidColorBrush x:Key="IdeErrorFg" Color="#F48771"/>
           <SolidColorBrush x:Key="IdeDiffAddedBg" Color="#1E3A1E"/>
           <SolidColorBrush x:Key="IdeDiffRemovedBg" Color="#3A1E1E"/>
+          <!-- Code shown in a dialog or panel (not the editor): one key per meaning, a readable colour per palette. -->
+          <SolidColorBrush x:Key="IdeCodeKeyword" Color="#569CD6"/>
+          <SolidColorBrush x:Key="IdeCodeFunction" Color="#DCDCAA"/>
+          <SolidColorBrush x:Key="IdeCodeType" Color="#4EC9B0"/>
+          <SolidColorBrush x:Key="IdeCodeVariable" Color="#9CDCFE"/>
+          <SolidColorBrush x:Key="IdeCodeConstant" Color="#4FC1FF"/>
+          <SolidColorBrush x:Key="IdeCodeString" Color="#CE9178"/>
+          <SolidColorBrush x:Key="IdeCodeNumber" Color="#B5CEA8"/>
+          <SolidColorBrush x:Key="IdeCodeComment" Color="#6A9955"/>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
           <SolidColorBrush x:Key="IdeBg" Color="#F5F5F5"/>
@@ -107,6 +116,14 @@
           <SolidColorBrush x:Key="IdeErrorFg" Color="#A1260D"/>
           <SolidColorBrush x:Key="IdeDiffAddedBg" Color="#E6FFED"/>
           <SolidColorBrush x:Key="IdeDiffRemovedBg" Color="#FFEEF0"/>
+          <SolidColorBrush x:Key="IdeCodeKeyword" Color="#0000FF"/>
+          <SolidColorBrush x:Key="IdeCodeFunction" Color="#795E26"/>
+          <SolidColorBrush x:Key="IdeCodeType" Color="#1F6B7F"/>
+          <SolidColorBrush x:Key="IdeCodeVariable" Color="#001080"/>
+          <SolidColorBrush x:Key="IdeCodeConstant" Color="#005FA3"/>
+          <SolidColorBrush x:Key="IdeCodeString" Color="#A31515"/>
+          <SolidColorBrush x:Key="IdeCodeNumber" Color="#076B48"/>
+          <SolidColorBrush x:Key="IdeCodeComment" Color="#006E00"/>
         </ResourceDictionary>
         <!-- High Contrast: a real ThemeVariant (AppThemes.HighContrast inherits Dark), so any
              Ide* key NOT overridden here falls back to the Dark dictionary above. These 22 keys
@@ -161,6 +178,14 @@
           <SolidColorBrush x:Key="IdeErrorFg" Color="#FFFFFF"/>
           <SolidColorBrush x:Key="IdeDiffAddedBg" Color="#000000"/>
           <SolidColorBrush x:Key="IdeDiffRemovedBg" Color="#000000"/>
+          <SolidColorBrush x:Key="IdeCodeKeyword" Color="#569CD6"/>
+          <SolidColorBrush x:Key="IdeCodeFunction" Color="#DCDCAA"/>
+          <SolidColorBrush x:Key="IdeCodeType" Color="#4EC9B0"/>
+          <SolidColorBrush x:Key="IdeCodeVariable" Color="#9CDCFE"/>
+          <SolidColorBrush x:Key="IdeCodeConstant" Color="#4FC1FF"/>
+          <SolidColorBrush x:Key="IdeCodeString" Color="#CE9178"/>
+          <SolidColorBrush x:Key="IdeCodeNumber" Color="#B5CEA8"/>
+          <SolidColorBrush x:Key="IdeCodeComment" Color="#7CA668"/>
         </ResourceDictionary>
         <!-- Classic light: the 6.0 grey. Inherits Light. -->
         <ResourceDictionary x:Key="{x:Static local:AppThemes.ClassicLight}">
@@ -208,6 +233,14 @@
           <SolidColorBrush x:Key="IdeErrorFg" Color="#8B1A0E"/>
           <SolidColorBrush x:Key="IdeDiffAddedBg" Color="#E6FFED"/>
           <SolidColorBrush x:Key="IdeDiffRemovedBg" Color="#FFEEF0"/>
+          <SolidColorBrush x:Key="IdeCodeKeyword" Color="#000080"/>
+          <SolidColorBrush x:Key="IdeCodeFunction" Color="#6A501F"/>
+          <SolidColorBrush x:Key="IdeCodeType" Color="#175A6B"/>
+          <SolidColorBrush x:Key="IdeCodeVariable" Color="#001080"/>
+          <SolidColorBrush x:Key="IdeCodeConstant" Color="#005A9E"/>
+          <SolidColorBrush x:Key="IdeCodeString" Color="#A31515"/>
+          <SolidColorBrush x:Key="IdeCodeNumber" Color="#055A3C"/>
+          <SolidColorBrush x:Key="IdeCodeComment" Color="#006400"/>
           <SolidColorBrush x:Key="SkinFace" Color="#D4D0C8"/>
           <SolidColorBrush x:Key="SkinCaptionFg" Color="#FFFFFF"/>
           <BoxShadows x:Key="SkinRaised">inset 1 1 0 0 #FFFFFF, inset -1 -1 0 0 #808080</BoxShadows>
@@ -263,6 +296,14 @@
           <SolidColorBrush x:Key="IdeErrorFg" Color="#FF9C85"/>
           <SolidColorBrush x:Key="IdeDiffAddedBg" Color="#1E3A1E"/>
           <SolidColorBrush x:Key="IdeDiffRemovedBg" Color="#3A1E1E"/>
+          <SolidColorBrush x:Key="IdeCodeKeyword" Color="#7FB4E8"/>
+          <SolidColorBrush x:Key="IdeCodeFunction" Color="#DCDCAA"/>
+          <SolidColorBrush x:Key="IdeCodeType" Color="#4EC9B0"/>
+          <SolidColorBrush x:Key="IdeCodeVariable" Color="#9CDCFE"/>
+          <SolidColorBrush x:Key="IdeCodeConstant" Color="#4FC1FF"/>
+          <SolidColorBrush x:Key="IdeCodeString" Color="#DCA88F"/>
+          <SolidColorBrush x:Key="IdeCodeNumber" Color="#B5CEA8"/>
+          <SolidColorBrush x:Key="IdeCodeComment" Color="#8FBF7A"/>
           <SolidColorBrush x:Key="SkinFace" Color="#3B3C40"/>
           <SolidColorBrush x:Key="SkinCaptionFg" Color="#FFFFFF"/>
           <BoxShadows x:Key="SkinRaised">inset 1 1 0 0 #63656B, inset -1 -1 0 0 #222327</BoxShadows>
@@ -532,7 +573,7 @@
   </Style>
 
   <Style Selector="TextBox:focus">
-    <Setter Property="BorderBrush" Value="#007ACC"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource IdeAccent}"/>
   </Style>
 
   <Style Selector="TextBox:pointerover">
@@ -550,7 +591,7 @@
   </Style>
 
   <Style Selector="ComboBox:focus">
-    <Setter Property="BorderBrush" Value="#007ACC"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource IdeAccent}"/>
   </Style>
 
   <!-- ListBox styling -->
@@ -627,7 +668,7 @@
   <!-- Progress bar styling -->
   <Style Selector="ProgressBar">
     <Setter Property="Background" Value="{DynamicResource IdeHeaderBg}"/>
-    <Setter Property="Foreground" Value="#0E639C"/>
+    <Setter Property="Foreground" Value="{DynamicResource IdeAccent}"/>
     <Setter Property="CornerRadius" Value="2"/>
   </Style>
 
@@ -668,7 +709,7 @@
   </Style>
 
   <Style Selector="GridSplitter:pointerover">
-    <Setter Property="Background" Value="#007ACC"/>
+    <Setter Property="Background" Value="{DynamicResource IdeAccent}"/>
   </Style>
 
   <!-- The IDE styles (compact / bevel / flat). ⛔ Above the High Contrast block: HC must win. -->

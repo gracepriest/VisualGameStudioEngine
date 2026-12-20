@@ -20,7 +20,7 @@
           <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6">
             <TextBlock Text="Call Hierarchy" Classes="panelTitle"/>
             <TextBlock Text="{Binding CurrentMethodName}"
-                       Foreground="#808080"
+                       Foreground="{DynamicResource IdeFgMuted}"
                        FontSize="11"
                        VerticalAlignment="Center"/>
           </StackPanel>
@@ -65,13 +65,13 @@
               <TextBlock Text="{Binding Kind, Converter={StaticResource KindToIcon}}"
                          FontSize="12"
                          VerticalAlignment="Center"
-                         Foreground="#569CD6"/>
+                         Foreground="{DynamicResource IdeCodeKeyword}"/>
               <TextBlock Text="{Binding Name}"
-                         Foreground="#CCCCCC"
+                         Foreground="{DynamicResource IdeFg}"
                          FontWeight="SemiBold"
                          VerticalAlignment="Center"/>
               <TextBlock Text="{Binding LocationText}"
-                         Foreground="#606060"
+                         Foreground="{DynamicResource IdeFgSubtle}"
                          FontSize="10"
                          VerticalAlignment="Center"/>
               <ProgressBar IsIndeterminate="True"

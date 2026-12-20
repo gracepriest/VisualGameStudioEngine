@@ -190,15 +190,15 @@
                       IsVisible="{Binding HasNoResults}">
             <TextBlock Text="Search" FontSize="14" Foreground="{DynamicResource IdeFgSubtle}"
                        HorizontalAlignment="Center" IsVisible="{Binding !IsSearching}"/>
-            <TextBlock Text="Type in the search box and press Enter" FontSize="11" Foreground="#505050"
+            <TextBlock Text="Type in the search box and press Enter" FontSize="11" Foreground="{DynamicResource IdeFgSubtle}"
                        HorizontalAlignment="Center" IsVisible="{Binding !IsSearching}" TextWrapping="Wrap"
                        TextAlignment="Center"/>
-            <TextBlock FontSize="11" Foreground="#505050" HorizontalAlignment="Center"
+            <TextBlock FontSize="11" Foreground="{DynamicResource IdeFgSubtle}" HorizontalAlignment="Center"
                        IsVisible="{Binding !IsSearching}" TextWrapping="Wrap" TextAlignment="Center">
               <Run Text="Tip: Use "/>
-              <Run Text=".*" FontFamily="Consolas" Foreground="#569CD6"/>
+              <Run Text=".*" FontFamily="Consolas" Foreground="{DynamicResource IdeCodeKeyword}"/>
               <Run Text=" for regex, "/>
-              <Run Text="Aa" FontWeight="Bold" Foreground="#569CD6"/>
+              <Run Text="Aa" FontWeight="Bold" Foreground="{DynamicResource IdeCodeKeyword}"/>
               <Run Text=" for case sensitive"/>
             </TextBlock>
           </StackPanel>
@@ -227,7 +227,7 @@
                                  Foreground="{DynamicResource IdeFgMuted}" Margin="0,0,4,0"/>
                       <!-- File name and path -->
                       <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding FileName}" Foreground="#DCDCAA" FontSize="12" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding FileName}" Foreground="{DynamicResource IdeCodeFunction}" FontSize="12" FontWeight="SemiBold"/>
                         <TextBlock Text="{Binding RelativePath}" Foreground="{DynamicResource IdeFgSubtle}" FontSize="11"
                                    TextTrimming="CharacterEllipsis" MaxWidth="180"/>
                       </StackPanel>
@@ -277,18 +277,18 @@
                             <!-- Line number -->
                             <TextBlock Grid.Column="0" Text="{Binding LineNumberText}"
                                        FontSize="11" FontFamily="Cascadia Code, Consolas, monospace"
-                                       Foreground="#858585" MinWidth="30" TextAlignment="Right"
+                                       Foreground="{DynamicResource IdeFgMuted}" MinWidth="30" TextAlignment="Right"
                                        Margin="0,0,8,0" VerticalAlignment="Center"/>
                             <!-- Line preview with highlighted match -->
                             <StackPanel Grid.Column="1" Orientation="Horizontal" ClipToBounds="True"
                                         VerticalAlignment="Center">
-                              <TextBlock Text="{Binding PreviewBefore}" Foreground="#D4D4D4"
+                              <TextBlock Text="{Binding PreviewBefore}" Foreground="{DynamicResource IdeFg}"
                                          FontSize="11" FontFamily="Cascadia Code, Consolas, monospace"/>
                               <Border Background="#E2C08D" CornerRadius="2" Padding="0">
                                 <TextBlock Text="{Binding MatchText}" Foreground="#000000"
                                            FontSize="11" FontFamily="Cascadia Code, Consolas, monospace"/>
                               </Border>
-                              <TextBlock Text="{Binding PreviewAfter}" Foreground="#D4D4D4"
+                              <TextBlock Text="{Binding PreviewAfter}" Foreground="{DynamicResource IdeFg}"
                                          FontSize="11" FontFamily="Cascadia Code, Consolas, monospace"
                                          TextTrimming="CharacterEllipsis"/>
                             </StackPanel>
@@ -326,8 +326,8 @@
     </Style>
     <Style Selector="ToggleButton.searchToggle:checked">
       <Setter Property="Background" Value="{DynamicResource IdeHeaderBg}"/>
-      <Setter Property="BorderBrush" Value="#569CD6"/>
-      <Setter Property="Foreground" Value="#FFFFFF"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource IdeAccent}"/>
+      <Setter Property="Foreground" Value="{DynamicResource IdeFg}"/>
     </Style>
     <Style Selector="ToggleButton.searchToggle:pointerover">
       <Setter Property="Background" Value="{DynamicResource IdeHeaderBg}"/>

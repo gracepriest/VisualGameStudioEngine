@@ -34,7 +34,7 @@ public sealed class SemanticTokenLegendMap
     /// </summary>
     /// <remarks>
     /// 999 is deliberate and load-bearing: any value ≥ 19 falls into
-    /// <c>SemanticTokenHighlighter.GetBrushForTokenType</c>'s null-brush default arm, so
+    /// <c>SemanticTokenHighlighter.BrushForTokenType</c>'s null-brush default arm, so
     /// the token renders uncolored (the lexer highlighting shows through). The absurd
     /// magnitude is the point — do NOT "tidy" it to 19 or any other near-canonical
     /// value, where a future legend extension would silently give these tokens a real

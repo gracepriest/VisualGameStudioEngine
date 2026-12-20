@@ -51,9 +51,9 @@
             Padding="16"
             IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
       <StackPanel HorizontalAlignment="Center" Spacing="8">
-        <TextBlock Text="⚠" FontSize="24" HorizontalAlignment="Center" Foreground="#F48771"/>
+        <TextBlock Text="⚠" FontSize="24" HorizontalAlignment="Center" Foreground="{DynamicResource IdeErrorFg}"/>
         <TextBlock Text="{Binding ErrorMessage}"
-                   Foreground="#F48771"
+                   Foreground="{DynamicResource IdeErrorFg}"
                    FontSize="12"
                    TextWrapping="Wrap"
                    HorizontalAlignment="Center"/>
@@ -93,7 +93,7 @@
                         Background="{DynamicResource IdePanelBg}"
                         Padding="4,2">
                   <TextBlock Text="{Binding LineNumber}"
-                             Foreground="#858585"
+                             Foreground="{DynamicResource IdeFgMuted}"
                              FontFamily="Consolas"
                              FontSize="12"
                              HorizontalAlignment="Right"/>
@@ -104,7 +104,7 @@
                         Padding="4,2"
                         ToolTip.Tip="{Binding ToolTipText}">
                   <TextBlock Text="{Binding ShortHash}"
-                             Foreground="#569CD6"
+                             Foreground="{DynamicResource IdeCodeKeyword}"
                              FontFamily="Consolas"
                              FontSize="11"
                              IsVisible="{Binding IsFirstInGroup}"/>
@@ -113,7 +113,7 @@
                 <!-- Author -->
                 <Border Grid.Column="2" Padding="4,2">
                   <TextBlock Text="{Binding AuthorShort}"
-                             Foreground="#DCDCAA"
+                             Foreground="{DynamicResource IdeCodeFunction}"
                              FontSize="11"
                              TextTrimming="CharacterEllipsis"
                              IsVisible="{Binding IsFirstInGroup}"/>
@@ -132,7 +132,7 @@
                         Padding="8,2"
                         Background="{DynamicResource IdeEditorBg}">
                   <TextBlock Text="{Binding LineContent}"
-                             Foreground="#D4D4D4"
+                             Foreground="{DynamicResource IdeFg}"
                              FontFamily="Consolas"
                              FontSize="12"/>
                 </Border>

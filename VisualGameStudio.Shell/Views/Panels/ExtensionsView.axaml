@@ -30,7 +30,7 @@
     </Style>
     <Style Selector="Button.filterButton.active">
       <Setter Property="Background" Value="{DynamicResource IdeListSelected}"/>
-      <Setter Property="Foreground" Value="#FFFFFF"/>
+      <Setter Property="Foreground" Value="{DynamicResource IdeFg}"/>
     </Style>
   </UserControl.Styles>
 
@@ -74,7 +74,7 @@
                    Watermark="Search Extensions in Marketplace..."
                    Background="{DynamicResource IdeInputBg}"
                    Foreground="{DynamicResource IdeFg}"
-                   BorderBrush="#555555"
+                   BorderBrush="{DynamicResource IdeInputBorder}"
                    BorderThickness="1"
                    CornerRadius="3"
                    Padding="6,4"
@@ -122,7 +122,7 @@
       <Grid>
         <!-- Loading Spinner Overlay -->
         <Border IsVisible="{Binding IsSearching}"
-                Background="#80252526"
+                Background="{DynamicResource IdeOverlayBg}"
                 ZIndex="10">
           <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
             <ProgressBar IsIndeterminate="True" Width="120"/>
@@ -133,7 +133,7 @@
 
         <!-- Installing Overlay -->
         <Border IsVisible="{Binding IsInstalling}"
-                Background="#80252526"
+                Background="{DynamicResource IdeOverlayBg}"
                 ZIndex="10">
           <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
             <ProgressBar IsIndeterminate="True" Width="120"/>
@@ -152,7 +152,7 @@
               <Button Content="&#x2190; Back"
                       Command="{Binding BackToListCommand}"
                       Background="Transparent"
-                      Foreground="#569CD6"
+                      Foreground="{DynamicResource IdeAccent}"
                       BorderThickness="0"
                       Cursor="Hand"
                       Padding="4,2"
@@ -177,23 +177,23 @@
                 <!-- Info -->
                 <StackPanel Spacing="2">
                   <TextBlock Text="{Binding SelectedExtension.DisplayName}"
-                             Foreground="#E0E0E0"
+                             Foreground="{DynamicResource IdeFg}"
                              FontSize="16"
                              FontWeight="SemiBold"/>
                   <StackPanel Orientation="Horizontal" Spacing="8">
                     <TextBlock Text="{Binding SelectedExtension.Publisher}"
                                Foreground="{DynamicResource IdeFgMuted}" FontSize="12"/>
-                    <TextBlock Text="|" Foreground="#404040" FontSize="12"/>
+                    <TextBlock Text="|" Foreground="{DynamicResource IdeFgSubtle}" FontSize="12"/>
                     <TextBlock Text="{Binding SelectedExtension.Version}"
                                Foreground="{DynamicResource IdeFgMuted}" FontSize="12"/>
-                    <TextBlock Text="|" Foreground="#404040" FontSize="12"
+                    <TextBlock Text="|" Foreground="{DynamicResource IdeFgSubtle}" FontSize="12"
                                IsVisible="{Binding SelectedExtension.InstallCount, Converter={x:Static local:PositiveIntToBoolConverter.Instance}}"/>
                     <TextBlock Foreground="{DynamicResource IdeFgMuted}" FontSize="12"
                                IsVisible="{Binding SelectedExtension.InstallCount, Converter={x:Static local:PositiveIntToBoolConverter.Instance}}"
                                Text="{Binding SelectedExtension.FormattedInstallCount, StringFormat='{}{0} installs'}"/>
                   </StackPanel>
                   <TextBlock Text="{Binding SelectedExtension.Description}"
-                             Foreground="#AAAAAA"
+                             Foreground="{DynamicResource IdeFgMuted}"
                              FontSize="12"
                              TextWrapping="Wrap"
                              MaxLines="2"
@@ -216,8 +216,8 @@
                             CommandParameter="{Binding SelectedExtension}"
                             IsVisible="{Binding SelectedExtension.IsInstalled}"
                             Background="Transparent"
-                            Foreground="#E51400"
-                            BorderBrush="#E51400"
+                            Foreground="{DynamicResource IdeErrorFg}"
+                            BorderBrush="{DynamicResource IdeErrorFg}"
                             BorderThickness="1"
                             Padding="12,6"
                             CornerRadius="3"
@@ -228,7 +228,7 @@
                             IsVisible="{Binding SelectedExtension.IsEnabled}"
                             Background="Transparent"
                             Foreground="{DynamicResource IdeFgMuted}"
-                            BorderBrush="#555555"
+                            BorderBrush="{DynamicResource IdeInputBorder}"
                             BorderThickness="1"
                             Padding="12,6"
                             CornerRadius="3"
@@ -238,8 +238,8 @@
                             CommandParameter="{Binding SelectedExtension}"
                             IsVisible="{Binding SelectedExtension.IsEnabled, Converter={x:Static BoolConverters.Not}}"
                             Background="Transparent"
-                            Foreground="#569CD6"
-                            BorderBrush="#569CD6"
+                            Foreground="{DynamicResource IdeAccent}"
+                            BorderBrush="{DynamicResource IdeAccent}"
                             BorderThickness="1"
                             Padding="12,6"
                             CornerRadius="3"
@@ -302,7 +302,7 @@
                     <!-- Name + Publisher + Version -->
                     <StackPanel Grid.Column="1" Grid.Row="0" Orientation="Horizontal" Spacing="6">
                       <TextBlock Text="{Binding DisplayName}"
-                                 Foreground="#E0E0E0"
+                                 Foreground="{DynamicResource IdeFg}"
                                  FontSize="13"
                                  FontWeight="SemiBold"
                                  TextTrimming="CharacterEllipsis"/>
@@ -326,7 +326,7 @@
                               MinHeight="0"/>
                       <TextBlock Text="Installed"
                                  IsVisible="{Binding IsInstalled}"
-                                 Foreground="#388A34"
+                                 Foreground="{DynamicResource IdeSuccessFg}"
                                  FontSize="11"
                                  VerticalAlignment="Center"/>
                     </Panel>
@@ -390,7 +390,7 @@
                     <!-- Name + Version -->
                     <StackPanel Grid.Column="1" Grid.Row="0" Orientation="Horizontal" Spacing="6">
                       <TextBlock Text="{Binding DisplayName}"
-                                 Foreground="#E0E0E0"
+                                 Foreground="{DynamicResource IdeFg}"
                                  FontSize="13"
                                  FontWeight="SemiBold"
                                  TextTrimming="CharacterEllipsis"/>
@@ -420,7 +420,7 @@
                               CommandParameter="{Binding}"
                               IsVisible="{Binding !IsEnabled}"
                               Background="Transparent"
-                              Foreground="#569CD6"
+                              Foreground="{DynamicResource IdeAccent}"
                               BorderThickness="0"
                               Padding="4,2"
                               MinHeight="0"
@@ -431,7 +431,7 @@
                               Command="{Binding $parent[ListBox].DataContext.UninstallCommand}"
                               CommandParameter="{Binding}"
                               Background="Transparent"
-                              Foreground="#E51400"
+                              Foreground="{DynamicResource IdeErrorFg}"
                               BorderThickness="0"
                               Padding="4,2"
                               MinHeight="0">
@@ -448,7 +448,7 @@
                                  TextTrimming="CharacterEllipsis"
                                  MaxLines="1"/>
                       <TextBlock Text="{Binding Status}"
-                                 Foreground="#E5A100"
+                                 Foreground="{DynamicResource IdeWarningFg}"
                                  FontSize="11"
                                  IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                     </StackPanel>

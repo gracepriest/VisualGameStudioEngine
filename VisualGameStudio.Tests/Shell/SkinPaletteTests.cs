@@ -65,6 +65,36 @@ public class SkinPaletteTests
                 Is.GreaterThanOrEqualTo(4.5), $"{name}: {fg} on {bg}");
     }
 
+    private static readonly string[] CodeKeys =
+    {
+        "IdeCodeKeyword", "IdeCodeFunction", "IdeCodeType", "IdeCodeVariable",
+        "IdeCodeConstant", "IdeCodeString", "IdeCodeNumber", "IdeCodeComment"
+    };
+
+    /// <summary>
+    /// Code shown in a dialog or panel kept the Dark+ colours as literals, so pale yellow function names sat on a
+    /// white window. Each meaning is a key now, and must be readable on the surfaces code is drawn on (the window, a
+    /// panel, the editor; not an input box), in every palette. Dark keeps Dark+'s own values.
+    /// A palette that leaves a key out inherits its parent's (High Contrast and Classic dark from Dark, Classic light from Light).
+    /// </summary>
+    [TestCase("Dark", null), TestCase("Light", null), TestCase("HighContrast", "Dark"),
+     TestCase("ClassicLight", "Light"), TestCase("ClassicDark", "Dark")]
+    public void CodeColours_AreReadableOnEverySurface(string name, string? parent)
+    {
+        var own = Palette(name);
+        var inherited = parent == null ? new Dictionary<string, string?>() : Palette(parent);
+        string Get(string key) => own.GetValueOrDefault(key) ?? inherited.GetValueOrDefault(key)
+                                  ?? throw new AssertionException($"{name}: no {key}");
+
+        Assert.Multiple(() =>
+        {
+            foreach (var fg in CodeKeys)
+                foreach (var bg in new[] { "IdeBg", "IdePanelBg", "IdeEditorBg" })
+                    Assert.That(SkinPalette.Contrast(Color.Parse(Get(fg)), Color.Parse(Get(bg))),
+                        Is.GreaterThanOrEqualTo(4.5), $"{name}: {fg} on {bg}");
+        });
+    }
+
     /// <summary>⛔ Avalonia has no specificity: the last matching style wins, so High Contrast must come last.</summary>
     [Test]
     public void TheSkinStyles_AreIncludedAboveEveryHighContrastRule()

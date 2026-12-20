@@ -1104,28 +1104,37 @@ public class DiffLine
     public string LeftLineNumberText => LeftLineNumber?.ToString() ?? "";
     public string RightLineNumberText => RightLineNumber?.ToString() ?? "";
 
-    public string BackgroundColor => Type switch
+    // Row fills come from the theme, read when the row is drawn: the line text above them is IdeFg, so a fixed dark
+    // fill under it was dark text on a dark row in Light (Phase 8 review). A modified line is the old text on the left
+    // and the new on the right, so its two halves take the removed and added fills.
+    public Avalonia.Media.IBrush BackgroundColor => Type switch
     {
-        DiffLineType.Added => "#1E3A1E",
-        DiffLineType.Removed => "#3A1E1E",
-        DiffLineType.Modified => "#2B2B00",
-        DiffLineType.Header => "#2D2D2D",
-        _ => "Transparent"
+        DiffLineType.Added => ThemeBrush("IdeDiffAddedBg", "#1E3A1E"),
+        DiffLineType.Removed => ThemeBrush("IdeDiffRemovedBg", "#3A1E1E"),
+        DiffLineType.Modified => ThemeBrush("IdeWarningBg", "#2B2B00"),
+        DiffLineType.Header => ThemeBrush("IdePanelBg", "#2D2D2D"),
+        _ => Avalonia.Media.Brushes.Transparent
     };
 
-    public string LeftBackground => Type switch
+    public Avalonia.Media.IBrush LeftBackground => Type switch
     {
-        DiffLineType.Removed => "#3A1E1E",
-        DiffLineType.Modified => "#3A2A1E",
-        _ => "Transparent"
+        DiffLineType.Removed or DiffLineType.Modified => ThemeBrush("IdeDiffRemovedBg", "#3A1E1E"),
+        _ => Avalonia.Media.Brushes.Transparent
     };
 
-    public string RightBackground => Type switch
+    public Avalonia.Media.IBrush RightBackground => Type switch
     {
-        DiffLineType.Added => "#1E3A1E",
-        DiffLineType.Modified => "#1E2A3A",
-        _ => "Transparent"
+        DiffLineType.Added or DiffLineType.Modified => ThemeBrush("IdeDiffAddedBg", "#1E3A1E"),
+        _ => Avalonia.Media.Brushes.Transparent
     };
+
+    private static Avalonia.Media.IBrush ThemeBrush(string key, string fallback)
+    {
+        var app = Avalonia.Application.Current;
+        return app != null && app.TryGetResource(key, app.ActualThemeVariant, out var value) && value is Avalonia.Media.IBrush brush
+            ? brush
+            : Avalonia.Media.SolidColorBrush.Parse(fallback);
+    }
 
     /// <summary>Prefix character for unified diff view: +, -, or space</summary>
     public string UnifiedPrefix => Type switch

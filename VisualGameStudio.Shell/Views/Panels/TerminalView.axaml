@@ -20,7 +20,7 @@
                     ToolTip.Tip="Start Terminal"
                     IsVisible="{Binding !IsRunning}"
                     AutomationProperties.Name="Start Terminal">
-              <TextBlock Text="&#x25B6;" FontSize="12" Foreground="#89D185"/>
+              <TextBlock Text="&#x25B6;" FontSize="12" Foreground="{DynamicResource IdeSuccessFg}"/>
             </Button>
 
             <Button Classes="toolbarButton"
@@ -28,7 +28,7 @@
                     ToolTip.Tip="Stop Terminal"
                     IsVisible="{Binding IsRunning}"
                     AutomationProperties.Name="Stop Terminal">
-              <TextBlock Text="&#x25A0;" FontSize="12" Foreground="#E51400"/>
+              <TextBlock Text="&#x25A0;" FontSize="12" Foreground="{DynamicResource IdeErrorFg}"/>
             </Button>
 
             <Button Classes="toolbarButton"
@@ -43,7 +43,7 @@
                     ToolTip.Tip="Split Terminal (Ctrl+Shift+5)"
                     Margin="4,0,0,0"
                     AutomationProperties.Name="Split Terminal (Ctrl+Shift+5)">
-              <TextBlock Text="&#x2551;" FontSize="14" Foreground="#569CD6"
+              <TextBlock Text="&#x2551;" FontSize="14" Foreground="{DynamicResource IdeCodeKeyword}"
                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Button>
           </StackPanel>
@@ -63,7 +63,7 @@
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:TerminalSession" x:CompileBindings="False">
                     <Border x:Name="TabBorder"
-                            Background="#2D2D2D"
+                            Background="{DynamicResource IdeMenuBg}"
                             CornerRadius="4,4,0,0"
                             Padding="6,3"
                             Margin="1,2,0,0"
@@ -73,12 +73,12 @@
                         <!-- Shell icon -->
                         <TextBlock Text="&#x25BA;"
                                    FontSize="9"
-                                   Foreground="#569CD6"
+                                   Foreground="{DynamicResource IdeCodeKeyword}"
                                    VerticalAlignment="Center"/>
                         <!-- Tab title -->
                         <TextBlock Text="{Binding TabTitle}"
                                    FontSize="11"
-                                   Foreground="#CCCCCC"
+                                   Foreground="{DynamicResource IdeFg}"
                                    VerticalAlignment="Center"/>
                         <!-- Close button -->
                         <Button Classes="toolbarButton"
@@ -88,7 +88,7 @@
                                 MinWidth="16" MinHeight="16"
                                 Width="16" Height="16"
                                 VerticalAlignment="Center">
-                          <TextBlock Text="&#x00D7;" FontSize="12" Foreground="#808080"
+                          <TextBlock Text="&#x00D7;" FontSize="12" Foreground="{DynamicResource IdeFgMuted}"
                                      HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Button>
                       </StackPanel>
@@ -106,7 +106,7 @@
                         Padding="4,3"
                         MinWidth="24" MinHeight="20"
                         AutomationProperties.Name="New Terminal (Ctrl+Shift+`)">
-                  <TextBlock Text="+" FontSize="14" Foreground="#89D185"
+                  <TextBlock Text="+" FontSize="14" Foreground="{DynamicResource IdeSuccessFg}"
                              HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Button>
 
@@ -117,7 +117,7 @@
                         ToolTip.Tip="Select Shell Profile"
                         Padding="2,3"
                         MinWidth="16" MinHeight="20">
-                  <TextBlock Text="&#x25BC;" FontSize="8" Foreground="#89D185"
+                  <TextBlock Text="&#x25BC;" FontSize="8" Foreground="{DynamicResource IdeSuccessFg}"
                              HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Button>
 
@@ -128,8 +128,8 @@
                        IsOpen="{Binding IsProfileDropdownOpen, Mode=TwoWay}"
                        IsLightDismissEnabled="True"
                        MaxHeight="300">
-                  <Border Background="#252526"
-                          BorderBrush="#3C3C3C"
+                  <Border Background="{DynamicResource IdePanelBg}"
+                          BorderBrush="{DynamicResource IdeContextBorder}"
                           BorderThickness="1"
                           CornerRadius="4"
                           Padding="2"
@@ -138,9 +138,9 @@
                       <!-- Header -->
                       <TextBlock Text="Select Default Profile"
                                  FontSize="11"
-                                 Foreground="#808080"
+                                 Foreground="{DynamicResource IdeFgMuted}"
                                  Margin="8,4,8,4"/>
-                      <Separator Background="#3C3C3C" Height="1" Margin="4,0"/>
+                      <Separator Background="{DynamicResource IdeBorder}" Height="1" Margin="4,0"/>
 
                       <!-- Profile list -->
                       <ItemsControl ItemsSource="{Binding AvailableProfiles}">
@@ -155,21 +155,21 @@
                                     CornerRadius="3">
                               <StackPanel Orientation="Horizontal" Spacing="8">
                                 <!-- Profile icon badge -->
-                                <Border Background="#3C3C3C"
+                                <Border Background="{DynamicResource IdeHeaderBg}"
                                         CornerRadius="2"
                                         Padding="4,1"
                                         MinWidth="32"
                                         HorizontalAlignment="Center">
                                   <TextBlock Text="{Binding Icon}"
                                              FontSize="9"
-                                             Foreground="#569CD6"
+                                             Foreground="{DynamicResource IdeCodeKeyword}"
                                              HorizontalAlignment="Center"
                                              VerticalAlignment="Center"/>
                                 </Border>
                                 <!-- Profile name -->
                                 <TextBlock Text="{Binding Name}"
                                            FontSize="12"
-                                           Foreground="#CCCCCC"
+                                           Foreground="{DynamicResource IdeFg}"
                                            VerticalAlignment="Center"/>
                               </StackPanel>
                             </Button>
@@ -177,17 +177,17 @@
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>
 
-                      <Separator Background="#3C3C3C" Height="1" Margin="4,2"/>
+                      <Separator Background="{DynamicResource IdeBorder}" Height="1" Margin="4,2"/>
 
                       <!-- Current default indicator -->
                       <StackPanel Orientation="Horizontal" Margin="8,4,8,6" Spacing="4">
                         <TextBlock Text="Default:"
                                    FontSize="10"
-                                   Foreground="#808080"
+                                   Foreground="{DynamicResource IdeFgMuted}"
                                    VerticalAlignment="Center"/>
                         <TextBlock Text="{Binding SelectedProfile.Name}"
                                    FontSize="10"
-                                   Foreground="#569CD6"
+                                   Foreground="{DynamicResource IdeCodeKeyword}"
                                    VerticalAlignment="Center"/>
                       </StackPanel>
                     </StackPanel>
@@ -200,22 +200,22 @@
       </Border>
 
       <!-- CWD status bar -->
-      <Border DockPanel.Dock="Bottom" Background="#252526" Padding="4,2" IsVisible="{Binding IsRunning}">
+      <Border DockPanel.Dock="Bottom" Background="{DynamicResource IdePanelBg}" Padding="4,2" IsVisible="{Binding IsRunning}">
         <TextBlock x:Name="CwdStatusText"
                    FontFamily="Cascadia Code, Consolas, monospace"
                    FontSize="11"
-                   Foreground="#808080"
+                   Foreground="{DynamicResource IdeFgMuted}"
                    Margin="4,0"
                    TextTrimming="CharacterEllipsis"
                    AutomationProperties.Name="Terminal Working Directory"/>
       </Border>
 
       <!-- Input -->
-      <Border DockPanel.Dock="Bottom" Background="#1E1E1E" Padding="4">
+      <Border DockPanel.Dock="Bottom" Background="{DynamicResource IdeEditorBg}" Padding="4">
         <Grid ColumnDefinitions="Auto,*,Auto">
           <TextBlock Grid.Column="0"
                      Text=">"
-                     Foreground="#569CD6"
+                     Foreground="{DynamicResource IdeCodeKeyword}"
                      FontFamily="{Binding TerminalFontFamily}"
                      FontSize="{Binding TerminalFontSize}"
                      VerticalAlignment="Center"
@@ -225,7 +225,7 @@
                    Text="{Binding InputText}"
                    FontFamily="{Binding TerminalFontFamily}"
                    FontSize="{Binding TerminalFontSize}"
-                   Background="#1E1E1E"
+                   Background="{DynamicResource IdeEditorBg}"
                    BorderThickness="0"
                    IsEnabled="{Binding IsRunning}"
                    x:Name="InputBox"
@@ -255,7 +255,7 @@
         <Grid Grid.Column="0">
           <Border x:Name="LeftPaneBorder"
                   BorderThickness="0"
-                  BorderBrush="#569CD6"
+                  BorderBrush="{DynamicResource IdeAccent}"
                   PointerPressed="OnLeftPanePointerPressed">
             <ScrollViewer Background="#0C0C0C"
                           HorizontalScrollBarVisibility="Auto"
@@ -286,8 +286,8 @@
           <!-- Search bar (Ctrl+F) -->
           <Border x:Name="SearchBar"
                   IsVisible="False"
-                  Background="#252526"
-                  BorderBrush="#3C3C3C"
+                  Background="{DynamicResource IdePanelBg}"
+                  BorderBrush="{DynamicResource IdeContextBorder}"
                   BorderThickness="1"
                   CornerRadius="4"
                   Padding="6,4"
@@ -299,16 +299,16 @@
                        Width="220"
                        FontFamily="Cascadia Code, Consolas, monospace"
                        FontSize="12"
-                       Background="#3C3C3C"
-                       Foreground="#CCCCCC"
+                       Background="{DynamicResource IdeInputBg}"
+                       Foreground="{DynamicResource IdeFg}"
                        BorderThickness="1"
-                       BorderBrush="#555555"
+                       BorderBrush="{DynamicResource IdeInputBorder}"
                        Watermark="Find in terminal..."
                        Padding="4,3"
                        AutomationProperties.Name="Find in Terminal"/>
               <TextBlock x:Name="SearchMatchCount"
                          Text="No results"
-                         Foreground="#808080"
+                         Foreground="{DynamicResource IdeFgMuted}"
                          FontSize="11"
                          VerticalAlignment="Center"
                          MinWidth="70"/>
@@ -318,7 +318,7 @@
                       ToolTip.Tip="Previous Match (Shift+Enter)"
                       Padding="4,2"
                       MinWidth="24" MinHeight="22">
-                <TextBlock Text="&#x25B2;" FontSize="10" Foreground="#CCCCCC"/>
+                <TextBlock Text="&#x25B2;" FontSize="10" Foreground="{DynamicResource IdeFg}"/>
               </Button>
               <Button Classes="toolbarButton"
                       x:Name="SearchNextButton"
@@ -326,7 +326,7 @@
                       ToolTip.Tip="Next Match (Enter)"
                       Padding="4,2"
                       MinWidth="24" MinHeight="22">
-                <TextBlock Text="&#x25BC;" FontSize="10" Foreground="#CCCCCC"/>
+                <TextBlock Text="&#x25BC;" FontSize="10" Foreground="{DynamicResource IdeFg}"/>
               </Button>
               <Button Classes="toolbarButton"
                       x:Name="SearchCloseButton"
@@ -334,7 +334,7 @@
                       ToolTip.Tip="Close (Escape)"
                       Padding="4,2"
                       MinWidth="24" MinHeight="22">
-                <TextBlock Text="&#x00D7;" FontSize="14" Foreground="#808080"/>
+                <TextBlock Text="&#x00D7;" FontSize="14" Foreground="{DynamicResource IdeFgMuted}"/>
               </Button>
             </StackPanel>
           </Border>
@@ -344,7 +344,7 @@
         <GridSplitter Grid.Column="1"
                       x:Name="PaneSplitter"
                       Width="4"
-                      Background="#3C3C3C"
+                      Background="{DynamicResource IdeThumbBg}"
                       IsVisible="False"
                       ResizeDirection="Columns"/>
 
@@ -352,7 +352,7 @@
         <Grid Grid.Column="2" x:Name="RightPaneGrid" IsVisible="False">
           <Border x:Name="RightPaneBorder"
                   BorderThickness="0"
-                  BorderBrush="#569CD6"
+                  BorderBrush="{DynamicResource IdeAccent}"
                   PointerPressed="OnRightPanePointerPressed">
             <ScrollViewer Background="#0C0C0C"
                           HorizontalScrollBarVisibility="Auto"
@@ -376,7 +376,7 @@
                   Margin="0,4,8,0"
                   Padding="4,2"
                   MinWidth="20" MinHeight="20">
-            <TextBlock Text="&#x00D7;" FontSize="12" Foreground="#808080"
+            <TextBlock Text="&#x00D7;" FontSize="12" Foreground="{DynamicResource IdeFgMuted}"
                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
           </Button>
         </Grid>

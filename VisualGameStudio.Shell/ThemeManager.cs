@@ -532,7 +532,9 @@ public static class ThemeManager
             "IdeWarningBg", "IdeWarningBorder", "IdeWarningFg",
             "IdeSuccessBg", "IdeSuccessBorder", "IdeSuccessFg",
             "IdeErrorBg", "IdeErrorBorder", "IdeErrorFg",
-            "IdeDiffAddedBg", "IdeDiffRemovedBg"
+            "IdeDiffAddedBg", "IdeDiffRemovedBg",
+            "IdeCodeKeyword", "IdeCodeFunction", "IdeCodeType", "IdeCodeVariable",
+            "IdeCodeConstant", "IdeCodeString", "IdeCodeNumber", "IdeCodeComment"
         };
 
         foreach (var key in keysToRemove.Concat(SkinPalette.Keys))

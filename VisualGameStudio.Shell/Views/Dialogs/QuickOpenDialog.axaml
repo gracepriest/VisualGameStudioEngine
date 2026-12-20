@@ -47,12 +47,12 @@
         </Grid>
       </Border>
 
-      <!-- Mode indicator. #569CD6 (mode accent) kept literal (editor blue, != IdeAccent #3794FF). -->
+      <!-- Mode indicator. -->
       <Border DockPanel.Dock="Top" Background="{DynamicResource IdeContextBg}" Padding="12,4">
         <StackPanel Orientation="Horizontal" Spacing="16">
           <StackPanel Orientation="Horizontal">
             <TextBlock Text="Mode: " FontSize="11" Foreground="{DynamicResource IdeFgMuted}"/>
-            <TextBlock Text="{Binding Mode}" FontSize="11" Foreground="#569CD6"/>
+            <TextBlock Text="{Binding Mode}" FontSize="11" Foreground="{DynamicResource IdeAccent}"/>
           </StackPanel>
           <TextBlock Text="↑↓ Navigate" FontSize="11" Foreground="{DynamicResource IdeFgSubtle}"/>
           <TextBlock Text="Enter Select" FontSize="11" Foreground="{DynamicResource IdeFgSubtle}"/>

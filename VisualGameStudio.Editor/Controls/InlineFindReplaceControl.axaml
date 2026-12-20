@@ -9,10 +9,10 @@
 
   <UserControl.Styles>
     <Style Selector="TextBox.searchBox">
-      <Setter Property="Background" Value="#3C3C3C"/>
-      <Setter Property="Foreground" Value="#CCCCCC"/>
-      <Setter Property="BorderBrush" Value="#3C3C3C"/>
-      <Setter Property="CaretBrush" Value="#CCCCCC"/>
+      <Setter Property="Background" Value="{DynamicResource IdeInputBg}"/>
+      <Setter Property="Foreground" Value="{DynamicResource IdeFg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource IdeInputBorder}"/>
+      <Setter Property="CaretBrush" Value="{DynamicResource IdeFg}"/>
       <Setter Property="MinHeight" Value="26"/>
       <Setter Property="Padding" Value="6,3"/>
       <Setter Property="FontSize" Value="13"/>
@@ -20,16 +20,16 @@
       <Setter Property="CornerRadius" Value="2"/>
     </Style>
     <Style Selector="TextBox.searchBox:focus">
-      <Setter Property="BorderBrush" Value="#007ACC"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource IdeAccent}"/>
     </Style>
     <Style Selector="TextBox.searchBox.hasError">
-      <Setter Property="BorderBrush" Value="#F44747"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource IdeErrorBorder}"/>
     </Style>
     <Style Selector="TextBox.searchBoxMultiline">
-      <Setter Property="Background" Value="#3C3C3C"/>
-      <Setter Property="Foreground" Value="#CCCCCC"/>
-      <Setter Property="BorderBrush" Value="#3C3C3C"/>
-      <Setter Property="CaretBrush" Value="#CCCCCC"/>
+      <Setter Property="Background" Value="{DynamicResource IdeInputBg}"/>
+      <Setter Property="Foreground" Value="{DynamicResource IdeFg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource IdeInputBorder}"/>
+      <Setter Property="CaretBrush" Value="{DynamicResource IdeFg}"/>
       <Setter Property="MinHeight" Value="26"/>
       <Setter Property="MaxHeight" Value="120"/>
       <Setter Property="Padding" Value="6,3"/>
@@ -40,14 +40,14 @@
       <Setter Property="TextWrapping" Value="NoWrap"/>
     </Style>
     <Style Selector="TextBox.searchBoxMultiline:focus">
-      <Setter Property="BorderBrush" Value="#007ACC"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource IdeAccent}"/>
     </Style>
     <Style Selector="TextBox.searchBoxMultiline.hasError">
-      <Setter Property="BorderBrush" Value="#F44747"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource IdeErrorBorder}"/>
     </Style>
     <Style Selector="Button.iconBtn">
       <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="Foreground" Value="#CCCCCC"/>
+      <Setter Property="Foreground" Value="{DynamicResource IdeFg}"/>
       <Setter Property="Padding" Value="4,2"/>
       <Setter Property="Width" Value="26"/>
       <Setter Property="Height" Value="26"/>
@@ -57,17 +57,17 @@
       <Setter Property="CornerRadius" Value="3"/>
     </Style>
     <Style Selector="Button.iconBtn:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#454545"/>
+      <Setter Property="Background" Value="{DynamicResource IdeHoverBg}"/>
     </Style>
     <Style Selector="Button.iconBtn:pressed /template/ ContentPresenter">
-      <Setter Property="Background" Value="#505050"/>
+      <Setter Property="Background" Value="{DynamicResource IdeHoverBg}"/>
     </Style>
     <Style Selector="Button.iconBtn:disabled /template/ ContentPresenter">
       <Setter Property="Opacity" Value="0.4"/>
     </Style>
     <Style Selector="ToggleButton.toggleBtn">
       <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="Foreground" Value="#808080"/>
+      <Setter Property="Foreground" Value="{DynamicResource IdeFgMuted}"/>
       <Setter Property="Padding" Value="4,2"/>
       <Setter Property="Width" Value="28"/>
       <Setter Property="Height" Value="26"/>
@@ -81,20 +81,20 @@
       <Setter Property="CornerRadius" Value="3"/>
     </Style>
     <Style Selector="ToggleButton.toggleBtn:checked /template/ ContentPresenter">
-      <Setter Property="Background" Value="#094771"/>
-      <Setter Property="Foreground" Value="#FFFFFF"/>
-      <Setter Property="BorderBrush" Value="#007ACC"/>
+      <Setter Property="Background" Value="{DynamicResource IdeListSelected}"/>
+      <Setter Property="Foreground" Value="{DynamicResource IdeFg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource IdeAccent}"/>
     </Style>
     <Style Selector="ToggleButton.toggleBtn:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#454545"/>
+      <Setter Property="Background" Value="{DynamicResource IdeHoverBg}"/>
     </Style>
     <Style Selector="ToggleButton.toggleBtn:checked:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#0D5E9E"/>
+      <Setter Property="Background" Value="{DynamicResource IdeListSelected}"/>
     </Style>
   </UserControl.Styles>
 
-  <Border Background="#252526"
-          BorderBrush="#454545"
+  <Border Background="{DynamicResource IdePanelBg}"
+          BorderBrush="{DynamicResource IdeContextBorder}"
           BorderThickness="1"
           CornerRadius="0,0,4,4"
           Padding="6,4"
@@ -111,9 +111,9 @@
                 Margin="0,0,2,0">
           <Panel>
             <TextBlock x:Name="ChevronRight" Text="&#xE76C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10" IsVisible="True"
-                       HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#CCCCCC"/>
+                       HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource IdeFg}"/>
             <TextBlock x:Name="ChevronDown" Text="&#xE70D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10" IsVisible="False"
-                       HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#CCCCCC"/>
+                       HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource IdeFg}"/>
           </Panel>
         </Button>
 
@@ -129,7 +129,7 @@
         <TextBlock Grid.Column="2"
                    x:Name="MatchCountDisplay"
                    Text="No results"
-                   Foreground="#808080"
+                   Foreground="{DynamicResource IdeFgMuted}"
                    FontSize="11"
                    FontFamily="Segoe UI, sans-serif"
                    VerticalAlignment="Center"

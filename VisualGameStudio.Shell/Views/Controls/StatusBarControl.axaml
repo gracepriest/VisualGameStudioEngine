@@ -30,7 +30,7 @@
 
     <!-- Status bar text style -->
     <Style Selector="Button.statusItem TextBlock">
-      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="Foreground" Value="{DynamicResource IdeStatusBarFg}"/>
       <Setter Property="FontSize" Value="12"/>
       <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
@@ -44,8 +44,8 @@
 
     <!-- Picker popup style -->
     <Style Selector="Border.pickerPopup">
-      <Setter Property="Background" Value="#252526"/>
-      <Setter Property="BorderBrush" Value="#454545"/>
+      <Setter Property="Background" Value="{DynamicResource IdePanelBg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource IdeContextBorder}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="3"/>
       <Setter Property="Padding" Value="4"/>
@@ -61,38 +61,36 @@
       <Setter Property="CornerRadius" Value="3"/>
     </Style>
     <Style Selector="Button.pickerItem:pointerover">
-      <Setter Property="Background" Value="#094771"/>
+      <Setter Property="Background" Value="{DynamicResource IdeListSelected}"/>
     </Style>
     <Style Selector="Button.pickerItem TextBlock">
-      <Setter Property="Foreground" Value="#CCCCCC"/>
+      <Setter Property="Foreground" Value="{DynamicResource IdeFg}"/>
       <Setter Property="FontSize" Value="12"/>
     </Style>
 
     <Style Selector="TextBlock.pickerHeader">
-      <Setter Property="Foreground" Value="#888888"/>
+      <Setter Property="Foreground" Value="{DynamicResource IdeFgMuted}"/>
       <Setter Property="FontSize" Value="11"/>
       <Setter Property="Margin" Value="8,4,8,2"/>
     </Style>
 
     <!-- Notification item -->
     <Style Selector="Border.notificationItem">
-      <Setter Property="Background" Value="#2D2D30"/>
+      <Setter Property="Background" Value="{DynamicResource IdeMenuBg}"/>
       <Setter Property="CornerRadius" Value="3"/>
       <Setter Property="Padding" Value="8,6"/>
       <Setter Property="Margin" Value="2"/>
     </Style>
     <Style Selector="Border.notificationItem:pointerover">
-      <Setter Property="Background" Value="#383838"/>
+      <Setter Property="Background" Value="{DynamicResource IdeListHover}"/>
     </Style>
   </UserControl.Styles>
 
   <Panel>
     <!-- Main status bar -->
     <Border Name="StatusBarBorder"
-            Height="22">
-      <Border.Background>
-        <SolidColorBrush Color="#007ACC"/>
-      </Border.Background>
+            Height="22"
+            Background="{DynamicResource IdeStatusBarBg}">
 
       <DockPanel LastChildFill="True">
 
@@ -145,7 +143,7 @@
               </StackPanel>
               <!-- Warnings -->
               <StackPanel Orientation="Horizontal" Spacing="2">
-                <TextBlock Text="&#x26A0;" Foreground="#F0AD4E" FontSize="12"
+                <TextBlock Text="&#x26A0;" Foreground="{DynamicResource IdeStatusBarFg}" FontSize="12"
                            VerticalAlignment="Center" Margin="0,-1,0,0"/>
                 <TextBlock Text="{Binding WarningCount}" VerticalAlignment="Center"/>
               </StackPanel>
@@ -162,7 +160,7 @@
                   AutomationProperties.Name="Running Tasks">
             <StackPanel Orientation="Horizontal" Spacing="4">
               <TextBlock Name="SpinnerText" Text="&#x21BB;" FontSize="13"
-                         VerticalAlignment="Center" Foreground="White">
+                         VerticalAlignment="Center" Foreground="{DynamicResource IdeStatusBarFg}">
                 <TextBlock.RenderTransform>
                   <RotateTransform/>
                 </TextBlock.RenderTransform>
@@ -173,11 +171,11 @@
 
           <!-- 13. Debug status (contextual - orange background) -->
           <Border IsVisible="{Binding IsDebugging}" Padding="8,0"
-                  Background="#CC6633" VerticalAlignment="Stretch">
+                  Background="{DynamicResource IdeStatusBarDebugBg}" VerticalAlignment="Stretch">
             <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-              <TextBlock Text="&#x25B6;" Foreground="White" FontSize="10" VerticalAlignment="Center"/>
-              <TextBlock Text="Debugging:" Foreground="White" FontSize="12" VerticalAlignment="Center"/>
-              <TextBlock Text="{Binding DebugTarget}" Foreground="White" FontSize="12"
+              <TextBlock Text="&#x25B6;" Foreground="{DynamicResource IdeStatusBarFg}" FontSize="10" VerticalAlignment="Center"/>
+              <TextBlock Text="Debugging:" Foreground="{DynamicResource IdeStatusBarFg}" FontSize="12" VerticalAlignment="Center"/>
+              <TextBlock Text="{Binding DebugTarget}" Foreground="{DynamicResource IdeStatusBarFg}" FontSize="12"
                          VerticalAlignment="Center" MaxWidth="200" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
           </Border>
@@ -186,10 +184,10 @@
           <Border IsVisible="{Binding ShowBuildStatus}" Padding="6,0" VerticalAlignment="Stretch">
             <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
               <TextBlock Text="&#x21BB;" FontSize="12" VerticalAlignment="Center"
-                         IsVisible="{Binding IsBuildRunning}" Foreground="White"/>
+                         IsVisible="{Binding IsBuildRunning}" Foreground="{DynamicResource IdeStatusBarFg}"/>
               <TextBlock Text="&#x2713;" FontSize="13" VerticalAlignment="Center"
-                         IsVisible="{Binding BuildSucceeded}" Foreground="#89D185"/>
-              <TextBlock Text="{Binding BuildStatusText}" Foreground="White" FontSize="12"
+                         IsVisible="{Binding BuildSucceeded}" Foreground="{DynamicResource IdeStatusBarFg}"/>
+              <TextBlock Text="{Binding BuildStatusText}" Foreground="{DynamicResource IdeStatusBarFg}" FontSize="12"
                          VerticalAlignment="Center"/>
             </StackPanel>
           </Border>
@@ -206,7 +204,7 @@
                   <TextBlock Text="!" Foreground="White" FontSize="9" FontWeight="Bold"
                              HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-1,0,0"/>
                 </Border>
-                <TextBlock Foreground="#FFB0B0" VerticalAlignment="Center">
+                <TextBlock Foreground="{DynamicResource IdeStatusBarFg}" VerticalAlignment="Center">
                   <TextBlock.Text>
                     <MultiBinding StringFormat="{}{0} merge conflict{1}">
                       <Binding Path="MergeConflictCount"/>
@@ -273,13 +271,13 @@
                   Command="{Binding ShowLanguagePickerCommand}"
                   ToolTip.Tip="Select Language Mode"
                   AutomationProperties.Name="Language Mode">
-            <TextBlock Text="{Binding LanguageMode}" Foreground="#80CCFF" VerticalAlignment="Center"/>
+            <TextBlock Text="{Binding LanguageMode}" Foreground="{DynamicResource IdeStatusBarFg}" VerticalAlignment="Center"/>
           </Button>
 
           <!-- File type hint for .mod/.cls files -->
           <TextBlock Text="{Binding FileTypeHint}"
                      IsVisible="{Binding HasFileTypeHint}"
-                     Foreground="#AAAAAA"
+                     Foreground="{DynamicResource IdeStatusBarFg}"
                      FontSize="11"
                      FontStyle="Italic"
                      VerticalAlignment="Center"
@@ -322,7 +320,7 @@
                   IsVisible="{Binding HasSelection}"
                   IsHitTestVisible="False"
                   AutomationProperties.Name="Selection Info">
-            <TextBlock Text="{Binding SelectionInfo}" VerticalAlignment="Center" Foreground="#CCCCCC"/>
+            <TextBlock Text="{Binding SelectionInfo}" VerticalAlignment="Center" Foreground="{DynamicResource IdeStatusBarFg}"/>
           </Button>
 
           <Border Classes="statusSeparator" IsVisible="{Binding HasSelection}"/>
@@ -361,7 +359,7 @@
           <TextBlock Classes="pickerHeader" DockPanel.Dock="Top" Text="Switch Branch"/>
           <TextBox DockPanel.Dock="Top" Watermark="Search branches..."
                    Text="{Binding BranchSearchText}" Margin="4"
-                   Background="#1E1E1E" Foreground="#CCCCCC" BorderBrush="#3C3C3C"
+                   Background="{DynamicResource IdeInputBg}" Foreground="{DynamicResource IdeFg}" BorderBrush="{DynamicResource IdeInputBorder}"
                    FontSize="12"/>
           <Button Classes="pickerItem" DockPanel.Dock="Bottom"
                   Command="{Binding CreateNewBranchCommand}">
@@ -379,7 +377,7 @@
                           CommandParameter="{Binding}">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                       <TextBlock Text="&#xE0A0;" FontFamily="Segoe UI Symbol" FontSize="11"
-                                 VerticalAlignment="Center" Foreground="#569CD6"/>
+                                 VerticalAlignment="Center" Foreground="{DynamicResource IdeCodeKeyword}"/>
                       <TextBlock Text="{Binding}"/>
                     </StackPanel>
                   </Button>
@@ -409,7 +407,7 @@
             <TextBlock Text="8"/>
           </Button>
 
-          <Border Height="1" Background="#3C3C3C" Margin="4,4"/>
+          <Border Height="1" Background="{DynamicResource IdeBorder}" Margin="4,4"/>
 
           <TextBlock Classes="pickerHeader" Text="Indent Using Tabs"/>
           <Button Classes="pickerItem" Command="{Binding SetIndentTabsCommand}" CommandParameter="2">
@@ -486,7 +484,7 @@
           <TextBlock Classes="pickerHeader" DockPanel.Dock="Top" Text="Select Language Mode"/>
           <TextBox DockPanel.Dock="Top" Watermark="Search languages..."
                    Text="{Binding LanguageSearchText}" Margin="4"
-                   Background="#1E1E1E" Foreground="#CCCCCC" BorderBrush="#3C3C3C"
+                   Background="{DynamicResource IdeInputBg}" Foreground="{DynamicResource IdeFg}" BorderBrush="{DynamicResource IdeInputBorder}"
                    FontSize="12"/>
           <ScrollViewer MaxHeight="250">
             <ItemsControl ItemsSource="{Binding AvailableLanguages}">
@@ -513,12 +511,12 @@
       <Border Classes="pickerPopup" MaxHeight="400" MinWidth="350" MaxWidth="400">
         <DockPanel>
           <DockPanel DockPanel.Dock="Top" Margin="4,4,4,8">
-            <TextBlock Text="Notifications" Foreground="#CCCCCC" FontSize="13"
+            <TextBlock Text="Notifications" Foreground="{DynamicResource IdeFg}" FontSize="13"
                        FontWeight="SemiBold" VerticalAlignment="Center"/>
             <Button DockPanel.Dock="Right" Classes="pickerItem"
                     Command="{Binding ClearAllNotificationsCommand}"
                     HorizontalAlignment="Right" Padding="4,2">
-              <TextBlock Text="Clear All" FontSize="11" Foreground="#569CD6"/>
+              <TextBlock Text="Clear All" FontSize="11" Foreground="{DynamicResource IdeAccent}"/>
             </Button>
           </DockPanel>
 
@@ -533,20 +531,20 @@
                               Cursor="Hand"
                               Command="{Binding $parent[UserControl].DataContext.DismissNotificationCommand}"
                               CommandParameter="{Binding}">
-                        <TextBlock Text="&#x2715;" Foreground="#888888" FontSize="11"/>
+                        <TextBlock Text="&#x2715;" Foreground="{DynamicResource IdeFgMuted}" FontSize="11"/>
                       </Button>
 
                       <StackPanel Spacing="2">
                         <DockPanel>
                           <TextBlock Text="{Binding SeverityIcon}" FontSize="12"
                                      VerticalAlignment="Center" Margin="0,0,6,0"/>
-                          <TextBlock Text="{Binding Source}" Foreground="#569CD6" FontSize="11"
+                          <TextBlock Text="{Binding Source}" Foreground="{DynamicResource IdeAccent}" FontSize="11"
                                      VerticalAlignment="Center"/>
                           <TextBlock DockPanel.Dock="Right" Text="{Binding TimeText}"
-                                     Foreground="#666666" FontSize="10"
+                                     Foreground="{DynamicResource IdeFgSubtle}" FontSize="10"
                                      HorizontalAlignment="Right" VerticalAlignment="Center"/>
                         </DockPanel>
-                        <TextBlock Text="{Binding Message}" Foreground="#CCCCCC" FontSize="12"
+                        <TextBlock Text="{Binding Message}" Foreground="{DynamicResource IdeFg}" FontSize="12"
                                    TextWrapping="Wrap"/>
                       </StackPanel>
                     </DockPanel>
@@ -558,7 +556,7 @@
 
           <!-- Empty state -->
           <TextBlock Text="No notifications"
-                     Foreground="#666666" FontSize="12"
+                     Foreground="{DynamicResource IdeFgSubtle}" FontSize="12"
                      HorizontalAlignment="Center" VerticalAlignment="Center"
                      Margin="0,20"
                      IsVisible="{Binding Notifications.Count, Converter={x:Static local:ZeroIntToBoolConverter.Instance}}"/>

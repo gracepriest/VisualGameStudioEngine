@@ -14,7 +14,7 @@
           <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
             <TextBlock Text="Outline" Classes="panelTitle"/>
             <TextBlock Text="{Binding CurrentFile}"
-                       Foreground="#808080"
+                       Foreground="{DynamicResource IdeFgMuted}"
                        FontSize="11"
                        VerticalAlignment="Center"/>
           </StackPanel>
@@ -40,10 +40,10 @@
                          FontSize="12"
                          VerticalAlignment="Center"/>
               <TextBlock Text="{Binding Name}"
-                         Foreground="#CCCCCC"
+                         Foreground="{DynamicResource IdeFg}"
                          VerticalAlignment="Center"/>
               <TextBlock Text="{Binding Line, StringFormat=': {0}'}"
-                         Foreground="#606060"
+                         Foreground="{DynamicResource IdeFgSubtle}"
                          FontSize="10"
                          VerticalAlignment="Center"/>
             </StackPanel>

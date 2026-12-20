@@ -85,7 +85,7 @@
               <!-- Stash Name -->
               <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8">
                 <TextBlock Text="{Binding DisplayName}"
-                           Foreground="#569CD6"
+                           Foreground="{DynamicResource IdeCodeKeyword}"
                            FontWeight="SemiBold"
                            FontSize="12"/>
                 <TextBlock Text="{Binding BranchName}"

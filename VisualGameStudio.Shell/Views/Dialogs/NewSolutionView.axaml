@@ -15,11 +15,11 @@
     <vm:NewSolutionViewModel/>
   </Design.DataContext>
 
-  <Grid RowDefinitions="*,Auto" Background="#1E1E1E">
+  <Grid RowDefinitions="*,Auto" Background="{DynamicResource IdeBg}">
     <!-- Main Content -->
     <ScrollViewer Grid.Row="0" Padding="16">
       <StackPanel Spacing="16">
-        <Border Background="#252526" CornerRadius="4" Padding="16">
+        <Border Background="{DynamicResource IdePanelBg}" CornerRadius="4" Padding="16">
           <StackPanel Spacing="12">
             <TextBlock Text="Configure New Solution"
                        FontWeight="SemiBold"
@@ -55,33 +55,33 @@
             <StackPanel Spacing="4"
                         IsVisible="{Binding SolutionFilePreview, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
               <TextBlock Text="Solution will be created at:"
-                         Foreground="#808080"
+                         Foreground="{DynamicResource IdeFgMuted}"
                          FontSize="11"/>
               <TextBlock Text="{Binding SolutionFilePreview}"
                          FontSize="11"
-                         Foreground="#569CD6"
+                         Foreground="{DynamicResource IdeAccent}"
                          TextWrapping="Wrap"/>
             </StackPanel>
           </StackPanel>
         </Border>
 
         <!-- Error Message -->
-        <Border Background="#4E2A2A"
+        <Border Background="{DynamicResource IdeErrorBg}"
                 CornerRadius="4"
                 Padding="12"
                 IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
           <TextBlock Text="{Binding ErrorMessage}"
-                     Foreground="#F48771"/>
+                     Foreground="{DynamicResource IdeErrorFg}"/>
         </Border>
       </StackPanel>
     </ScrollViewer>
 
     <!-- Buttons -->
     <Border Grid.Row="1"
-            Background="#2D2D2D"
+            Background="{DynamicResource IdeFooterBg}"
             Padding="16,12"
             BorderThickness="0,1,0,0"
-            BorderBrush="#3C3C3C">
+            BorderBrush="{DynamicResource IdeFooterBorder}">
       <StackPanel Orientation="Horizontal"
                   HorizontalAlignment="Right"
                   Spacing="8">

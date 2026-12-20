@@ -40,6 +40,18 @@ public partial class WelcomeDocumentViewModel : ViewModelBase
     private ObservableCollection<LearnLink> _learnLinks = new();
 
     /// <summary>
+    /// The styles, offered once on the first start after Workbench 6 became the default (Phase 8): a new user sees
+    /// what else there is, and a returning one who never chose a style sees why the IDE looks different.
+    /// </summary>
+    [ObservableProperty]
+    private bool _showStyleOffer;
+
+    /// <summary>Every style, the one in use marked when the offer is shown. Read from <see cref="IdeStyle.All"/>, never
+    /// a list of its own.</summary>
+    [ObservableProperty]
+    private IReadOnlyList<StyleChoice> _styleChoices = Array.Empty<StyleChoice>();
+
+    /// <summary>
     /// DI-friendly constructor. Only the services are required; action callbacks can be set later
     /// via SetCallbacks(). The settings service is optional so headless tests can construct the VM
     /// without one; the DI container supplies it.
@@ -257,6 +269,34 @@ public partial class WelcomeDocumentViewModel : ViewModelBase
         _cloneRepository?.Invoke();
     }
 
+    /// <summary>
+    /// Called by the view once it is on screen. The offer is remembered HERE, not when this view model is built: it is
+    /// a singleton built on every launch, including the ones that restore a project and show no Start Page, and
+    /// remembering it there spent the offer unseen. An offer not yet answered stays up until it is, this session.
+    /// </summary>
+    public void OnStartPageShown()
+    {
+        if (_settingsService == null || ShowStyleOffer) return;
+        if (_settingsService.Get(StyleManager.OfferShownKey, false, SettingsScope.User)) return;
+        StyleChoices = IdeStyle.All.Select(s => new StyleChoice(s.Id, s.DisplayName, s == StyleManager.Current)).ToList();
+        ShowStyleOffer = true;
+        _settingsService.Set(StyleManager.OfferShownKey, true, SettingsScope.User);
+    }
+
+    /// <summary>Switches to the style picked on the offer, saves it as the user's, and puts the offer away.</summary>
+    [RelayCommand]
+    private void ChooseStyle(string? id)
+    {
+        var style = IdeStyle.FromId(id);
+        StyleManager.Apply(style);
+        _settingsService?.Set(StyleManager.SettingKey, style.Id, SettingsScope.User);
+        ShowStyleOffer = false;
+    }
+
+    /// <summary>Keeps the style in use and puts the offer away.</summary>
+    [RelayCommand]
+    private void DismissStyleOffer() => ShowStyleOffer = false;
+
     [RelayCommand]
     private void OpenLearnLink(LearnLink? link)
     {
@@ -311,6 +351,9 @@ public class WalkthroughItem
     public string Description { get; set; } = "";
     public bool IsCompleted { get; set; }
 }
+
+/// <summary>One style on the Start Page's offer.</summary>
+public sealed record StyleChoice(string Id, string DisplayName, bool IsCurrent);
 
 public class LearnLink
 {

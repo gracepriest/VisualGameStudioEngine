@@ -19,12 +19,12 @@
       <Setter Property="Background" Value="{DynamicResource IdePanelBg}"/>
       <Setter Property="Foreground" Value="{DynamicResource IdeFg}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource IdeBorder}"/>
-      <Setter Property="CaretBrush" Value="#FFFFFF"/>
+      <Setter Property="CaretBrush" Value="{DynamicResource IdeFg}"/>
       <Setter Property="FontFamily" Value="Cascadia Code, Consolas, monospace"/>
       <Setter Property="FontSize" Value="12"/>
     </Style>
     <Style Selector="TextBox:focus">
-      <Setter Property="BorderBrush" Value="#007ACC"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource IdeAccent}"/>
     </Style>
     <Style Selector="Button.toolbar-btn">
       <Setter Property="Background" Value="Transparent"/>
@@ -97,7 +97,7 @@
                   <TextBlock Grid.Column="0"
                              Classes="console-text"
                              Text="{Binding Timestamp, StringFormat='{}{0:HH:mm:ss.fff} '}"
-                             Foreground="#6A6A6A"
+                             Foreground="{DynamicResource IdeFgSubtle}"
                              IsVisible="{Binding $parent[ItemsControl].DataContext.ShowTimestamps}"/>
 
                   <!-- Entry type prefix (>, E, W, i) -->
@@ -128,7 +128,7 @@
                       <!-- Type name for output entries (cyan) -->
                       <TextBlock Classes="console-text"
                                  Text="{Binding TypeName, StringFormat=' ({0})'}"
-                                 Foreground="#4EC9B0"
+                                 Foreground="{DynamicResource IdeCodeType}"
                                  IsVisible="{Binding TypeName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                  VerticalAlignment="Center"/>
                     </StackPanel>
@@ -146,7 +146,7 @@
                                        TextWrapping="Wrap"/>
                             <TextBlock Classes="console-text"
                                        Text="{Binding TypeName, StringFormat=' ({0})'}"
-                                       Foreground="#4EC9B0"
+                                       Foreground="{DynamicResource IdeCodeType}"
                                        IsVisible="{Binding TypeName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                           </StackPanel>
                         </DataTemplate>
@@ -176,7 +176,7 @@
       <!-- Prompt -->
       <TextBlock Grid.Column="0"
                  Text=">"
-                 Foreground="#569CD6"
+                 Foreground="{DynamicResource IdeCodeKeyword}"
                  FontFamily="Cascadia Code, Consolas, monospace"
                  FontSize="12"
                  FontWeight="Bold"

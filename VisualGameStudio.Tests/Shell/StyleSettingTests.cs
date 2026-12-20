@@ -63,7 +63,8 @@ public class StyleSettingTests
     {
         var setting = _service.GetSchemas().SelectMany(c => c.Properties).Single(p => p.Key == StyleManager.SettingKey);
         Assert.That(setting.Enum, Is.EqualTo(IdeStyle.All.Select(s => s.Id)));
-        Assert.That(setting.Default, Is.EqualTo(IdeStyle.Modern.Id));
+        Assert.That(setting.Default, Is.EqualTo(IdeStyle.Default.Id));
+        Assert.That(IdeStyle.Default, Is.SameAs(IdeStyle.Workbench6), "Phase 8: a new install shows Workbench 6");
     }
 
     [AvaloniaTest]
@@ -108,19 +109,20 @@ public class StyleSettingTests
     });
 
     [AvaloniaTest]
-    public Task ResettingTheSettings_ReturnsToModern() => KeepingTheLook(async () =>
+    /// <summary>Phase 8: the default is Workbench 6, so resetting returns there.</summary>
+    public Task ResettingTheSettings_ReturnsToTheDefault_Workbench6() => KeepingTheLook(async () =>
     {
-        _service.Set(StyleManager.SettingKey, "workbench6", SettingsScope.User);
+        _service.Set(StyleManager.SettingKey, "modern", SettingsScope.User);
         StyleManager.LoadFromSettings(_service);
         var vm = new SettingsViewModel(_service);
         vm.ConfirmResetInteraction = (_, _) => Task.FromResult(true);
         vm.LegacyResetPath = Path.Combine(_home, "none.json");
-        Assert.That(vm.SelectedStyle, Is.EqualTo("workbench6"));
+        Assert.That(vm.SelectedStyle, Is.EqualTo("modern"));
 
         await vm.ResetToDefaultsCommand.ExecuteAsync(null);
 
-        Assert.That(StyleManager.Current, Is.SameAs(IdeStyle.Modern));
-        Assert.That(vm.SelectedStyle, Is.EqualTo("modern"));
+        Assert.That(StyleManager.Current, Is.SameAs(IdeStyle.Workbench6));
+        Assert.That(vm.SelectedStyle, Is.EqualTo("workbench6"));
     });
 
     /// <summary>The style is the user's, not the project's: a project opens after the style is chosen, so a saved one would not apply.</summary>

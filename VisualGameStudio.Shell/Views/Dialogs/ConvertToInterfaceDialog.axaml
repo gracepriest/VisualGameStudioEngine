@@ -38,7 +38,7 @@
         <ItemsControl.ItemTemplate>
           <DataTemplate>
             <Border Background="{DynamicResource IdeBorder}" CornerRadius="3" Padding="6,2" Margin="0,0,4,4">
-              <TextBlock Text="{Binding}" Foreground="#4EC9B0" FontFamily="Consolas"/>
+              <TextBlock Text="{Binding}" Foreground="{DynamicResource IdeCodeType}" FontFamily="Consolas"/>
             </Border>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
@@ -128,11 +128,11 @@
                         Margin="4,2">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <TextBlock Text="{Binding Kind}"
-                             Foreground="#569CD6"
+                             Foreground="{DynamicResource IdeCodeKeyword}"
                              FontFamily="Consolas"
                              Width="70"/>
                   <TextBlock Text="{Binding InterfaceSignature}"
-                             Foreground="#DCDCAA"
+                             Foreground="{DynamicResource IdeCodeFunction}"
                              FontFamily="Consolas"/>
                 </StackPanel>
               </CheckBox>
@@ -168,7 +168,7 @@
         <TextBlock Text="{Binding Preview}"
                    FontFamily="Consolas, Courier New, monospace"
                    FontSize="12"
-                   Foreground="#DCDCAA"
+                   Foreground="{DynamicResource IdeCodeFunction}"
                    Padding="8"
                    TextWrapping="NoWrap"/>
       </ScrollViewer>

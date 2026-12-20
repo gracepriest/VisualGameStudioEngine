@@ -35,7 +35,15 @@ public sealed record IdeStyle(string Id, string DisplayName, IdeSkin Skin, bool 
     // ⚠ Must stay below the fields it lists: static fields initialize in text order.
     public static IReadOnlyList<IdeStyle> All { get; } = new[] { Modern, Workbench6, VisualBasic6, Classic };
 
-    /// <summary>Unknown ids (an older build, a typo in settings.json) fall back to Modern.</summary>
+    /// <summary>What a new install shows: no style saved yet (Phase 8). A user who chose one keeps it.</summary>
+    public static IdeStyle Default => Workbench6;
+
+    /// <summary>
+    /// No id at all is a new install, which gets <see cref="Default"/>. ⛔ An id this build does not know (a newer
+    /// build's style, a typo in settings.json) still falls back to Modern, never to the new default.
+    /// </summary>
     public static IdeStyle FromId(string? id) =>
-        All.FirstOrDefault(s => string.Equals(s.Id, id, StringComparison.OrdinalIgnoreCase)) ?? Modern;
+        string.IsNullOrWhiteSpace(id)
+            ? Default
+            : All.FirstOrDefault(s => string.Equals(s.Id, id.Trim(), StringComparison.OrdinalIgnoreCase)) ?? Modern;
 }

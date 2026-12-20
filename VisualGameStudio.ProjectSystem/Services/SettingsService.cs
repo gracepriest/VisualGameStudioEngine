@@ -1135,7 +1135,8 @@ public class SettingsService : ISettingsService, IDisposable
                 Prop("workbench.colorTheme", SettingsPropertyType.String, "Color Theme", "Dark", "Specifies the overall color theme.",
                     enumVals: new[] { "Dark", "Light", "High Contrast" }),
                 // ⚠ Same ids as IdeStyle.All (this project cannot see the Shell): StyleSettingTests pins the pair.
-                Prop("workbench.style", SettingsPropertyType.String, "IDE Style", "modern", "Controls how the IDE looks. The color theme is a separate setting.",
+                // The default is IdeStyle.Default (Workbench 6 since Phase 8); an unknown value is still Modern.
+                Prop("workbench.style", SettingsPropertyType.String, "IDE Style", "workbench6", "Controls how the IDE looks. The color theme is a separate setting.",
                     enumVals: new[] { "modern", "workbench6", "vb6", "classic" }),
                 // Written by the Classic finish's New Project window (its View as: Large icons / List), read when it opens.
                 Prop("workbench.newProject.viewAsList", SettingsPropertyType.Boolean, "New Project: View as List", false,

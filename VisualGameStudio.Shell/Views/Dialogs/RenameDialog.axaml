@@ -72,7 +72,7 @@
                               Margin="0,0,8,0"/>
                     <StackPanel Grid.Column="1">
                       <StackPanel Orientation="Horizontal" Spacing="8">
-                        <TextBlock Text="{Binding FileName}" Foreground="#DCDCAA"/>
+                        <TextBlock Text="{Binding FileName}" Foreground="{DynamicResource IdeCodeFunction}"/>
                         <TextBlock Text="{Binding Line, StringFormat='Line {0}'}"
                                    Foreground="{DynamicResource IdeFgSubtle}" FontSize="11"/>
                         <Border Background="#569CD6"

@@ -7,7 +7,7 @@
              x:Class="VisualGameStudio.Shell.Views.Dialogs.FindReplaceView"
              x:DataType="vm:FindReplaceViewModel">
 
-  <Border Background="#252526" BorderBrush="#3C3C3C" BorderThickness="0,0,0,1" Padding="8">
+  <Border Background="{DynamicResource IdePanelBg}" BorderBrush="{DynamicResource IdeBorder}" BorderThickness="0,0,0,1" Padding="8">
     <Grid RowDefinitions="Auto,Auto,Auto">
       <!-- Find Row -->
       <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto">
@@ -98,7 +98,7 @@
       <!-- Status Row -->
       <TextBlock Grid.Row="2"
                  Text="{Binding StatusText}"
-                 Foreground="#808080"
+                 Foreground="{DynamicResource IdeFgMuted}"
                  FontSize="11"
                  Margin="28,4,0,0"/>
     </Grid>

@@ -8,18 +8,8 @@
 
              Background="{DynamicResource IdeEditorBg}">
 
-  <!-- Theme migration (Task 1.6d): chrome hexes lowered to Ide* DynamicResources by
-       dark-identity (the key's Dark value equals the literal it replaced). Intentional
-       LEFT-LITERAL colors, none of which equal any theme key's Dark value:
-         #569CD6  editor keyword blue used as icon-glyph accent (!= IdeAccent Dark #3794FF)
-         #333333  1px section dividers + folder/learn icon chips (only IdeActivityBarBg has
-                  this Dark value, and it is dark-by-design in Light — wrong role here)
-         #0E639C  the "New Project +" primary-button-blue tile (matches Button.primary's
-                  own literal; no theme key exists for it)
-         White    the "+" glyph on that fixed-blue tile
-         #555555  walkthrough step circle outline
-         #CE9178  syntax string-orange used for keyboard-shortcut key labels
-       #3794FF link text DID map (== IdeAccent Dark). -->
+  <!-- Colours are Ide* keys (Phase 8 sweep). The one literal left is the "New Project +" tile: #0E639C with a
+       White glyph, a fixed pair as on Button.primary, readable in every theme. -->
   <ScrollViewer HorizontalScrollBarVisibility="Disabled"
                 VerticalScrollBarVisibility="Auto">
     <Border HorizontalAlignment="Center" MaxWidth="900" Margin="40,30">
@@ -41,6 +31,54 @@
                        VerticalAlignment="Center"/>
           </StackPanel>
         </StackPanel>
+
+        <!-- Phase 8: the styles, offered once (WelcomeDocumentViewModel.ShowStyleOffer). -->
+        <Border x:Name="StyleOffer"
+                IsVisible="{Binding ShowStyleOffer}"
+                Background="{DynamicResource IdePanelBg}"
+                BorderBrush="{DynamicResource IdeBorder}"
+                BorderThickness="1"
+                CornerRadius="4"
+                Padding="16,12">
+          <StackPanel Spacing="10">
+            <TextBlock Text="Choose how the IDE looks"
+                       FontSize="15" FontWeight="SemiBold"
+                       Foreground="{DynamicResource IdeFg}"/>
+            <TextBlock Text="Workbench 6 is the new default. You can change it at any time from View, IDE Style, or in Settings."
+                       TextWrapping="Wrap"
+                       Foreground="{DynamicResource IdeFgMuted}"/>
+            <!-- Stacked, not in an outer WrapPanel: a horizontal WrapPanel measures its children with infinite width,
+                 so the choices inside would never wrap. -->
+            <StackPanel>
+              <ItemsControl ItemsSource="{Binding StyleChoices}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel Orientation="Horizontal"/>
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Button Classes="secondary styleChoice"
+                            Margin="0,0,8,8"
+                            Command="{Binding $parent[UserControl].DataContext.ChooseStyleCommand}"
+                            CommandParameter="{Binding Id}"
+                            AutomationProperties.Name="{Binding DisplayName}">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Text="{Binding DisplayName}"/>
+                        <TextBlock Text="(in use)" IsVisible="{Binding IsCurrent}"
+                                   Foreground="{DynamicResource IdeFgMuted}"/>
+                      </StackPanel>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Button Content="Keep this one"
+                      Classes="primary"
+                      HorizontalAlignment="Left"
+                      Command="{Binding DismissStyleOfferCommand}"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
 
         <!-- Two-Column Layout -->
         <Grid ColumnDefinitions="3*,2*">
@@ -68,7 +106,7 @@
                         IsVisible="{Binding RecentProjects.Count, Converter={x:Static local:PositiveIntToBoolConverter.Instance}}"/>
               </Grid>
 
-              <Border Height="1" Background="#333333"/>
+              <Border Height="1" Background="{DynamicResource IdeBorder}"/>
 
               <!-- Recent Projects List -->
               <ItemsControl ItemsSource="{Binding RecentProjects}">
@@ -89,10 +127,10 @@
                         <!-- Folder Icon -->
                         <Border Grid.Column="0" Width="36" Height="36"
                                 Margin="10,8"
-                                Background="#333333" CornerRadius="4">
+                                Background="{DynamicResource IdeHeaderBg}" CornerRadius="4">
                           <TextBlock Text="P"
                                      FontSize="16" FontWeight="SemiBold"
-                                     Foreground="#569CD6"
+                                     Foreground="{DynamicResource IdeAccent}"
                                      HorizontalAlignment="Center"
                                      VerticalAlignment="Center"/>
                         </Border>
@@ -146,7 +184,7 @@
                             <!-- Filled pin shown when pinned -->
                             <TextBlock Text="&#x25CF;"
                                        FontSize="14"
-                                       Foreground="#569CD6"
+                                       Foreground="{DynamicResource IdeAccent}"
                                        HorizontalAlignment="Center"
                                        VerticalAlignment="Center"
                                        IsVisible="{Binding IsPinned}"
@@ -201,7 +239,7 @@
                          FontSize="18"
                          FontWeight="SemiBold"
                          Foreground="{DynamicResource IdeFg}"/>
-              <Border Height="1" Background="#333333"/>
+              <Border Height="1" Background="{DynamicResource IdeBorder}"/>
 
               <ItemsControl ItemsSource="{Binding WalkthroughItems}">
                 <ItemsControl.ItemTemplate>
@@ -212,13 +250,13 @@
                         <Border Grid.Column="0"
                                 Width="22" Height="22"
                                 CornerRadius="11"
-                                BorderBrush="#555555"
+                                BorderBrush="{DynamicResource IdeInputBorder}"
                                 BorderThickness="1.5"
                                 Margin="0,0,12,0"
                                 VerticalAlignment="Center">
                           <TextBlock Text=""
                                      FontSize="12"
-                                     Foreground="#569CD6"
+                                     Foreground="{DynamicResource IdeAccent}"
                                      HorizontalAlignment="Center"
                                      VerticalAlignment="Center"
                                      IsVisible="{Binding IsCompleted}"/>
@@ -249,7 +287,7 @@
                          FontSize="18"
                          FontWeight="SemiBold"
                          Foreground="{DynamicResource IdeFg}"/>
-              <Border Height="1" Background="#333333"/>
+              <Border Height="1" Background="{DynamicResource IdeBorder}"/>
 
               <StackPanel Spacing="8">
                 <!-- New Project -->
@@ -299,7 +337,7 @@
                     <StackPanel Orientation="Horizontal" Spacing="14">
                       <Border Background="{DynamicResource IdeHeaderBg}" CornerRadius="6" Width="40" Height="40">
                         <TextBlock Text="O" FontSize="20" FontWeight="Bold"
-                                   Foreground="#569CD6"
+                                   Foreground="{DynamicResource IdeAccent}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                       </Border>
                       <StackPanel VerticalAlignment="Center">
@@ -328,7 +366,7 @@
                     <StackPanel Orientation="Horizontal" Spacing="14">
                       <Border Background="{DynamicResource IdeHeaderBg}" CornerRadius="6" Width="40" Height="40">
                         <TextBlock Text="F" FontSize="20" FontWeight="Bold"
-                                   Foreground="#569CD6"
+                                   Foreground="{DynamicResource IdeAccent}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                       </Border>
                       <StackPanel VerticalAlignment="Center">
@@ -357,7 +395,7 @@
                     <StackPanel Orientation="Horizontal" Spacing="14">
                       <Border Background="{DynamicResource IdeHeaderBg}" CornerRadius="6" Width="40" Height="40">
                         <TextBlock Text="G" FontSize="20" FontWeight="Bold"
-                                   Foreground="#569CD6"
+                                   Foreground="{DynamicResource IdeAccent}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                       </Border>
                       <StackPanel VerticalAlignment="Center">
@@ -376,7 +414,7 @@
                          FontSize="18"
                          FontWeight="SemiBold"
                          Foreground="{DynamicResource IdeFg}"/>
-              <Border Height="1" Background="#333333"/>
+              <Border Height="1" Background="{DynamicResource IdeBorder}"/>
 
               <ItemsControl ItemsSource="{Binding LearnLinks}">
                 <ItemsControl.ItemTemplate>
@@ -398,10 +436,10 @@
                         </Border.Styles>
                         <StackPanel Orientation="Horizontal" Spacing="10">
                           <Border Width="26" Height="26"
-                                  Background="#333333" CornerRadius="4">
+                                  Background="{DynamicResource IdeHeaderBg}" CornerRadius="4">
                             <TextBlock Text="{Binding Icon}"
                                        FontSize="13" FontWeight="Bold"
-                                       Foreground="#569CD6"
+                                       Foreground="{DynamicResource IdeAccent}"
                                        HorizontalAlignment="Center"
                                        VerticalAlignment="Center"/>
                           </Border>
@@ -425,25 +463,25 @@
                          FontSize="18"
                          FontWeight="SemiBold"
                          Foreground="{DynamicResource IdeFg}"/>
-              <Border Height="1" Background="#333333"/>
+              <Border Height="1" Background="{DynamicResource IdeBorder}"/>
 
               <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
-                <TextBlock Grid.Row="0" Grid.Column="0" Text="Ctrl+Shift+N" Foreground="#CE9178" Margin="0,0,16,6"/>
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Ctrl+Shift+N" Foreground="{DynamicResource IdeCodeString}" Margin="0,0,16,6"/>
                 <TextBlock Grid.Row="0" Grid.Column="1" Text="New Project" Foreground="{DynamicResource IdeFgMuted}"/>
 
-                <TextBlock Grid.Row="1" Grid.Column="0" Text="Ctrl+Shift+O" Foreground="#CE9178" Margin="0,0,16,6"/>
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="Ctrl+Shift+O" Foreground="{DynamicResource IdeCodeString}" Margin="0,0,16,6"/>
                 <TextBlock Grid.Row="1" Grid.Column="1" Text="Open Project" Foreground="{DynamicResource IdeFgMuted}"/>
 
-                <TextBlock Grid.Row="2" Grid.Column="0" Text="Ctrl+Shift+B" Foreground="#CE9178" Margin="0,0,16,6"/>
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="Ctrl+Shift+B" Foreground="{DynamicResource IdeCodeString}" Margin="0,0,16,6"/>
                 <TextBlock Grid.Row="2" Grid.Column="1" Text="Build Project" Foreground="{DynamicResource IdeFgMuted}"/>
 
-                <TextBlock Grid.Row="3" Grid.Column="0" Text="F5" Foreground="#CE9178" Margin="0,0,16,6"/>
+                <TextBlock Grid.Row="3" Grid.Column="0" Text="F5" Foreground="{DynamicResource IdeCodeString}" Margin="0,0,16,6"/>
                 <TextBlock Grid.Row="3" Grid.Column="1" Text="Start Debugging" Foreground="{DynamicResource IdeFgMuted}"/>
 
-                <TextBlock Grid.Row="4" Grid.Column="0" Text="Ctrl+Shift+P" Foreground="#CE9178" Margin="0,0,16,6"/>
+                <TextBlock Grid.Row="4" Grid.Column="0" Text="Ctrl+Shift+P" Foreground="{DynamicResource IdeCodeString}" Margin="0,0,16,6"/>
                 <TextBlock Grid.Row="4" Grid.Column="1" Text="Command Palette" Foreground="{DynamicResource IdeFgMuted}"/>
 
-                <TextBlock Grid.Row="5" Grid.Column="0" Text="Ctrl+P" Foreground="#CE9178" Margin="0,0,16,6"/>
+                <TextBlock Grid.Row="5" Grid.Column="0" Text="Ctrl+P" Foreground="{DynamicResource IdeCodeString}" Margin="0,0,16,6"/>
                 <TextBlock Grid.Row="5" Grid.Column="1" Text="Quick Open" Foreground="{DynamicResource IdeFgMuted}"/>
               </Grid>
             </StackPanel>
@@ -452,7 +490,7 @@
         </Grid>
 
         <!-- Footer: Show welcome page checkbox -->
-        <Border Height="1" Background="#333333" Margin="0,10,0,0"/>
+        <Border Height="1" Background="{DynamicResource IdeBorder}" Margin="0,10,0,0"/>
         <CheckBox Content="Show welcome page on startup"
                   IsChecked="{Binding ShowWelcomeOnStartup}"
                   Foreground="{DynamicResource IdeFgMuted}"

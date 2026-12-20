@@ -262,7 +262,7 @@
                 <Setter Property="Background" Value="{DynamicResource IdeBg}"/>
               </Style>
               <Style Selector="Border.tray-item.selected">
-                <Setter Property="BorderBrush" Value="#569CD6"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource IdeAccent}"/>
               </Style>
             </Border.Styles>
             <ItemsControl ItemsSource="{Binding Tray.Items}">

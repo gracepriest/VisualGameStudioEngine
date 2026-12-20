@@ -81,7 +81,6 @@ public partial class BreadcrumbControl : UserControl
                 Kind = symbol.Kind,
                 Icon = GetIconForKind(symbol.Kind),
                 IconBackground = GetIconBackground(symbol.Kind),
-                SegmentForeground = GetForeground(symbol.Kind),
                 ShowSeparator = i < symbolList.Count - 1
             });
         }
@@ -110,7 +109,6 @@ public partial class BreadcrumbControl : UserControl
                 Kind = "Project",
                 Icon = "P",
                 IconBackground = new SolidColorBrush(Color.Parse("#6A9955")),
-                SegmentForeground = new SolidColorBrush(Color.Parse("#CCCCCC")),
                 ItemType = BreadcrumbItemType.Project,
                 ShowSeparator = true
             });
@@ -127,7 +125,6 @@ public partial class BreadcrumbControl : UserControl
                 Kind = "File",
                 Icon = GetFileIcon(fileName!),
                 IconBackground = new SolidColorBrush(Color.Parse("#4FC1FF")),
-                SegmentForeground = new SolidColorBrush(Color.Parse("#CCCCCC")),
                 ItemType = BreadcrumbItemType.File,
                 ShowSeparator = true
             };
@@ -150,7 +147,6 @@ public partial class BreadcrumbControl : UserControl
                 Kind = symbol.Kind,
                 Icon = GetIconForKind(symbol.Kind),
                 IconBackground = GetIconBackground(symbol.Kind),
-                SegmentForeground = GetForeground(symbol.Kind),
                 ItemType = BreadcrumbItemType.Symbol,
                 ShowSeparator = i < symbolList.Count - 1
             };
@@ -286,20 +282,6 @@ public partial class BreadcrumbControl : UserControl
             _ => new SolidColorBrush(Color.Parse("#808080"))
         };
     }
-
-    private static SolidColorBrush GetForeground(string kind)
-    {
-        return kind.ToLowerInvariant() switch
-        {
-            "module" => new SolidColorBrush(Color.Parse("#C586C0")),
-            "class" => new SolidColorBrush(Color.Parse("#DCDCAA")),
-            "interface" => new SolidColorBrush(Color.Parse("#4EC9B0")),
-            "function" or "sub" => new SolidColorBrush(Color.Parse("#DCDCAA")),
-            "property" => new SolidColorBrush(Color.Parse("#9CDCFE")),
-            "enum" => new SolidColorBrush(Color.Parse("#B5CEA8")),
-            _ => new SolidColorBrush(Color.Parse("#CCCCCC"))
-        };
-    }
 }
 
 /// <summary>
@@ -324,9 +306,6 @@ public partial class BreadcrumbItem : ObservableObject
 
     [ObservableProperty]
     private IBrush _iconBackground = new SolidColorBrush(Color.Parse("#808080"));
-
-    [ObservableProperty]
-    private IBrush _segmentForeground = new SolidColorBrush(Color.Parse("#CCCCCC"));
 
     [ObservableProperty]
     private BreadcrumbItemType _itemType = BreadcrumbItemType.Symbol;

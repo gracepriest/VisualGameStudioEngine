@@ -15,7 +15,7 @@
     </Style>
     <!-- Default line color, set at style level so the error/warning class styles can override it -->
     <Style Selector="ListBox#OutputListBox TextBlock">
-      <Setter Property="Foreground" Value="#CCCCCC"/>
+      <Setter Property="Foreground" Value="{DynamicResource IdeFg}"/>
     </Style>
     <!-- Clickable output lines: underlined, hand cursor on hover (double-click navigates) -->
     <Style Selector="ListBox#OutputListBox TextBlock.clickable">
@@ -27,11 +27,11 @@
     </Style>
     <!-- Error lines: red -->
     <Style Selector="ListBox#OutputListBox TextBlock.error">
-      <Setter Property="Foreground" Value="#F14C4C"/>
+      <Setter Property="Foreground" Value="{DynamicResource IdeErrorFg}"/>
     </Style>
     <!-- Warning lines: yellow -->
     <Style Selector="ListBox#OutputListBox TextBlock.warning">
-      <Setter Property="Foreground" Value="#CCA700"/>
+      <Setter Property="Foreground" Value="{DynamicResource IdeWarningFg}"/>
     </Style>
   </UserControl.Styles>
 
@@ -62,7 +62,7 @@
 
       <!-- Input area at the bottom -->
       <Border DockPanel.Dock="Bottom"
-              Background="#252526"
+              Background="{DynamicResource IdePanelBg}"
               Padding="4"
               IsVisible="{Binding IsInputEnabled}">
         <DockPanel>
@@ -77,8 +77,8 @@
                    Watermark="Type input and press Enter..."
                    FontFamily="Cascadia Code, Consolas, monospace"
                    FontSize="12"
-                   Background="#1E1E1E"
-                   Foreground="#CCCCCC"
+                   Background="{DynamicResource IdeEditorBg}"
+                   Foreground="{DynamicResource IdeFg}"
                    x:Name="InputTextBox"
                    AutomationProperties.Name="Output Panel Input"/>
         </DockPanel>
@@ -91,7 +91,7 @@
                ItemsSource="{Binding OutputLines}"
                SelectionMode="Multiple"
                Focusable="True"
-               Background="#1E1E1E"
+               Background="{DynamicResource IdeEditorBg}"
                BorderThickness="0"
                Padding="4,2"
                ScrollViewer.HorizontalScrollBarVisibility="Auto"

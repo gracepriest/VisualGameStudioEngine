@@ -8,55 +8,55 @@
         Width="750" Height="500"
         MinWidth="500" MinHeight="300"
         WindowStartupLocation="CenterOwner"
-        Background="#1E1E1E">
+        Background="{DynamicResource IdeBg}">
 
   <Window.Styles>
     <Style Selector="TextBlock">
-      <Setter Property="Foreground" Value="#CCCCCC"/>
+      <Setter Property="Foreground" Value="{DynamicResource IdeFg}"/>
     </Style>
     <Style Selector="DataGrid">
-      <Setter Property="Background" Value="#1E1E1E"/>
-      <Setter Property="RowBackground" Value="#1E1E1E"/>
+      <Setter Property="Background" Value="{DynamicResource IdeBg}"/>
+      <Setter Property="RowBackground" Value="{DynamicResource IdeBg}"/>
 
-      <Setter Property="BorderBrush" Value="#3C3C3C"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource IdeBorder}"/>
       <Setter Property="BorderThickness" Value="0"/>
       <Setter Property="GridLinesVisibility" Value="Horizontal"/>
-      <Setter Property="HorizontalGridLinesBrush" Value="#2D2D2D"/>
+      <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource IdeBorder}"/>
       <Setter Property="HeadersVisibility" Value="Column"/>
-      <Setter Property="Foreground" Value="#CCCCCC"/>
+      <Setter Property="Foreground" Value="{DynamicResource IdeFg}"/>
     </Style>
     <Style Selector="DataGridColumnHeader">
-      <Setter Property="Background" Value="#2D2D2D"/>
-      <Setter Property="Foreground" Value="#CCCCCC"/>
+      <Setter Property="Background" Value="{DynamicResource IdeHeaderBg}"/>
+      <Setter Property="Foreground" Value="{DynamicResource IdeFg}"/>
       <Setter Property="Padding" Value="8,6"/>
       <Setter Property="FontSize" Value="12"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="BorderBrush" Value="#3C3C3C"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource IdeBorder}"/>
       <Setter Property="BorderThickness" Value="0,0,1,1"/>
-      <Setter Property="SeparatorBrush" Value="#3C3C3C"/>
+      <Setter Property="SeparatorBrush" Value="{DynamicResource IdeBorder}"/>
     </Style>
     <Style Selector="DataGridRow">
       <Setter Property="FontSize" Value="12"/>
     </Style>
     <Style Selector="DataGridRow:pointerover /template/ Rectangle#BackgroundRectangle">
-      <Setter Property="Fill" Value="#2A2D2E"/>
+      <Setter Property="Fill" Value="{DynamicResource IdeListHover}"/>
     </Style>
     <Style Selector="DataGridRow:selected /template/ Rectangle#BackgroundRectangle">
-      <Setter Property="Fill" Value="#094771"/>
+      <Setter Property="Fill" Value="{DynamicResource IdeListSelected}"/>
     </Style>
     <Style Selector="DataGridCell">
       <Setter Property="Padding" Value="8,4"/>
-      <Setter Property="Foreground" Value="#CCCCCC"/>
+      <Setter Property="Foreground" Value="{DynamicResource IdeFg}"/>
     </Style>
     <Style Selector="Button.toolbar">
-      <Setter Property="Background" Value="#3C3C3C"/>
-      <Setter Property="Foreground" Value="#CCCCCC"/>
+      <Setter Property="Background" Value="{DynamicResource IdeSecondaryBg}"/>
+      <Setter Property="Foreground" Value="{DynamicResource IdeSecondaryFg}"/>
       <Setter Property="Padding" Value="8,4"/>
       <Setter Property="CornerRadius" Value="2"/>
       <Setter Property="FontSize" Value="12"/>
     </Style>
     <Style Selector="Button.toolbar:pointerover">
-      <Setter Property="Background" Value="#4C4C4C"/>
+      <Setter Property="Background" Value="{DynamicResource IdeSecondaryHover}"/>
     </Style>
     <Style Selector="Button.primary">
       <Setter Property="Background" Value="#0E639C"/>
@@ -72,12 +72,12 @@
 
   <DockPanel>
     <!-- Header -->
-    <Border DockPanel.Dock="Top" Background="#2D2D2D" Padding="12,8">
+    <Border DockPanel.Dock="Top" Background="{DynamicResource IdeMenuBg}" Padding="12,8">
       <Grid ColumnDefinitions="Auto,*,Auto">
         <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-          <TextBlock Text="File History" FontWeight="SemiBold" FontSize="14" Foreground="#CCCCCC"/>
+          <TextBlock Text="File History" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource IdeFg}"/>
           <TextBlock x:Name="FileNameText"
-                     Foreground="#808080" FontSize="12"
+                     Foreground="{DynamicResource IdeFgMuted}" FontSize="12"
                      VerticalAlignment="Center"/>
         </StackPanel>
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
@@ -96,11 +96,11 @@
     <!-- Loading indicator -->
     <Border x:Name="LoadingPanel"
             DockPanel.Dock="Top"
-            Background="#1E1E1E"
+            Background="{DynamicResource IdeBg}"
             Padding="16"
             IsVisible="False">
       <TextBlock Text="Loading file history..."
-                 Foreground="#808080"
+                 Foreground="{DynamicResource IdeFgMuted}"
                  FontSize="12"
                  HorizontalAlignment="Center"/>
     </Border>
@@ -108,11 +108,11 @@
     <!-- Error message -->
     <Border x:Name="ErrorPanel"
             DockPanel.Dock="Top"
-            Background="#1E1E1E"
+            Background="{DynamicResource IdeBg}"
             Padding="16"
             IsVisible="False">
       <TextBlock x:Name="ErrorText"
-                 Foreground="#F48771"
+                 Foreground="{DynamicResource IdeErrorFg}"
                  FontSize="12"
                  TextWrapping="Wrap"
                  HorizontalAlignment="Center"/>
@@ -121,16 +121,16 @@
     <!-- Empty state -->
     <Border x:Name="EmptyPanel"
             DockPanel.Dock="Top"
-            Background="#1E1E1E"
+            Background="{DynamicResource IdeBg}"
             Padding="32"
             IsVisible="False">
       <StackPanel HorizontalAlignment="Center" Spacing="8">
         <TextBlock Text="No commit history found for this file."
-                   Foreground="#808080"
+                   Foreground="{DynamicResource IdeFgMuted}"
                    FontSize="13"
                    HorizontalAlignment="Center"/>
         <TextBlock Text="The file may not be tracked by Git."
-                   Foreground="#606060"
+                   Foreground="{DynamicResource IdeFgSubtle}"
                    FontSize="11"
                    HorizontalAlignment="Center"/>
       </StackPanel>
@@ -151,17 +151,17 @@
       <DataGrid.Columns>
         <DataGridTextColumn Header="Hash" Width="80"
                             Binding="{Binding ShortHash}"
-                            Foreground="#569CD6"
+                            Foreground="{DynamicResource IdeCodeKeyword}"
                             FontFamily="Cascadia Code, Consolas, monospace"/>
         <DataGridTextColumn Header="Author" Width="120"
                             Binding="{Binding Author}"
-                            Foreground="#DCDCAA"/>
+                            Foreground="{DynamicResource IdeCodeFunction}"/>
         <DataGridTextColumn Header="Date" Width="120"
                             Binding="{Binding RelativeDate}"
-                            Foreground="#808080"/>
+                            Foreground="{DynamicResource IdeFgMuted}"/>
         <DataGridTextColumn Header="Message" Width="*"
                             Binding="{Binding Message}"
-                            Foreground="#D4D4D4"/>
+                            Foreground="{DynamicResource IdeFg}"/>
       </DataGrid.Columns>
     </DataGrid>
   </DockPanel>
