@@ -531,6 +531,13 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty]
     private ObservableCollection<string> _startupEditors = new() { "welcomePage", "none", "newUntitledFile", "newProjectDialog" };
 
+    /// <summary><c>workbench.keymap</c>: which keys the IDE answers to (plan Task 6.3).</summary>
+    [ObservableProperty]
+    private string _keymap = "vscode";
+
+    [ObservableProperty]
+    private ObservableCollection<string> _keymaps = new() { "vscode", "original" };
+
     [ObservableProperty]
     private string _sideBarLocation = "left";
 
@@ -1162,6 +1169,7 @@ public partial class SettingsViewModel : ViewModelBase
             // ===== Workbench =====
             MakeCombo("workbench.colorTheme", "Color Theme", "Overall color theme for the IDE.", "Workbench", nameof(SelectedTheme), AvailableThemes, "Dark"),
             MakeCombo(StyleManager.SettingKey, "IDE Style", "How the IDE looks. The color theme is a separate setting.", "Workbench", nameof(SelectedStyle), AvailableStyles, IdeStyle.Modern.Id),
+            MakeCombo(VisualGameStudio.Shell.Services.Keymaps.SettingKey, "Keyboard Shortcuts", "Which keys the IDE answers to: vscode (VS Code's keys) or original (the keys this IDE had before). Applies at once.", "Workbench", nameof(Keymap), Keymaps, "vscode"),
             // D3: workbench.iconTheme intentionally omitted — no file-icon-theme feature exists yet.
             MakeCombo("workbench.startupEditor", "Startup Editor", "Controls which editor is shown at startup when no project session is restored.", "Workbench", nameof(StartupEditor), StartupEditors, "welcomePage"),
             MakeCombo("workbench.sideBar.location", "Side Bar Location", "Controls the location of the sidebar. Takes effect after restart. A project with a saved layout keeps its captured side until you run View → Reset Layout (the restored layout wins over this setting).", "Workbench", nameof(SideBarLocation), SideBarLocations, "left"),
@@ -1378,6 +1386,7 @@ public partial class SettingsViewModel : ViewModelBase
         nameof(TerminalCursorStyle) => TerminalCursorStyle,
         nameof(TerminalDefaultProfile) => TerminalDefaultProfile,
         nameof(StartupEditor) => StartupEditor,
+        nameof(Keymap) => Keymap,
         nameof(SideBarLocation) => SideBarLocation,
         nameof(LspServerPath) => LspServerPath,
         nameof(ClangdPath) => ClangdPath,
@@ -1408,6 +1417,7 @@ public partial class SettingsViewModel : ViewModelBase
             case nameof(TerminalCursorStyle): TerminalCursorStyle = value; break;
             case nameof(TerminalDefaultProfile): TerminalDefaultProfile = value; break;
             case nameof(StartupEditor): StartupEditor = value; break;
+            case nameof(Keymap): Keymap = value; break;
             case nameof(SideBarLocation): SideBarLocation = value; break;
             case nameof(LspServerPath): LspServerPath = value; break;
             case nameof(ClangdPath): ClangdPath = value; break;
@@ -1432,6 +1442,11 @@ public partial class SettingsViewModel : ViewModelBase
         {
             StyleManager.Apply(IdeStyle.FromId(SelectedStyle));
         }
+        else if (prop == nameof(Keymap))
+        {
+            // The window follows the setting itself (SettingChanged); the grid here shows the keys it now has.
+            InitializeShortcuts();
+        }
     }
 
     /// <summary>Shows the style that is saved now, after something other than the style's own combo changed the settings.</summary>
@@ -1453,7 +1468,9 @@ public partial class SettingsViewModel : ViewModelBase
         // across User/Workspace/Folder depending on which scope tab happens to be active in the
         // dialog. Force User regardless of ActiveScope; every other key keeps today's behavior.
         // The IDE style is the user's too: it is chosen at startup, before any project's settings load.
+        // So are the keys: they belong to the person's fingers, not to a project.
         var scope = key.StartsWith("cpp.toolchain.", StringComparison.Ordinal) || key == StyleManager.SettingKey
+                    || key == VisualGameStudio.Shell.Services.Keymaps.SettingKey
             ? SettingsScope.User
             : ActiveScope;
 
@@ -1510,6 +1527,7 @@ public partial class SettingsViewModel : ViewModelBase
         nameof(SelectedTheme) => "workbench.colorTheme",
         nameof(SelectedStyle) => StyleManager.SettingKey,
         nameof(StartupEditor) => "workbench.startupEditor",
+        nameof(Keymap) => VisualGameStudio.Shell.Services.Keymaps.SettingKey,
         nameof(SideBarLocation) => "workbench.sideBar.location",
         nameof(TerminalFontFamily) => "terminal.integrated.fontFamily",
         nameof(TerminalFontSize) => "terminal.integrated.fontSize",
@@ -1544,11 +1562,13 @@ public partial class SettingsViewModel : ViewModelBase
 
     private void InitializeShortcuts()
     {
-        // Honest read-only reference (Decision D4): generated from the shared shortcut registry
-        // whose global entries mirror MainWindow.axaml's real Window.KeyBindings (cross-validated by
-        // KeyboardShortcutRegistryTests). CurrentBinding == DefaultBinding because the grid is a
-        // reference, not an editor — the old hand-maintained list had wrong gestures and gaps.
-        foreach (var s in KeyboardShortcutRegistry.All)
+        // Honest read-only reference (Decision D4): generated from the keymap table the window builds its
+        // keys from (plan Task 6.1), for the keymap that is set. CurrentBinding == DefaultBinding because the
+        // grid is a reference, not an editor — editing single shortcuts is out of scope (spec §5.7).
+        var keymap = VisualGameStudio.Shell.Services.Keymaps.Parse(
+            _settingsService?.Get(VisualGameStudio.Shell.Services.Keymaps.SettingKey, "vscode", SettingsScope.User));
+        Shortcuts.Clear();
+        foreach (var s in KeyboardShortcutRegistry.For(keymap))
         {
             Shortcuts.Add(new KeyboardShortcut
             {
@@ -1819,6 +1839,8 @@ public partial class SettingsViewModel : ViewModelBase
         SelectedTheme = _settingsService.Get("workbench.colorTheme", "Dark", scope);
         SelectedStyle = _settingsService.Get(StyleManager.SettingKey, IdeStyle.Modern.Id, SettingsScope.User);
         StartupEditor = _settingsService.Get("workbench.startupEditor", "welcomePage", scope);
+        Keymap = VisualGameStudio.Shell.Services.Keymaps.ToSetting(
+            VisualGameStudio.Shell.Services.Keymaps.Parse(_settingsService.Get(VisualGameStudio.Shell.Services.Keymaps.SettingKey, "vscode", SettingsScope.User)));
         SideBarLocation = _settingsService.Get("workbench.sideBar.location", "left", scope);
         TerminalFontFamily = _settingsService.Get("terminal.integrated.fontFamily", "", scope);
         TerminalFontSize = _settingsService.Get("terminal.integrated.fontSize", 14, scope);

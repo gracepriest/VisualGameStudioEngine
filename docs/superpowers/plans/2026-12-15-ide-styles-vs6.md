@@ -985,6 +985,16 @@ Ships: VS Code's keys by default, the old set behind a setting, two-key shortcut
 
 **Task 6.3: the setting** `workbench.keymap` (`vscode` default, `original`), live. The first start after the update says once, in a notification, that the keys changed and where to change them back. ⛔ This phase changes what people's fingers do; show the owner the table in the PR.
 
+**Built on `feat/ide-styles-phase6`** (from master `20838ceb`): Tasks 6.1–6.3, plus the known gap (Ctrl+Shift+N, Ctrl+Shift+O and Ctrl+O were shown on the File menu and bound to nothing; now bound in both keymaps). What later phases need to know:
+- ⛔ **`Services/Keymaps.cs` is the only list of keys.** The window's `KeyBindings`, the chords, the menu text, the F1 dialog, the Settings grid and the Command Palette all read it for the keymap in force. `MainWindow.axaml` has no `KeyBindings` and no `InputGesture` left. A new command that wants a key gets a row; never an `InputGesture` in markup or a key string in the palette.
+- A row's `Scope`: `Window` (the window binds it), `Editor` (shown only; the editor owns Undo, Copy …), `Shown` (repeats another row's key beside a second menu item: Continue = F5, Run Build Task = Ctrl+Shift+B, Exit = Alt+F4). Clash tests skip `Shown`.
+- The menus show the table's text through `MenuKeyHints`, which writes into the Fluent template's `PART_InputGestureText` (measured). `MenuItem.InputGesture` holds one gesture, so it could never show a chord.
+- ⚠ **A window's `KeyBindings` answer a key BEFORE any handler the window adds**, even a tunnel one (measured: Ctrl+S arrived already handled, Save run). So every binding's command is wrapped (`KeymapBinder.UnlessWaitingForASecondKey`): while a chord waits it says it cannot run, and the key falls through to the chord. A test comparing bindings must unwrap `.Inner`.
+- Chords: `ChordResolver` (no UI), fed by a tunnel `KeyDown` on the main window. A plain second key's `TextInput` is swallowed too. Ctrl+R with focus in `TerminalView` never starts a chord. No one-key binding may equal a chord prefix (a test).
+- "Show Git Changes" was already there: `ShowSourceControlCommand` (Ctrl+Shift+G).
+- Not added (spec §5.7 doesn't ask): Ctrl+K Ctrl+O and other VS Code chords. Editing single keys stays out of scope; `KeybindingService` is still unused.
+- ⚠ A headless test that types into a file must leave it clean before the window closes, or the close asks about the unsaved change and the question's layout throws once the test has ended (`KeymapWindowTests.ForgetTheEdits`).
+
 ---
 
 # Phase 7: Visual Basic 6 and Classic finish
