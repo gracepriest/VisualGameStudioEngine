@@ -23,4 +23,11 @@ public partial class WelcomeDocumentView : UserControl
             }
         }
     }
+
+    /// <summary>The page is on screen: only now may the one-time style offer be shown and remembered.</summary>
+    protected override void OnLoaded(Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        base.OnLoaded(e);
+        (DataContext as WelcomeDocumentViewModel)?.OnStartPageShown();
+    }
 }

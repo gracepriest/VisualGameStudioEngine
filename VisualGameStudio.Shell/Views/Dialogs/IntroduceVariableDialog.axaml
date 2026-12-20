@@ -37,7 +37,7 @@
         <TextBlock Text="{Binding SelectedExpression}"
                    FontFamily="Consolas, Courier New, monospace"
                    FontSize="12"
-                   Foreground="#CE9178"
+                   Foreground="{DynamicResource IdeCodeString}"
                    Padding="8"
                    TextWrapping="NoWrap"/>
       </ScrollViewer>
@@ -117,7 +117,7 @@
       <TextBlock Text="{Binding PreviewDeclaration}"
                  FontFamily="Consolas, Courier New, monospace"
                  FontSize="12"
-                 Foreground="#DCDCAA"
+                 Foreground="{DynamicResource IdeCodeFunction}"
                  Padding="8"/>
     </Border>
 

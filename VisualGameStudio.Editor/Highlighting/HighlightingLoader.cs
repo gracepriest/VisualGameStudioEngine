@@ -59,7 +59,9 @@ public static class HighlightingLoader
     {
         if (_isRegistered) return;
 
-        var definition = LoadBasicLangDefinition();
+        // The theme the IDE is in, not the dark default: at startup the theme is applied before the first editor
+        // exists, and loading the dark file here used to paint over a light theme's colours.
+        var definition = GetDefinitionForTheme(EditorTheme.IsDark, EditorTheme.IsHighContrast);
         if (definition != null)
         {
             HighlightingManager.Instance.RegisterHighlighting(
@@ -126,6 +128,7 @@ public static class HighlightingLoader
                 BasicLangExtensions,
                 definition);
             _basicLangDefinition = definition;
+            _isRegistered = true; // or the first editor's RegisterHighlighting would register over it
         }
 
         // Keep the themed C++ definition in sync (no HC variant in Phase 1 —

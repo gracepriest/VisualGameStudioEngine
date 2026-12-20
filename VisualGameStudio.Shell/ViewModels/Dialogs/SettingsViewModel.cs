@@ -388,7 +388,7 @@ public partial class SettingsViewModel : ViewModelBase
     private ObservableCollection<string> _availableThemes = new(ThemeManager.AllThemeNames);
 
     [ObservableProperty]
-    private string _selectedStyle = IdeStyle.Modern.Id;
+    private string _selectedStyle = IdeStyle.Default.Id;
 
     [ObservableProperty]
     private ObservableCollection<string> _availableStyles = new(IdeStyle.All.Select(s => s.Id));
@@ -1168,7 +1168,7 @@ public partial class SettingsViewModel : ViewModelBase
 
             // ===== Workbench =====
             MakeCombo("workbench.colorTheme", "Color Theme", "Overall color theme for the IDE.", "Workbench", nameof(SelectedTheme), AvailableThemes, "Dark"),
-            MakeCombo(StyleManager.SettingKey, "IDE Style", "How the IDE looks. The color theme is a separate setting.", "Workbench", nameof(SelectedStyle), AvailableStyles, IdeStyle.Modern.Id),
+            MakeCombo(StyleManager.SettingKey, "IDE Style", "How the IDE looks. The color theme is a separate setting.", "Workbench", nameof(SelectedStyle), AvailableStyles, IdeStyle.Default.Id),
             MakeCombo(VisualGameStudio.Shell.Services.Keymaps.SettingKey, "Keyboard Shortcuts", "Which keys the IDE answers to: vscode (VS Code's keys) or original (the keys this IDE had before). Applies at once.", "Workbench", nameof(Keymap), Keymaps, "vscode"),
             // D3: workbench.iconTheme intentionally omitted — no file-icon-theme feature exists yet.
             MakeCombo("workbench.startupEditor", "Startup Editor", "Controls which editor is shown at startup when no project session is restored.", "Workbench", nameof(StartupEditor), StartupEditors, "welcomePage"),
@@ -1837,7 +1837,7 @@ public partial class SettingsViewModel : ViewModelBase
         MinimapSide = _settingsService.Get("editor.minimap.side", "right", scope);
         StickyScrollEnabled = _settingsService.Get("editor.stickyScroll.enabled", true, scope);
         SelectedTheme = _settingsService.Get("workbench.colorTheme", "Dark", scope);
-        SelectedStyle = _settingsService.Get(StyleManager.SettingKey, IdeStyle.Modern.Id, SettingsScope.User);
+        SelectedStyle = _settingsService.Get(StyleManager.SettingKey, IdeStyle.Default.Id, SettingsScope.User);
         StartupEditor = _settingsService.Get("workbench.startupEditor", "welcomePage", scope);
         Keymap = VisualGameStudio.Shell.Services.Keymaps.ToSetting(
             VisualGameStudio.Shell.Services.Keymaps.Parse(_settingsService.Get(VisualGameStudio.Shell.Services.Keymaps.SettingKey, "vscode", SettingsScope.User)));

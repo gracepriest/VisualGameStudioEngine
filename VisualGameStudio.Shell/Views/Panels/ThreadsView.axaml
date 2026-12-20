@@ -46,7 +46,7 @@
                            FontSize="12"
                            TextTrimming="CharacterEllipsis"/>
                 <TextBlock Text="{Binding CallStackPreview}"
-                           Foreground="#888888"
+                           Foreground="{DynamicResource IdeFgMuted}"
                            FontFamily="Cascadia Code, Consolas, monospace"
                            FontSize="10"
                            TextTrimming="CharacterEllipsis"
@@ -59,10 +59,10 @@
                       Padding="6,2"
                       VerticalAlignment="Center"
                       Margin="4,0,0,0"
-                      Background="#444444">
+                      Background="{DynamicResource IdeHeaderBg}">
                 <TextBlock Text="{Binding Status}"
                            FontSize="10"
-                           Foreground="#AAAAAA"/>
+                           Foreground="{DynamicResource IdeFgMuted}"/>
               </Border>
             </Grid>
           </DataTemplate>

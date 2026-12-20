@@ -89,7 +89,7 @@
                          IsEnabled="{Binding IsEnabled}"/>
               <Panel Grid.Column="2" Margin="4,0">
                 <TextBlock Text="ƒ"
-                           Foreground="#569CD6"
+                           Foreground="{DynamicResource IdeCodeKeyword}"
                            FontSize="12"
                            FontWeight="Bold"
                            IsVisible="{Binding IsEnabled}"/>
@@ -125,7 +125,7 @@
           </Button>
           <Button Grid.Column="2" Classes="toolbarButton" Command="{Binding DisableAllBreakpointsCommand}" ToolTip.Tip="Disable All"
                   AutomationProperties.Name="Disable All Breakpoints">
-            <TextBlock Text="○" Foreground="#858585"/>
+            <TextBlock Text="○" Foreground="{DynamicResource IdeFgMuted}"/>
           </Button>
           <Button Grid.Column="3" Classes="toolbarButton" Command="{Binding RemoveAllBreakpointsCommand}" ToolTip.Tip="Remove All"
                   AutomationProperties.Name="Remove All Breakpoints">
@@ -285,7 +285,7 @@
                          IsEnabled="{Binding IsEnabled}"/>
               <Panel Grid.Column="3" Margin="4,0">
                 <TextBlock Text="W"
-                           Foreground="#D7BA7D"
+                           Foreground="{DynamicResource IdeWarningFg}"
                            FontSize="10"
                            FontWeight="Bold"
                            IsVisible="{Binding IsEnabled}"

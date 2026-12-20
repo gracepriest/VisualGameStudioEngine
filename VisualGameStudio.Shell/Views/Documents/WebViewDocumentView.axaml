@@ -4,15 +4,15 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="600"
              x:Class="VisualGameStudio.Shell.Views.Documents.WebViewDocumentView"
-             Background="#1E1E1E">
+             Background="{DynamicResource IdeBg}">
 
   <Grid RowDefinitions="Auto,*">
 
     <!-- Header bar with extension info -->
     <Border Grid.Row="0"
-            Background="#252526"
+            Background="{DynamicResource IdePanelBg}"
             Padding="12,8"
-            BorderBrush="#333333"
+            BorderBrush="{DynamicResource IdeBorder}"
             BorderThickness="0,0,0,1">
       <Grid ColumnDefinitions="*,Auto">
         <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
@@ -24,17 +24,17 @@
           </Border>
           <TextBlock Text="{Binding Title}"
                      FontSize="13"
-                     Foreground="#CCCCCC"
+                     Foreground="{DynamicResource IdeFg}"
                      VerticalAlignment="Center"/>
           <TextBlock Text="{Binding ViewType, StringFormat='({0})'}"
                      FontSize="11"
-                     Foreground="#808080"
+                     Foreground="{DynamicResource IdeFgMuted}"
                      VerticalAlignment="Center"/>
         </StackPanel>
         <TextBlock Grid.Column="1"
                    Text="{Binding ExtensionId}"
                    FontSize="11"
-                   Foreground="#606060"
+                   Foreground="{DynamicResource IdeFgSubtle}"
                    VerticalAlignment="Center"/>
       </Grid>
     </Border>
@@ -49,11 +49,11 @@
                   IsVisible="{Binding HtmlContent, Converter={x:Static StringConverters.IsNullOrEmpty}}">
         <TextBlock Text="Waiting for content..."
                    FontSize="16"
-                   Foreground="#808080"
+                   Foreground="{DynamicResource IdeFgMuted}"
                    HorizontalAlignment="Center"/>
         <TextBlock Text="The extension has not provided HTML content yet."
                    FontSize="12"
-                   Foreground="#606060"
+                   Foreground="{DynamicResource IdeFgSubtle}"
                    HorizontalAlignment="Center"/>
       </StackPanel>
 
@@ -64,31 +64,31 @@
         <Border Margin="8">
           <StackPanel Spacing="8">
             <!-- Info banner -->
-            <Border Background="#2A2D2E" CornerRadius="4" Padding="10,8">
+            <Border Background="{DynamicResource IdeListHover}" CornerRadius="4" Padding="10,8">
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <TextBlock Text="i"
                            FontSize="14"
                            FontWeight="Bold"
-                           Foreground="#569CD6"
+                           Foreground="{DynamicResource IdeAccent}"
                            VerticalAlignment="Center"/>
                 <TextBlock Text="HTML source view - full rendering requires a browser component (e.g., CefNet or WebView2)."
                            FontSize="12"
-                           Foreground="#808080"
+                           Foreground="{DynamicResource IdeFgMuted}"
                            TextWrapping="Wrap"
                            VerticalAlignment="Center"/>
               </StackPanel>
             </Border>
 
             <!-- HTML source display -->
-            <Border Background="#1E1E1E"
-                    BorderBrush="#333333"
+            <Border Background="{DynamicResource IdeEditorBg}"
+                    BorderBrush="{DynamicResource IdeBorder}"
                     BorderThickness="1"
                     CornerRadius="4"
                     Padding="12">
               <SelectableTextBlock Text="{Binding HtmlContent}"
                                    FontFamily="Cascadia Code,Consolas,Courier New,monospace"
                                    FontSize="13"
-                                   Foreground="#D4D4D4"
+                                   Foreground="{DynamicResource IdeFg}"
                                    TextWrapping="Wrap"/>
             </Border>
           </StackPanel>

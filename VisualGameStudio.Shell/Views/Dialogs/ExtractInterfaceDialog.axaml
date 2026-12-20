@@ -114,11 +114,11 @@
                         Margin="4,2">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <TextBlock Text="{Binding Kind}"
-                             Foreground="#569CD6"
+                             Foreground="{DynamicResource IdeCodeKeyword}"
                              FontFamily="Consolas"
                              Width="60"/>
                   <TextBlock Text="{Binding Signature}"
-                             Foreground="#DCDCAA"
+                             Foreground="{DynamicResource IdeCodeFunction}"
                              FontFamily="Consolas"/>
                 </StackPanel>
               </CheckBox>
@@ -154,7 +154,7 @@
         <TextBlock Text="{Binding Preview}"
                    FontFamily="Consolas, Courier New, monospace"
                    FontSize="12"
-                   Foreground="#DCDCAA"
+                   Foreground="{DynamicResource IdeCodeFunction}"
                    Padding="8"
                    TextWrapping="NoWrap"/>
       </ScrollViewer>

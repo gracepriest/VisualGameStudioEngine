@@ -16,17 +16,17 @@
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
             <CheckBox IsChecked="{Binding ShowErrors}" Content="Errors" FontSize="11"
                       AutomationProperties.Name="Show Errors"/>
-            <TextBlock Text="{Binding ErrorCount}" VerticalAlignment="Center" Foreground="#F14C4C"
+            <TextBlock Text="{Binding ErrorCount}" VerticalAlignment="Center" Foreground="{DynamicResource IdeErrorFg}"
                        AutomationProperties.Name="Error Count"/>
 
             <CheckBox IsChecked="{Binding ShowWarnings}" Content="Warnings" FontSize="11"
                       AutomationProperties.Name="Show Warnings"/>
-            <TextBlock Text="{Binding WarningCount}" VerticalAlignment="Center" Foreground="#CCA700"
+            <TextBlock Text="{Binding WarningCount}" VerticalAlignment="Center" Foreground="{DynamicResource IdeWarningFg}"
                        AutomationProperties.Name="Warning Count"/>
 
             <CheckBox IsChecked="{Binding ShowMessages}" Content="Messages" FontSize="11"
                       AutomationProperties.Name="Show Messages"/>
-            <TextBlock Text="{Binding MessageCount}" VerticalAlignment="Center" Foreground="#3794FF"
+            <TextBlock Text="{Binding MessageCount}" VerticalAlignment="Center" Foreground="{DynamicResource IdeAccent}"
                        AutomationProperties.Name="Message Count"/>
           </StackPanel>
         </DockPanel>
@@ -42,7 +42,7 @@
                 CanUserSortColumns="True"
                 GridLinesVisibility="Horizontal"
                 BorderThickness="0"
-                Background="#1E1E1E"
+                Background="{DynamicResource IdeEditorBg}"
                 MinHeight="100"
                 AutomationProperties.Name="Error List Grid">
 

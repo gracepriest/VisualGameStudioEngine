@@ -10,18 +10,18 @@
         Width="700" Height="500"
         MinWidth="500" MinHeight="350"
         WindowStartupLocation="CenterOwner"
-        Background="#1E1E1E">
+        Background="{DynamicResource IdeBg}">
 
   <Grid RowDefinitions="Auto,*,Auto">
 
     <!-- Search Bar -->
-    <Border Grid.Row="0" Background="#2D2D2D" Padding="12" BorderThickness="0,0,0,1" BorderBrush="#3C3C3C">
+    <Border Grid.Row="0" Background="{DynamicResource IdeMenuBg}" Padding="12" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource IdeBorder}">
       <Grid ColumnDefinitions="Auto,*">
         <TextBlock Grid.Column="0"
                    Text="&#xE721;"
                    FontFamily="Segoe MDL2 Assets"
                    FontSize="16"
-                   Foreground="#808080"
+                   Foreground="{DynamicResource IdeFgMuted}"
                    VerticalAlignment="Center"
                    Margin="0,0,8,0"/>
         <TextBox Grid.Column="1"
@@ -31,7 +31,7 @@
                  FontSize="14"
                  BorderThickness="0"
                  Background="Transparent"
-                 Foreground="#CCCCCC"/>
+                 Foreground="{DynamicResource IdeFg}"/>
       </Grid>
     </Border>
 
@@ -45,7 +45,7 @@
               CanUserSortColumns="True"
               CanUserResizeColumns="True"
               GridLinesVisibility="Horizontal"
-              Background="#1E1E1E"
+              Background="{DynamicResource IdeBg}"
               HeadersVisibility="Column"
               BorderThickness="0">
       <DataGrid.Columns>
@@ -62,21 +62,21 @@
       <DataGrid.Styles>
         <Style Selector="DataGridRow">
           <Setter Property="Background" Value="Transparent"/>
-          <Setter Property="Foreground" Value="#CCCCCC"/>
+          <Setter Property="Foreground" Value="{DynamicResource IdeFg}"/>
         </Style>
         <Style Selector="DataGridRow:pointerover /template/ Rectangle#BackgroundRectangle">
-          <Setter Property="Fill" Value="#2A2D2E"/>
+          <Setter Property="Fill" Value="{DynamicResource IdeListHover}"/>
         </Style>
         <Style Selector="DataGridRow:selected /template/ Rectangle#BackgroundRectangle">
-          <Setter Property="Fill" Value="#094771"/>
+          <Setter Property="Fill" Value="{DynamicResource IdeListSelected}"/>
         </Style>
         <Style Selector="DataGridColumnHeader">
-          <Setter Property="Background" Value="#252526"/>
-          <Setter Property="Foreground" Value="#808080"/>
+          <Setter Property="Background" Value="{DynamicResource IdePanelBg}"/>
+          <Setter Property="Foreground" Value="{DynamicResource IdeFgMuted}"/>
           <Setter Property="FontSize" Value="12"/>
           <Setter Property="Padding" Value="8,6"/>
           <Setter Property="BorderThickness" Value="0,0,1,1"/>
-          <Setter Property="BorderBrush" Value="#3C3C3C"/>
+          <Setter Property="BorderBrush" Value="{DynamicResource IdeBorder}"/>
         </Style>
         <Style Selector="DataGridCell">
           <Setter Property="FontSize" Value="13"/>
@@ -87,15 +87,15 @@
 
     <!-- Footer -->
     <Border Grid.Row="2"
-            Background="#2D2D2D"
+            Background="{DynamicResource IdeFooterBg}"
             Padding="12,8"
             BorderThickness="0,1,0,0"
-            BorderBrush="#3C3C3C">
+            BorderBrush="{DynamicResource IdeFooterBorder}">
       <Grid ColumnDefinitions="*,Auto">
         <TextBlock Grid.Column="0"
                    Text="{Binding StatusText}"
                    FontSize="12"
-                   Foreground="#808080"
+                   Foreground="{DynamicResource IdeFgMuted}"
                    VerticalAlignment="Center"/>
         <Button Grid.Column="1"
                 Content="Close"

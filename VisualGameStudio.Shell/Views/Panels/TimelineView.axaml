@@ -61,9 +61,9 @@
             IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
       <StackPanel HorizontalAlignment="Center" Spacing="8">
         <TextBlock Text="!" FontSize="24" HorizontalAlignment="Center"
-                   Foreground="#F48771" FontWeight="Bold"/>
+                   Foreground="{DynamicResource IdeErrorFg}" FontWeight="Bold"/>
         <TextBlock Text="{Binding ErrorMessage}"
-                   Foreground="#F48771"
+                   Foreground="{DynamicResource IdeErrorFg}"
                    FontSize="12"
                    TextWrapping="Wrap"
                    HorizontalAlignment="Center"/>
@@ -120,9 +120,9 @@
                       Margin="0,0,8,0"
                       Width="20" Height="20"
                       CornerRadius="10"
-                      Background="#37373D">
+                      Background="{DynamicResource IdeListHover}">
                 <TextBlock Text="C"
-                           Foreground="#569CD6"
+                           Foreground="{DynamicResource IdeCodeKeyword}"
                            FontSize="10"
                            FontWeight="Bold"
                            HorizontalAlignment="Center"
@@ -139,7 +139,7 @@
               <!-- Short hash -->
               <TextBlock Grid.Row="0" Grid.Column="2"
                          Text="{Binding ShortHash}"
-                         Foreground="#569CD6"
+                         Foreground="{DynamicResource IdeCodeKeyword}"
                          FontFamily="Consolas"
                          FontSize="11"
                          Margin="8,0,0,0"
@@ -149,7 +149,7 @@
               <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2"
                           Orientation="Horizontal" Spacing="6" Margin="0,2,0,0">
                 <TextBlock Text="{Binding AuthorShort}"
-                           Foreground="#DCDCAA"
+                           Foreground="{DynamicResource IdeCodeFunction}"
                            FontSize="11"/>
                 <TextBlock Text=","
                            Foreground="{DynamicResource IdeFgSubtle}"

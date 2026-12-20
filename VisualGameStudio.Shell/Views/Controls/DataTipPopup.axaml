@@ -4,8 +4,8 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DesignWidth="300" d:DesignHeight="80"
              x:Class="VisualGameStudio.Shell.Views.Controls.DataTipPopup"
-             Background="#2D2D30"
-             BorderBrush="#3F3F46"
+             Background="{DynamicResource IdeMenuBg}"
+             BorderBrush="{DynamicResource IdeContextBorder}"
              BorderThickness="1"
              CornerRadius="4"
              Padding="8"
@@ -17,13 +17,13 @@
     <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8">
       <TextBlock x:Name="ExpressionText"
                  Text="variable"
-                 Foreground="#DCDCAA"
+                 Foreground="{DynamicResource IdeCodeFunction}"
                  FontFamily="Cascadia Code, Consolas, monospace"
                  FontSize="12"
                  FontWeight="SemiBold"/>
       <TextBlock x:Name="TypeText"
                  Text="Integer"
-                 Foreground="#4EC9B0"
+                 Foreground="{DynamicResource IdeCodeType}"
                  FontFamily="Cascadia Code, Consolas, monospace"
                  FontSize="11"
                  VerticalAlignment="Center"/>
@@ -31,13 +31,13 @@
 
     <!-- Value -->
     <Border Grid.Row="1"
-            Background="#1E1E1E"
+            Background="{DynamicResource IdeEditorBg}"
             CornerRadius="2"
             Padding="6,4"
             Margin="0,6,0,0">
       <TextBlock x:Name="ValueText"
                  Text="42"
-                 Foreground="#CE9178"
+                 Foreground="{DynamicResource IdeCodeString}"
                  FontFamily="Cascadia Code, Consolas, monospace"
                  FontSize="12"
                  TextWrapping="Wrap"
@@ -62,8 +62,8 @@
               Content="Copy"
               FontSize="10"
               Padding="8,2"
-              Background="#3C3C3C"
-              Foreground="#CCCCCC"
+              Background="{DynamicResource IdeHeaderBg}"
+              Foreground="{DynamicResource IdeFg}"
               CornerRadius="2"
               Click="OnCopyClick"/>
     </StackPanel>

@@ -654,9 +654,8 @@
   </DockPanel>
 
   <!-- Notification Center Flyout. #40000000 box shadow kept literal (shadow, not a theme
-       key). Header "Notifications" Foreground="White" and "Clear All" #58A6FF kept literal:
-       neither equals a theme key's Dark value, and changing them would alter the Dark
-       rendering (pixel-consistency requirement). -->
+       key). Phase 8: the header is IdeFg and "Clear All" IdeAccent; as fixed White and
+       #58A6FF they could not be read on the light flyout. -->
   <Border Name="NotificationCenterPanel"
           HorizontalAlignment="Right"
           VerticalAlignment="Bottom"
@@ -674,11 +673,11 @@
       <!-- Header -->
       <Border DockPanel.Dock="Top" Padding="12,8" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource IdeBorder}">
         <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Text="Notifications" Foreground="White" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+          <TextBlock Text="Notifications" Foreground="{DynamicResource IdeFg}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
           <Button Grid.Column="1" Content="Clear All"
                   Command="{Binding StatusBar.ClearAllNotificationsCommand}"
                   FontSize="11" Padding="8,3"
-                  Background="Transparent" Foreground="#58A6FF" BorderThickness="0"
+                  Background="Transparent" Foreground="{DynamicResource IdeAccent}" BorderThickness="0"
                   Cursor="Hand"/>
         </Grid>
       </Border>

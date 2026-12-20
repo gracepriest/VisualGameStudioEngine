@@ -18,10 +18,10 @@
       <Setter Property="FontSize" Value="12"/>
     </Style>
     <Style Selector="TextBox:focus">
-      <Setter Property="BorderBrush" Value="#007ACC"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource IdeAccent}"/>
     </Style>
     <Style Selector="TextBox.hasError">
-      <Setter Property="BorderBrush" Value="#F44747"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource IdeErrorBorder}"/>
     </Style>
     <Style Selector="Button.findButton">
       <Setter Property="Background" Value="Transparent"/>
@@ -49,7 +49,7 @@
     <Style Selector="ToggleButton.optionButton:checked">
       <Setter Property="Background" Value="{DynamicResource IdeListSelected}"/>
       <Setter Property="Foreground" Value="{DynamicResource IdeFg}"/>
-      <Setter Property="BorderBrush" Value="#007ACC"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource IdeAccent}"/>
     </Style>
     <Style Selector="ToggleButton.optionButton:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource IdeHeaderBg}"/>

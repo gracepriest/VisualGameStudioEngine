@@ -12,42 +12,42 @@
         WindowStartupLocation="CenterOwner"
         CanResize="False"
         SystemDecorations="None"
-        Background="#252526"
+        Background="{DynamicResource IdePanelBg}"
         TransparencyLevelHint="None">
 
   <Window.Styles>
     <Style Selector="TextBlock">
-      <Setter Property="Foreground" Value="#CCCCCC"/>
+      <Setter Property="Foreground" Value="{DynamicResource IdeFg}"/>
     </Style>
     <Style Selector="TextBox">
-      <Setter Property="Background" Value="#3C3C3C"/>
-      <Setter Property="Foreground" Value="#CCCCCC"/>
-      <Setter Property="BorderBrush" Value="#007ACC"/>
+      <Setter Property="Background" Value="{DynamicResource IdeInputBg}"/>
+      <Setter Property="Foreground" Value="{DynamicResource IdeFg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource IdeAccent}"/>
       <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CaretBrush" Value="#FFFFFF"/>
+      <Setter Property="CaretBrush" Value="{DynamicResource IdeFg}"/>
       <Setter Property="FontFamily" Value="Cascadia Code, Consolas, monospace"/>
       <Setter Property="FontSize" Value="14"/>
     </Style>
     <Style Selector="TextBox:focus">
-      <Setter Property="BorderBrush" Value="#007ACC"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource IdeAccent}"/>
     </Style>
   </Window.Styles>
 
-  <Border BorderBrush="#007ACC" BorderThickness="1" CornerRadius="0" Padding="0">
+  <Border BorderBrush="{DynamicResource IdeAccent}" BorderThickness="1" CornerRadius="0" Padding="0">
     <StackPanel Margin="0">
       <!-- Input field with icon -->
       <Grid ColumnDefinitions="Auto,*">
         <TextBlock Grid.Column="0"
                    Text="{Binding PromptText}"
                    FontSize="12"
-                   Foreground="#808080"
+                   Foreground="{DynamicResource IdeFgMuted}"
                    VerticalAlignment="Center"
                    Margin="10,8,4,8"/>
         <TextBox x:Name="LineNumberTextBox"
                  Grid.Column="1"
                  Text="{Binding LineNumberText}"
                  BorderThickness="0"
-                 Background="#252526"
+                 Background="{DynamicResource IdePanelBg}"
                  Padding="4,8">
           <TextBox.KeyBindings>
             <KeyBinding Gesture="Enter" Command="{Binding GoToLineCommand}"/>
@@ -58,14 +58,14 @@
 
       <!-- Mode hint (shows "Go to Line:Column" when colon typed) -->
       <TextBlock Text="{Binding ModeHint}"
-                 Foreground="#569CD6"
+                 Foreground="{DynamicResource IdeAccent}"
                  FontSize="11"
                  Margin="10,0,10,4"
                  IsVisible="{Binding ModeHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
 
       <!-- Error Message -->
       <TextBlock Text="{Binding ErrorMessage}"
-                 Foreground="#F44747"
+                 Foreground="{DynamicResource IdeErrorFg}"
                  FontSize="11"
                  Margin="10,0,10,6"
                  IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>

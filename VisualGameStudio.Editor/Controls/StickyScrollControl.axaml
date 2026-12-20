@@ -4,7 +4,7 @@
              IsVisible="False">
 
   <StackPanel x:Name="StickyPanel"
-              Background="#1E1E1E"
+              Background="{DynamicResource IdeEditorBg}"
               HorizontalAlignment="Stretch">
   </StackPanel>
 

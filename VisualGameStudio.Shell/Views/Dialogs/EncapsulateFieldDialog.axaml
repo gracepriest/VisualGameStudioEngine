@@ -125,7 +125,7 @@
         <TextBlock Text="{Binding PreviewCode}"
                    FontFamily="Consolas, Courier New, monospace"
                    FontSize="12"
-                   Foreground="#DCDCAA"
+                   Foreground="{DynamicResource IdeCodeFunction}"
                    Padding="8"
                    TextWrapping="NoWrap"/>
       </ScrollViewer>

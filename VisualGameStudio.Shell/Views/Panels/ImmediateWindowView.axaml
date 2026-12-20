@@ -13,12 +13,12 @@
       <Setter Property="Background" Value="{DynamicResource IdePanelBg}"/>
       <Setter Property="Foreground" Value="{DynamicResource IdeFg}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource IdeBorder}"/>
-      <Setter Property="CaretBrush" Value="#FFFFFF"/>
+      <Setter Property="CaretBrush" Value="{DynamicResource IdeFg}"/>
       <Setter Property="FontFamily" Value="Cascadia Code, Consolas, monospace"/>
       <Setter Property="FontSize" Value="12"/>
     </Style>
     <Style Selector="TextBox:focus">
-      <Setter Property="BorderBrush" Value="#007ACC"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource IdeAccent}"/>
     </Style>
     <Style Selector="Button">
       <Setter Property="Background" Value="{DynamicResource IdeHeaderBg}"/>
@@ -27,7 +27,7 @@
       <Setter Property="CornerRadius" Value="2"/>
     </Style>
     <Style Selector="Button:pointerover">
-      <Setter Property="Background" Value="#4C4C4C"/>
+      <Setter Property="Background" Value="{DynamicResource IdeHoverBg}"/>
     </Style>
   </UserControl.Styles>
 
@@ -48,7 +48,7 @@
                  Background="{DynamicResource IdeEditorBg}"
                  BorderThickness="0"
                  Padding="8"
-                 Foreground="#D4D4D4"
+                 Foreground="{DynamicResource IdeFg}"
                  AutomationProperties.Name="Immediate Window Output"/>
       </ScrollViewer>
     </Border>
@@ -58,7 +58,7 @@
       <!-- Prompt -->
       <TextBlock Grid.Column="0"
                  Text=">"
-                 Foreground="#569CD6"
+                 Foreground="{DynamicResource IdeCodeKeyword}"
                  FontFamily="Cascadia Code, Consolas, monospace"
                  FontSize="12"
                  FontWeight="Bold"

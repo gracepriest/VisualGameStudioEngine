@@ -23,8 +23,7 @@ public partial class DataTipPopup : UserControl
         Type = type ?? "";
 
         ExpressionText.Text = expression;
-        ValueText.Text = value;
-        ValueText.Foreground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#D4D4D4"));
+        ValueText.Text = value; // its colour is the theme's (IdeCodeString in the markup); never set one here
         TypeText.Text = type ?? "";
         TypeText.IsVisible = !string.IsNullOrEmpty(type);
         AddToWatchButton.IsVisible = true;

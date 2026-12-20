@@ -24,7 +24,7 @@
       <Border DockPanel.Dock="Bottom" Background="{DynamicResource IdeEditorBg}" Padding="4,2"
               IsVisible="{Binding DataBreakpointStatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
         <TextBlock Text="{Binding DataBreakpointStatusMessage}"
-                   Foreground="#D7BA7D"
+                   Foreground="{DynamicResource IdeWarningFg}"
                    FontSize="11"
                    TextTrimming="CharacterEllipsis"/>
       </Border>
@@ -95,7 +95,7 @@
                   </StackPanel>
                   <TextBlock Grid.Column="1"
                              Text="{Binding Value}"
-                             Foreground="#CE9178"
+                             Foreground="{DynamicResource IdeCodeString}"
                              FontFamily="Cascadia Code, Consolas, monospace"
                              FontSize="12"
                              Margin="8,0"
@@ -103,7 +103,7 @@
                              TextTrimming="CharacterEllipsis"/>
                   <TextBlock Grid.Column="2"
                              Text="{Binding Type}"
-                             Foreground="#4EC9B0"
+                             Foreground="{DynamicResource IdeCodeType}"
                              FontFamily="Cascadia Code, Consolas, monospace"
                              FontSize="11"
                              VerticalAlignment="Center"

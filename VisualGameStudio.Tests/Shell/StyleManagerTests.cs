@@ -32,9 +32,35 @@ public class StyleManagerTests
     public void StampingTwice_AddsNothing()
         => Assert.That(Stamp(IdeStyle.Workbench6, false, "compact", "bevel"), Has.Count.EqualTo(2));
 
-    [TestCase(null), TestCase(""), TestCase("nope")]
-    public void AnUnknownStyle_IsModern(string? id)
+    /// <summary>Phase 8: a new install, with no style saved, gets Workbench 6.</summary>
+    [TestCase(null), TestCase(""), TestCase("  ")]
+    public void AMissingStyle_IsTheDefault_Workbench6(string? id)
+    {
+        Assert.That(IdeStyle.Default, Is.SameAs(IdeStyle.Workbench6));
+        Assert.That(IdeStyle.FromId(id), Is.SameAs(IdeStyle.Workbench6));
+    }
+
+    /// <summary>⛔ A value this build does not know (a newer build's style, a typo) is still Modern, never the new default.</summary>
+    [TestCase("nope"), TestCase("workbench7")]
+    public void AnUnknownStyle_IsStillModern(string id)
         => Assert.That(IdeStyle.FromId(id), Is.SameAs(IdeStyle.Modern));
+
+    [Test]
+    public void TheSavedStyle_IsWorkbench6WhenNoneIsSaved_AndTheUsersOwnWhenOneIs()
+    {
+        var none = new Moq.Mock<VisualGameStudio.Core.Abstractions.Services.ISettingsService>();
+        none.Setup(s => s.Get(StyleManager.SettingKey, Moq.It.IsAny<string>(), VisualGameStudio.Core.Abstractions.Services.SettingsScope.User))
+            .Returns((string _, string fallback, VisualGameStudio.Core.Abstractions.Services.SettingsScope _) => fallback);
+        var chose = new Moq.Mock<VisualGameStudio.Core.Abstractions.Services.ISettingsService>();
+        chose.Setup(s => s.Get(StyleManager.SettingKey, Moq.It.IsAny<string>(), VisualGameStudio.Core.Abstractions.Services.SettingsScope.User))
+            .Returns("modern");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(StyleManager.Saved(none.Object), Is.SameAs(IdeStyle.Workbench6), "a new install");
+            Assert.That(StyleManager.Saved(chose.Object), Is.SameAs(IdeStyle.Modern), "a user who chose Modern keeps it");
+        });
+    }
 
     [Test]
     public void EveryStyle_IsFoundByItsId_AndIdsAreUnique()

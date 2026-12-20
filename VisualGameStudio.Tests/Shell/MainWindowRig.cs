@@ -98,8 +98,20 @@ internal sealed class MainWindowRig : IDisposable
         var settings = new SettingsService(_settingsFolder); // a stub's zoom level is 0, which draws nothing
         // As a returning user: the "keys changed" notice (Phase 6) would otherwise put a notification in every test's
         // status bar. The notice's own tests clear this.
-        if (!firstStart) settings.Set(VisualGameStudio.Shell.Services.Keymaps.NoticeShownKey, true, SettingsScope.User);
+        // Likewise the Start Page's one-time style offer (Phase 8).
+        if (!firstStart)
+        {
+            settings.Set(VisualGameStudio.Shell.Services.Keymaps.NoticeShownKey, true, SettingsScope.User);
+            settings.Set(StyleManager.OfferShownKey, true, SettingsScope.User);
+        }
         Use<ISettingsService>(settings);
+        // The rig's window is Modern unless Look() says otherwise. Since Phase 8 the default is Workbench 6, so a test
+        // that saves or resets settings leaves Workbench 6 applied (as the IDE would), and the next window inherited it.
+        if (StyleManager.Current != IdeStyle.Modern)
+        {
+            _themeBefore ??= (true, Avalonia.Application.Current!.RequestedThemeVariant);
+            StyleManager.Apply(IdeStyle.Modern);
+        }
         UseTheme();
         _mainWindow = new VisualGameStudio.Shell.Views.MainWindow { DataContext = Shell };
         _mainWindow.DataTemplates.Add(new ViewLocator());

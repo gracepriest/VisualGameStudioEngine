@@ -23,7 +23,7 @@
           </MultiBinding>
         </TextBlock.Text>
       </TextBlock>
-      <TextBlock Foreground="#569CD6" FontSize="11" Margin="0,4,0,0"
+      <TextBlock Foreground="{DynamicResource IdeCodeKeyword}" FontSize="11" Margin="0,4,0,0"
                  IsVisible="{Binding ContainingType, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
         <TextBlock.Text>
           <MultiBinding StringFormat="In: {0}">
@@ -49,7 +49,7 @@
       <TextBlock Text="{Binding CurrentSignature}"
                  FontFamily="Consolas"
                  FontSize="12"
-                 Foreground="#DCDCAA"
+                 Foreground="{DynamicResource IdeCodeFunction}"
                  TextWrapping="Wrap"/>
     </Border>
 
@@ -76,7 +76,7 @@
             <TextBlock Text="{Binding DisplayText}"
                        FontFamily="Consolas"
                        FontSize="12"
-                       Foreground="#9CDCFE"
+                       Foreground="{DynamicResource IdeCodeVariable}"
                        Margin="4,2"/>
           </DataTemplate>
         </ListBox.ItemTemplate>
@@ -123,7 +123,7 @@
         <TextBlock Text="{Binding Preview}"
                    FontFamily="Consolas, Courier New, monospace"
                    FontSize="12"
-                   Foreground="#DCDCAA"
+                   Foreground="{DynamicResource IdeCodeFunction}"
                    Padding="8"
                    TextWrapping="NoWrap"/>
       </ScrollViewer>

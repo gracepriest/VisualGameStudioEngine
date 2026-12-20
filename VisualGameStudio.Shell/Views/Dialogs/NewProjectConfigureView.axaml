@@ -58,9 +58,9 @@
         <StackPanel>
           <TextBlock Text="Project name" FontWeight="SemiBold" Margin="0,0,0,4"/>
           <TextBox Text="{Binding ProjectName}" Watermark="Enter project name"/>
-          <Border Background="#33806000" CornerRadius="4" Padding="8" Margin="0,4,0,0"
+          <Border Background="{DynamicResource IdeWarningBg}" CornerRadius="4" Padding="8" Margin="0,4,0,0"
                   IsVisible="{Binding NameWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-            <TextBlock Text="{Binding NameWarning}" Foreground="#E5C07B" FontSize="11" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding NameWarning}" Foreground="{DynamicResource IdeWarningFg}" FontSize="11" TextWrapping="Wrap"/>
           </Border>
         </StackPanel>
 
@@ -87,10 +87,10 @@
           <TextBlock Text="C++ standard" FontWeight="SemiBold" Margin="0,0,0,4"/>
           <ComboBox ItemsSource="{Binding CppStandards}" SelectedItem="{Binding CppStandard}"
                     HorizontalAlignment="Stretch"/>
-          <Border Background="#33806000" CornerRadius="4" Padding="8" Margin="0,4,0,0"
+          <Border Background="{DynamicResource IdeWarningBg}" CornerRadius="4" Padding="8" Margin="0,4,0,0"
                   IsVisible="{Binding NoToolchainInstalled}">
             <TextBlock Text="No C++ toolchain detected — this project won't build until one is installed"
-                       Foreground="#E5C07B" FontSize="11" TextWrapping="Wrap"/>
+                       Foreground="{DynamicResource IdeWarningFg}" FontSize="11" TextWrapping="Wrap"/>
           </Border>
         </StackPanel>
 
@@ -114,8 +114,8 @@
         </Border>
 
         <!-- Error -->
-        <Border Background="#44FF0000" CornerRadius="4" Padding="12" IsVisible="{Binding HasError}">
-          <TextBlock Text="{Binding ErrorMessage}" Foreground="White" TextWrapping="Wrap"/>
+        <Border Background="{DynamicResource IdeErrorBg}" CornerRadius="4" Padding="12" IsVisible="{Binding HasError}">
+          <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource IdeErrorFg}" TextWrapping="Wrap"/>
         </Border>
       </StackPanel>
     </ScrollViewer>

@@ -27,7 +27,7 @@
       <!-- Loading indicator -->
       <TextBlock DockPanel.Dock="Top"
                  Text="Loading..."
-                 Foreground="#808080"
+                 Foreground="{DynamicResource IdeFgMuted}"
                  FontSize="11"
                  Margin="12,4"
                  IsVisible="{Binding IsLoading}"/>
@@ -35,7 +35,7 @@
       <!-- Empty state -->
       <TextBlock DockPanel.Dock="Top"
                  Text="No items"
-                 Foreground="#606060"
+                 Foreground="{DynamicResource IdeFgSubtle}"
                  FontSize="11"
                  Margin="12,8"
                  IsVisible="{Binding !RootItems.Count}"
@@ -55,15 +55,15 @@
               <TextBlock Text="{Binding IconKind}"
                          FontSize="12"
                          FontWeight="Bold"
-                         Foreground="#569CD6"
+                         Foreground="{DynamicResource IdeCodeKeyword}"
                          VerticalAlignment="Center"/>
               <!-- Label -->
               <TextBlock Text="{Binding Label}"
-                         Foreground="#CCCCCC"
+                         Foreground="{DynamicResource IdeFg}"
                          VerticalAlignment="Center"/>
               <!-- Description (secondary text) -->
               <TextBlock Text="{Binding Description}"
-                         Foreground="#606060"
+                         Foreground="{DynamicResource IdeFgSubtle}"
                          FontSize="10"
                          VerticalAlignment="Center"
                          IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>

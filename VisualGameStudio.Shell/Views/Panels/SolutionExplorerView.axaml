@@ -154,7 +154,7 @@
               <!-- Name display, swapped for an inline editor while renaming (F2 / Rename). -->
               <Panel Grid.Column="1" VerticalAlignment="Center">
                 <TextBlock Text="{Binding Name}"
-                           Foreground="#CCCCCC"
+                           Foreground="{DynamicResource IdeFg}"
                            VerticalAlignment="Center"
                            IsVisible="{Binding !IsEditing}"/>
                 <TextBox Text="{Binding EditingName, Mode=TwoWay}"

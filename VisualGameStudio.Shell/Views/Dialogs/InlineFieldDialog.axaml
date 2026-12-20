@@ -13,6 +13,23 @@
         Background="{DynamicResource IdeBg}">
 
   <DockPanel Margin="16">
+    <!-- Buttons. Docked FIRST: a DockPanel gives space in child order, so buttons docked after the content got none
+         once the content filled the fixed-height window, and the dialog had no OK or Cancel (Phase 8 render). -->
+    <StackPanel DockPanel.Dock="Bottom"
+                Orientation="Horizontal"
+                HorizontalAlignment="Right"
+                Spacing="8">
+      <Button Content="Cancel"
+              Classes="secondary"
+              Command="{Binding CancelCommand}"
+              Width="80"/>
+      <Button Content="Inline"
+              Command="{Binding InlineCommand}"
+              Width="100"
+              Classes="accent"
+              IsEnabled="{Binding CanInline}"/>
+    </StackPanel>
+
     <!-- Header -->
     <StackPanel DockPanel.Dock="Top" Margin="0,0,0,16">
       <TextBlock Text="Inline Field" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource IdeFg}"/>
@@ -28,16 +45,16 @@
     <!-- Field Info -->
     <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" Margin="0,0,0,16">
       <TextBlock Grid.Row="0" Grid.Column="0" Text="Field:" Foreground="{DynamicResource IdeFgMuted}" Margin="0,0,8,4"/>
-      <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding FieldName}" FontFamily="Consolas" Foreground="#9CDCFE" Margin="0,0,0,4"/>
+      <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding FieldName}" FontFamily="Consolas" Foreground="{DynamicResource IdeCodeVariable}" Margin="0,0,0,4"/>
 
       <TextBlock Grid.Row="1" Grid.Column="0" Text="Type:" Foreground="{DynamicResource IdeFgMuted}" Margin="0,0,8,4"/>
-      <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding FieldType, TargetNullValue='(inferred)'}" FontFamily="Consolas" Foreground="#4EC9B0" Margin="0,0,0,4"/>
+      <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding FieldType, TargetNullValue='(inferred)'}" FontFamily="Consolas" Foreground="{DynamicResource IdeCodeType}" Margin="0,0,0,4"/>
 
       <TextBlock Grid.Row="2" Grid.Column="0" Text="Access:" Foreground="{DynamicResource IdeFgMuted}" Margin="0,0,8,4"/>
       <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Margin="0,0,0,4">
-        <TextBlock Text="{Binding Accessibility}" FontFamily="Consolas" Foreground="#569CD6"/>
-        <TextBlock Text=" Shared" FontFamily="Consolas" Foreground="#569CD6" IsVisible="{Binding IsShared}"/>
-        <TextBlock Text=" ReadOnly" FontFamily="Consolas" Foreground="#569CD6" IsVisible="{Binding IsReadOnly}"/>
+        <TextBlock Text="{Binding Accessibility}" FontFamily="Consolas" Foreground="{DynamicResource IdeCodeKeyword}"/>
+        <TextBlock Text=" Shared" FontFamily="Consolas" Foreground="{DynamicResource IdeCodeKeyword}" IsVisible="{Binding IsShared}"/>
+        <TextBlock Text=" ReadOnly" FontFamily="Consolas" Foreground="{DynamicResource IdeCodeKeyword}" IsVisible="{Binding IsReadOnly}"/>
       </StackPanel>
 
       <TextBlock Grid.Row="3" Grid.Column="0" Text="References:" Foreground="{DynamicResource IdeFgMuted}" Margin="0,0,8,4"/>
@@ -66,7 +83,7 @@
       <TextBlock Text="{Binding InitializerExpression}"
                  FontFamily="Consolas"
                  FontSize="12"
-                 Foreground="#B5CEA8"
+                 Foreground="{DynamicResource IdeCodeNumber}"
                  TextWrapping="Wrap"/>
     </Border>
 
@@ -147,7 +164,7 @@
         <TextBlock Text="{Binding Preview}"
                    FontFamily="Consolas, Courier New, monospace"
                    FontSize="12"
-                   Foreground="#4EC9B0"
+                   Foreground="{DynamicResource IdeCodeType}"
                    Padding="8"
                    TextWrapping="Wrap"/>
       </ScrollViewer>
@@ -160,22 +177,6 @@
                 IsVisible="{Binding IsLoading}"
                 Margin="0,0,0,16">
       <TextBlock Text="Processing..." Foreground="{DynamicResource IdeFgMuted}"/>
-    </StackPanel>
-
-    <!-- Buttons -->
-    <StackPanel DockPanel.Dock="Bottom"
-                Orientation="Horizontal"
-                HorizontalAlignment="Right"
-                Spacing="8">
-      <Button Content="Cancel"
-              Classes="secondary"
-              Command="{Binding CancelCommand}"
-              Width="80"/>
-      <Button Content="Inline"
-              Command="{Binding InlineCommand}"
-              Width="100"
-              Classes="accent"
-              IsEnabled="{Binding CanInline}"/>
     </StackPanel>
   </DockPanel>
 </Window>

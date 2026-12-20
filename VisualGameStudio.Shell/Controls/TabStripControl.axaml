@@ -31,10 +31,9 @@
       <Setter Property="Background" Value="{DynamicResource IdeListHover}"/>
     </Style>
 
-    <!-- Active tab top border (accent). #569CD6 = editor keyword blue, kept literal:
-         it is the codebase's tab accent and does not equal IdeAccent's Dark value (#3794FF). -->
+    <!-- Active tab top border (accent). -->
     <Style Selector="Border.tabItem.active">
-      <Setter Property="BorderBrush" Value="#569CD6"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource IdeAccent}"/>
     </Style>
 
     <!-- Tab close button -->
@@ -78,10 +77,9 @@
       <Setter Property="MaxWidth" Value="45"/>
     </Style>
 
-    <!-- Error underline. #E51400 = error red, kept literal (semantic error indicator;
-         no theme key has this Dark value). -->
+    <!-- Error underline (semantic error indicator). -->
     <Style Selector="Border.errorUnderline">
-      <Setter Property="BorderBrush" Value="#E51400"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource IdeErrorFg}"/>
       <Setter Property="BorderThickness" Value="0,0,0,2"/>
     </Style>
 
@@ -110,11 +108,10 @@
       <Setter Property="Foreground" Value="{DynamicResource IdeFg}"/>
     </Style>
 
-    <!-- Drop indicator line. #569CD6 = editor keyword blue, kept literal (tab-strip accent;
-         not equal to IdeAccent Dark #3794FF). -->
+    <!-- Drop indicator line (accent). -->
     <Style Selector="Border.dropIndicator">
       <Setter Property="Width" Value="2"/>
-      <Setter Property="Background" Value="#569CD6"/>
+      <Setter Property="Background" Value="{DynamicResource IdeAccent}"/>
       <Setter Property="IsVisible" Value="False"/>
     </Style>
   </UserControl.Styles>

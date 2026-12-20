@@ -9,18 +9,18 @@
         Title="Launch Configurations"
         Width="650" Height="550"
         WindowStartupLocation="CenterOwner"
-        Background="#1E1E1E">
+        Background="{DynamicResource IdeBg}">
 
   <Grid RowDefinitions="Auto,*,Auto" Margin="16">
     <!-- Header -->
     <StackPanel Grid.Row="0" Margin="0,0,0,16">
       <TextBlock Text="Launch Configurations"
-                 Foreground="#FFFFFF"
+                 Foreground="{DynamicResource IdeFg}"
                  FontSize="16"
                  FontWeight="SemiBold"
                  Margin="0,0,0,8"/>
       <TextBlock Text="Configure how your program is launched for debugging or running."
-                 Foreground="#808080"
+                 Foreground="{DynamicResource IdeFgMuted}"
                  FontSize="12"
                  TextWrapping="Wrap"/>
     </StackPanel>
@@ -28,10 +28,10 @@
     <!-- Content -->
     <Grid Grid.Row="1" ColumnDefinitions="200,*">
       <!-- Configuration List -->
-      <Border Grid.Column="0" Background="#252526" CornerRadius="4" Margin="0,0,8,0">
+      <Border Grid.Column="0" Background="{DynamicResource IdePanelBg}" CornerRadius="4" Margin="0,0,8,0">
         <DockPanel>
           <!-- Add Configuration -->
-          <Border DockPanel.Dock="Bottom" Background="#2D2D2D" Padding="8">
+          <Border DockPanel.Dock="Bottom" Background="{DynamicResource IdeFooterBg}" Padding="8">
             <Grid ColumnDefinitions="*,Auto">
               <TextBox Grid.Column="0"
                        Text="{Binding NewConfigurationName}"
@@ -41,26 +41,26 @@
                       Command="{Binding AddConfigurationCommand}"
                       Classes="toolbarButton"
                       Margin="4,0,0,0">
-                <TextBlock Text="+" FontSize="16" Foreground="#CCCCCC"/>
+                <TextBlock Text="+" FontSize="16" Foreground="{DynamicResource IdeFg}"/>
               </Button>
             </Grid>
           </Border>
 
           <!-- List Header -->
-          <Border DockPanel.Dock="Top" Background="#3C3C3C" Padding="8,6">
+          <Border DockPanel.Dock="Top" Background="{DynamicResource IdeHeaderBg}" Padding="8,6">
             <Grid ColumnDefinitions="*,Auto,Auto">
-              <TextBlock Grid.Column="0" Text="Launch Configs" Foreground="#CCCCCC" FontWeight="SemiBold" FontSize="12"/>
+              <TextBlock Grid.Column="0" Text="Launch Configs" Foreground="{DynamicResource IdeFg}" FontWeight="SemiBold" FontSize="12"/>
               <Button Grid.Column="1"
                       Command="{Binding DuplicateConfigurationCommand}"
                       Classes="toolbarButton"
                       ToolTip.Tip="Duplicate">
-                <TextBlock Text="⧉" FontSize="12" Foreground="#CCCCCC"/>
+                <TextBlock Text="⧉" FontSize="12" Foreground="{DynamicResource IdeFg}"/>
               </Button>
               <Button Grid.Column="2"
                       Command="{Binding RemoveConfigurationCommand}"
                       Classes="toolbarButton"
                       ToolTip.Tip="Remove">
-                <TextBlock Text="×" FontSize="14" Foreground="#CCCCCC"/>
+                <TextBlock Text="×" FontSize="14" Foreground="{DynamicResource IdeFg}"/>
               </Button>
             </Grid>
           </Border>
@@ -72,9 +72,9 @@
             <ListBox.ItemTemplate>
               <DataTemplate>
                 <StackPanel Orientation="Horizontal" Spacing="6">
-                  <TextBlock Text="▶" Foreground="#4EC9B0" FontSize="10" VerticalAlignment="Center"/>
+                  <TextBlock Text="▶" Foreground="{DynamicResource IdeSuccessFg}" FontSize="10" VerticalAlignment="Center"/>
                   <TextBlock Text="{Binding Name}"
-                             Foreground="#CCCCCC"
+                             Foreground="{DynamicResource IdeFg}"
                              Padding="4"/>
                 </StackPanel>
               </DataTemplate>
@@ -84,44 +84,44 @@
       </Border>
 
       <!-- Configuration Editor -->
-      <Border Grid.Column="1" Background="#252526" CornerRadius="4" Padding="16">
+      <Border Grid.Column="1" Background="{DynamicResource IdePanelBg}" CornerRadius="4" Padding="16">
         <ScrollViewer IsVisible="{Binding SelectedConfiguration, Converter={x:Static ObjectConverters.IsNotNull}}">
           <StackPanel Spacing="16" DataContext="{Binding SelectedConfiguration}">
             <!-- Name -->
             <StackPanel Spacing="4">
-              <TextBlock Text="Configuration Name" Foreground="#569CD6" FontSize="12"/>
+              <TextBlock Text="Configuration Name" Foreground="{DynamicResource IdeAccent}" FontSize="12"/>
               <TextBox Text="{Binding Name}"
-                       Background="#3C3C3C"
-                       Foreground="#CCCCCC"/>
+                       Background="{DynamicResource IdeInputBg}"
+                       Foreground="{DynamicResource IdeFg}"/>
             </StackPanel>
 
             <!-- Working Directory -->
             <StackPanel Spacing="4">
-              <TextBlock Text="Working Directory" Foreground="#569CD6" FontSize="12"/>
+              <TextBlock Text="Working Directory" Foreground="{DynamicResource IdeAccent}" FontSize="12"/>
               <TextBox Text="{Binding WorkingDirectory}"
-                       Background="#3C3C3C"
-                       Foreground="#CCCCCC"
+                       Background="{DynamicResource IdeInputBg}"
+                       Foreground="{DynamicResource IdeFg}"
                        Watermark="${ProjectDir}"/>
               <TextBlock Text="Use ${ProjectDir} for the project directory"
-                         Foreground="#808080"
+                         Foreground="{DynamicResource IdeFgMuted}"
                          FontSize="10"/>
             </StackPanel>
 
             <!-- Command Line Arguments -->
             <StackPanel Spacing="4">
-              <TextBlock Text="Command Line Arguments" Foreground="#569CD6" FontSize="12"/>
+              <TextBlock Text="Command Line Arguments" Foreground="{DynamicResource IdeAccent}" FontSize="12"/>
               <TextBox Text="{Binding CommandLineArgs}"
-                       Background="#3C3C3C"
-                       Foreground="#CCCCCC"
+                       Background="{DynamicResource IdeInputBg}"
+                       Foreground="{DynamicResource IdeFg}"
                        Watermark="--arg1 value1 --arg2 value2"/>
             </StackPanel>
 
             <!-- Environment Variables -->
             <StackPanel Spacing="4">
-              <TextBlock Text="Environment Variables (KEY=value, one per line)" Foreground="#569CD6" FontSize="12"/>
+              <TextBlock Text="Environment Variables (KEY=value, one per line)" Foreground="{DynamicResource IdeAccent}" FontSize="12"/>
               <TextBox Text="{Binding EnvironmentVariablesText}"
-                       Background="#3C3C3C"
-                       Foreground="#CCCCCC"
+                       Background="{DynamicResource IdeInputBg}"
+                       Foreground="{DynamicResource IdeFg}"
                        AcceptsReturn="True"
                        Height="80"
                        TextWrapping="Wrap"
@@ -129,21 +129,21 @@
             </StackPanel>
 
             <!-- Launch Options -->
-            <Border Background="#2D2D2D" CornerRadius="4" Padding="12">
+            <Border Background="{DynamicResource IdeMenuBg}" CornerRadius="4" Padding="12">
               <StackPanel Spacing="8">
-                <TextBlock Text="Launch Options" Foreground="#569CD6" FontWeight="SemiBold"/>
+                <TextBlock Text="Launch Options" Foreground="{DynamicResource IdeAccent}" FontWeight="SemiBold"/>
 
                 <CheckBox IsChecked="{Binding EnableDebugging}"
                           Content="Enable debugging"
-                          Foreground="#CCCCCC"/>
+                          Foreground="{DynamicResource IdeFg}"/>
 
                 <CheckBox IsChecked="{Binding ExternalConsole}"
                           Content="Use external console window"
-                          Foreground="#CCCCCC"/>
+                          Foreground="{DynamicResource IdeFg}"/>
 
                 <CheckBox IsChecked="{Binding StopOnEntry}"
                           Content="Break at program entry point"
-                          Foreground="#CCCCCC"/>
+                          Foreground="{DynamicResource IdeFg}"/>
               </StackPanel>
             </Border>
           </StackPanel>

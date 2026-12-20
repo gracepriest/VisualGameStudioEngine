@@ -31,11 +31,11 @@
       <StackPanel Spacing="8">
         <StackPanel Orientation="Horizontal" Spacing="8">
           <TextBlock Text="Method:" Foreground="{DynamicResource IdeFgMuted}" Width="80"/>
-          <TextBlock Text="{Binding MethodSignature}" Foreground="#DCDCAA" FontFamily="Consolas, Courier New, monospace"/>
+          <TextBlock Text="{Binding MethodSignature}" Foreground="{DynamicResource IdeCodeFunction}" FontFamily="Consolas, Courier New, monospace"/>
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="8">
           <TextBlock Text="Call sites:" Foreground="{DynamicResource IdeFgMuted}" Width="80"/>
-          <TextBlock Text="{Binding CallSiteCount}" Foreground="#B5CEA8"/>
+          <TextBlock Text="{Binding CallSiteCount}" Foreground="{DynamicResource IdeCodeNumber}"/>
         </StackPanel>
       </StackPanel>
     </Border>
@@ -84,7 +84,7 @@
         <TextBlock Text="{Binding MethodBody}"
                    FontFamily="Consolas, Courier New, monospace"
                    FontSize="12"
-                   Foreground="#9CDCFE"
+                   Foreground="{DynamicResource IdeCodeVariable}"
                    Padding="8"
                    TextWrapping="NoWrap"/>
       </ScrollViewer>
@@ -109,7 +109,7 @@
               <Border Padding="8,4" BorderBrush="{DynamicResource IdeBorder}" BorderThickness="0,0,0,1">
                 <StackPanel>
                   <StackPanel Orientation="Horizontal" Spacing="8">
-                    <TextBlock Text="{Binding FileName}" Foreground="#DCDCAA"/>
+                    <TextBlock Text="{Binding FileName}" Foreground="{DynamicResource IdeCodeFunction}"/>
                     <TextBlock Text="{Binding Line, StringFormat='Line {0}'}"
                                Foreground="{DynamicResource IdeFgSubtle}" FontSize="11"/>
                   </StackPanel>

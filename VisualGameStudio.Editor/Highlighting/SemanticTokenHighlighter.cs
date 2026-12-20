@@ -147,7 +147,7 @@ public class SemanticTokenHighlighter : DocumentColorizingTransformer
             if (startOffset >= endOffset)
                 continue;
 
-            var brush = GetBrushForTokenType(token.TokenType);
+            var brush = BrushForTokenType(token.TokenType);
             if (brush == null) continue;
 
             bool isItalic = token.TokenType == 7; // parameter
@@ -171,7 +171,8 @@ public class SemanticTokenHighlighter : DocumentColorizingTransformer
         }
     }
 
-    private static IBrush? GetBrushForTokenType(int tokenType) =>
+    /// <summary>The colour a token of this legend type is painted in, for the theme in force; null leaves the highlighter's.</summary>
+    public static IBrush? BrushForTokenType(int tokenType) =>
         EditorTheme.IsCustomTheme ? GetCustomBrush(tokenType) : GetStockBrush(tokenType);
 
     /// <summary>
@@ -191,8 +192,40 @@ public class SemanticTokenHighlighter : DocumentColorizingTransformer
         return color is { } c ? new ImmutableSolidColorBrush(c) : null;
     }
 
+    /// <summary>
+    /// VS Code's Light+ colours, by legend index. The dark set below was used in every theme, so a light editor got
+    /// pale yellow method names the moment the server answered.
+    /// </summary>
+    private static readonly IBrush[] LightStock =
+    {
+        Brush(0x26, 0x7F, 0x99), // namespace
+        Brush(0x26, 0x7F, 0x99), // type
+        Brush(0x26, 0x7F, 0x99), // class
+        Brush(0x26, 0x7F, 0x99), // enum
+        Brush(0x26, 0x7F, 0x99), // interface
+        Brush(0x26, 0x7F, 0x99), // struct
+        Brush(0x26, 0x7F, 0x99), // typeParameter
+        Brush(0x00, 0x10, 0x80), // parameter
+        Brush(0x00, 0x10, 0x80), // variable
+        Brush(0x00, 0x10, 0x80), // property
+        Brush(0x00, 0x70, 0xC1), // enumMember
+        Brush(0x79, 0x5E, 0x26), // function
+        Brush(0x79, 0x5E, 0x26), // method
+        Brush(0x00, 0x00, 0xFF), // keyword
+        Brush(0x00, 0x00, 0xFF), // modifier
+        Brush(0x00, 0x80, 0x00), // comment
+        Brush(0xA3, 0x15, 0x15), // string
+        Brush(0x09, 0x86, 0x58), // number
+        Brush(0x00, 0x00, 0x00), // operator
+    };
+
+    private static IBrush Brush(byte r, byte g, byte b) => new ImmutableSolidColorBrush(Color.FromRgb(r, g, b));
+
     private static IBrush? GetStockBrush(int tokenType)
     {
+        if (!EditorTheme.IsDark && !EditorTheme.IsHighContrast)
+            return tokenType >= 0 && tokenType < LightStock.Length ? LightStock[tokenType] : null;
+
         return tokenType switch
         {
             0 => CyanBrush,          // namespace

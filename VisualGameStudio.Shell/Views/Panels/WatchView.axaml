@@ -76,7 +76,7 @@
               <DataTemplate>
                 <Grid Margin="4,2">
                   <TextBlock Text="{Binding Expression}"
-                             Foreground="#DCDCAA"
+                             Foreground="{DynamicResource IdeCodeFunction}"
                              IsVisible="{Binding !IsEditable}"
                              VerticalAlignment="Center"/>
                   <TextBox Text="{Binding Expression}"
@@ -106,7 +106,7 @@
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate>
                 <TextBlock Text="{Binding Type}"
-                           Foreground="#4EC9B0"
+                           Foreground="{DynamicResource IdeCodeType}"
                            Margin="4,2"
                            FontSize="11"
                            VerticalAlignment="Center"/>

@@ -18,21 +18,21 @@
                     Width="24" Height="24"
                     Classes="toolbarButton"
                     AutomationProperties.Name="Previous Bookmark (Shift+F2)">
-              <TextBlock Text="^" FontWeight="Bold" Foreground="#CCCCCC"/>
+              <TextBlock Text="^" FontWeight="Bold" Foreground="{DynamicResource IdeFg}"/>
             </Button>
             <Button Command="{Binding GoToNextBookmarkCommand}"
                     ToolTip.Tip="Next Bookmark (F2)"
                     Width="24" Height="24"
                     Classes="toolbarButton"
                     AutomationProperties.Name="Next Bookmark (F2)">
-              <TextBlock Text="v" FontWeight="Bold" Foreground="#CCCCCC"/>
+              <TextBlock Text="v" FontWeight="Bold" Foreground="{DynamicResource IdeFg}"/>
             </Button>
             <Button Command="{Binding ClearAllBookmarksCommand}"
                     ToolTip.Tip="Clear All Bookmarks"
                     Width="24" Height="24"
                     Classes="toolbarButton"
                     AutomationProperties.Name="Clear All Bookmarks">
-              <TextBlock Text="X" FontWeight="Bold" Foreground="#F48771"/>
+              <TextBlock Text="X" FontWeight="Bold" Foreground="{DynamicResource IdeErrorFg}"/>
             </Button>
           </StackPanel>
         </Grid>
@@ -47,15 +47,15 @@
           <DataTemplate>
             <Grid ColumnDefinitions="Auto,*,Auto" Margin="4,2">
               <TextBlock Grid.Column="0" Text="*"
-                         Foreground="#569CD6" FontWeight="Bold"
+                         Foreground="{DynamicResource IdeCodeKeyword}" FontWeight="Bold"
                          VerticalAlignment="Center" Margin="0,0,8,0"/>
               <StackPanel Grid.Column="1">
-                <TextBlock Text="{Binding FileName}" Foreground="#CCCCCC"/>
+                <TextBlock Text="{Binding FileName}" Foreground="{DynamicResource IdeFg}"/>
                 <StackPanel Orientation="Horizontal" Spacing="4">
                   <TextBlock Text="{Binding DisplayText}"
-                             Foreground="#808080" FontSize="11"/>
+                             Foreground="{DynamicResource IdeFgMuted}" FontSize="11"/>
                   <TextBlock Text="{Binding Line, StringFormat='(Line {0})'}"
-                             Foreground="#606060" FontSize="11"
+                             Foreground="{DynamicResource IdeFgSubtle}" FontSize="11"
                              IsVisible="{Binding Label, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                 </StackPanel>
               </StackPanel>
@@ -66,7 +66,7 @@
                       Width="20" Height="20"
                       Classes="toolbarButton"
                       Opacity="0.5">
-                <TextBlock Text="x" FontSize="10" Foreground="#CCCCCC"/>
+                <TextBlock Text="x" FontSize="10" Foreground="{DynamicResource IdeFg}"/>
               </Button>
             </Grid>
           </DataTemplate>
