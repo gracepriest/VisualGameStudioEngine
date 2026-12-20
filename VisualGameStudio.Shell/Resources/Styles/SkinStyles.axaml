@@ -97,6 +97,11 @@
     <Setter Property="Padding" Value="2,1"/>
   </Style>
 
+  <!-- The activity bar's width, as a style so the flat skin can narrow it. -->
+  <Style Selector="Border.activityBar">
+    <Setter Property="Width" Value="48"/>
+  </Style>
+
   <!-- ===== the icon toolbars (ClassicToolbar) ===== -->
   <Style Selector="Border.toolbarBand">
     <Setter Property="Background" Value="{DynamicResource IdeMenuBg}"/>
@@ -253,5 +258,70 @@
   </Style>
   <Style Selector=":is(Window).bevel idc|DocumentTabStripItem">
     <Setter Property="Foreground" Value="{DynamicResource IdeFg}"/>
+  </Style>
+
+  <!-- ===== flat: the Classic finish (the mockup's direction C) =====
+       Today's layout and activity bar, with the icon toolbar, small type and tight spacing (compact does those), and
+       thin flat lines where Workbench 6 has bevels. -->
+  <Style Selector=":is(Window).flat Button /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="CornerRadius" Value="0"/>
+  </Style>
+  <Style Selector=":is(Window).flat Border.toolbarBand">
+    <Setter Property="BorderBrush" Value="{DynamicResource IdeBorder}"/>
+    <Setter Property="BorderThickness" Value="0,0,0,1"/>
+  </Style>
+  <Style Selector=":is(Window).flat Border.toolbarGrip">
+    <Setter Property="Width" Value="1"/>
+    <Setter Property="Margin" Value="1,3,5,3"/>
+  </Style>
+  <!-- A tool window's caption: the face colour, 22 high, with a line under it. -->
+  <Style Selector=":is(Window).flat idc|ToolChromeControl /template/ Grid#PART_Grip">
+    <Setter Property="Background" Value="{DynamicResource IdeHeaderBg}"/>
+    <Setter Property="MinHeight" Value="22"/>
+  </Style>
+  <Style Selector=":is(Window).flat idc|ToolControl">
+    <Setter Property="BorderBrush" Value="{DynamicResource IdeBorder}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+  </Style>
+  <!-- The open tab: the window colour, with a line of the selection colour along its top. -->
+  <Style Selector=":is(Window).flat idc|DocumentTabStripItem:selected /template/ Border#PART_TabBody">
+    <Setter Property="Background" Value="{DynamicResource IdeBg}"/>
+    <Setter Property="BoxShadow" Value="inset 0 2 0 0 #FF0078D7"/>
+  </Style>
+  <!-- On the window colour the theme's selected-tab text (white) cannot be read: the ordinary text colour, as bevel. -->
+  <Style Selector=":is(Window).flat idc|DocumentTabStripItem">
+    <Setter Property="Foreground" Value="{DynamicResource IdeFg}"/>
+  </Style>
+  <Style Selector=":is(Window).flat Border.statusCell">
+    <Setter Property="BorderBrush" Value="{DynamicResource IdeBorder}"/>
+    <Setter Property="BorderThickness" Value="1,0,0,0"/>
+  </Style>
+  <!-- The status bar in one text colour, as bevel's: Modern's own muted greys and blues are pinned for Modern, and two
+       of them cannot be read on the blue bar. The icons keep theirs. -->
+  <Style Selector=":is(Window).flat Button.statusBarButton">
+    <Setter Property="Foreground" Value="{DynamicResource IdeStatusBarFg}"/>
+  </Style>
+  <Style Selector=":is(Window).flat TextBlock.statusItem">
+    <Setter Property="Foreground" Value="{DynamicResource IdeStatusBarFg}"/>
+  </Style>
+  <!-- Debugging: a darker orange than Modern's #CC6800, which white text reads on at only about 3.8:1. This one is
+       about 5:1. Not in High Contrast, which drops the flat class. -->
+  <Style Selector=":is(Window).flat Border.statusBar.statusBarDebug">
+    <Setter Property="Background" Value="#A35200"/>
+  </Style>
+  <Style Selector=":is(Window).flat TextBox /template/ Border#PART_BorderElement">
+    <Setter Property="CornerRadius" Value="0"/>
+  </Style>
+  <Style Selector=":is(Window).flat ComboBox /template/ Border#Background">
+    <Setter Property="CornerRadius" Value="0"/>
+  </Style>
+  <!-- The activity bar, tighter: 42 wide with 34-square buttons. Its 48 is a style too (in the icon-toolbar block
+       above), because a local Width on the Border would beat this one. -->
+  <Style Selector=":is(Window).flat Border.activityBar">
+    <Setter Property="Width" Value="42"/>
+  </Style>
+  <Style Selector=":is(Window).flat Button.activityBarButton">
+    <Setter Property="Width" Value="34"/>
+    <Setter Property="Height" Value="34"/>
   </Style>
 </Styles>

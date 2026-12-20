@@ -304,6 +304,8 @@ public partial class CommandPaletteViewModel : ViewModelBase
         AddCommand("View", "Source Control", KeyFor("ShowSourceControlCommand"), () => vm.ShowSourceControlCommand.Execute(null));
         AddCommand("View", "Debug Panel", KeyFor("ShowDebugPanelCommand"), () => vm.ShowDebugPanelCommand.Execute(null));
         AddCommand("View", "Extensions", KeyFor("ShowExtensionsCommand"), () => vm.ShowExtensionsCommand.Execute(null));
+        AddCommand("View", "Toolbox", KeyFor("ShowToolboxCommand"), () => vm.ShowToolboxCommand.Execute(null));
+        AddCommand("View", "Properties Window", KeyFor("ShowPropertiesCommand"), () => vm.ShowPropertiesCommand.Execute(null));
         AddCommand("View", "Output", KeyFor("ShowOutputCommand"), () => vm.ShowOutputCommand.Execute(null));
         AddCommand("View", "Error List", KeyFor("ShowErrorListCommand"), () => vm.ShowErrorListCommand.Execute(null));
         AddCommand("View", "Problems", KeyFor("ShowProblemsCommand"), () => vm.ShowProblemsCommand.Execute(null));

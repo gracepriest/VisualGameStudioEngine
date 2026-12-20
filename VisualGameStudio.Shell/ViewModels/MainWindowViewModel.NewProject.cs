@@ -19,7 +19,7 @@ public partial class MainWindowViewModel : INewProjectEndings
     {
         if (App.MainWindow == null) return;
         var flow = new NewProjectFlow(_projectTemplateService, _cppToolchainProbe, _solutionService, _recentProjectsService,
-            _settingsService, this, dialog => new Views.Dialogs.NewProjectWorkbenchView(dialog).ShowDialog(App.MainWindow));
+            _settingsService, this, dialog => Views.Dialogs.NewProjectWindows.Create(StyleManager.Current, dialog).ShowDialog(App.MainWindow));
         await flow.RunAsync(start, atStartup);
     }
 

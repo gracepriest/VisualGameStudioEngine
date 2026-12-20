@@ -169,6 +169,8 @@
         <MenuItem Header="_Terminal" Command="{Binding ShowTerminalCommand}"/>
         <MenuItem Header="New Ter_minal" Command="{Binding CreateNewTerminalCommand}"/>
         <MenuItem Header="Find _Results" Command="{Binding ShowFindResultsCommand}"/>
+        <MenuItem Header="Tool_box" Command="{Binding ShowToolboxCommand}"/>
+        <MenuItem Header="_Properties Window" Command="{Binding ShowPropertiesCommand}"/>
         <Separator/>
         <!-- Error navigation -->
         <MenuItem Header="_Next Error" Command="{Binding GoToNextErrorCommand}"/>
@@ -210,6 +212,16 @@
           <MenuItem Header="_Workbench 6" Command="{Binding SetIdeStyleCommand}" CommandParameter="workbench6">
             <MenuItem.Icon>
               <CheckBox IsChecked="{Binding IdeStyleId, Mode=OneWay, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=workbench6}" IsHitTestVisible="False" BorderThickness="0" Padding="0" MinWidth="0"/>
+            </MenuItem.Icon>
+          </MenuItem>
+          <MenuItem Header="_Visual Basic 6" Command="{Binding SetIdeStyleCommand}" CommandParameter="vb6">
+            <MenuItem.Icon>
+              <CheckBox IsChecked="{Binding IdeStyleId, Mode=OneWay, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=vb6}" IsHitTestVisible="False" BorderThickness="0" Padding="0" MinWidth="0"/>
+            </MenuItem.Icon>
+          </MenuItem>
+          <MenuItem Header="_Classic finish" Command="{Binding SetIdeStyleCommand}" CommandParameter="classic">
+            <MenuItem.Icon>
+              <CheckBox IsChecked="{Binding IdeStyleId, Mode=OneWay, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=classic}" IsHitTestVisible="False" BorderThickness="0" Padding="0" MinWidth="0"/>
             </MenuItem.Icon>
           </MenuItem>
         </MenuItem>
@@ -552,7 +564,7 @@
       <!-- Activity Bar (VS Code-style icon strip with badges). Strip stays dark in Light
            (IdeActivityBarBg Light == #2C2C2C, by design) and goes true black in HC.
            The icons' colours are chosen for a dark bar (see IdeIcons.axaml). -->
-      <Border Grid.Column="0" Background="{DynamicResource IdeActivityBarBg}" Width="48"
+      <Border Grid.Column="0" Classes="activityBar" Background="{DynamicResource IdeActivityBarBg}"
               IsVisible="{Binding IsActivityBarVisible}"
               AutomationProperties.Name="Activity Bar">
         <StackPanel Spacing="0" Margin="0,4,0,0">

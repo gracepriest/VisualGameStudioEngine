@@ -81,7 +81,8 @@ public class FormDesignerLayoutRealViewTests
         public ListBox List => Grid.FindControl<ListBox>("PropertyList")!;
         public ComboBox Selector => Grid.FindControl<ComboBox>("ObjectSelector")!;
         public FormCanvasControl Canvas => View.FindControl<FormCanvasControl>("DesignCanvas")!;
-        public ListBox Toolbox => View.FindControl<ListBox>("ToolboxList")!;
+        // The list is inside the shared FormToolboxView now (plan Task 4.3): a name scope of its own.
+        public ListBox Toolbox => View.FindControl<FormToolboxView>("ToolboxView")!.FindControl<ListBox>("ToolboxList")!;
 
         /// <summary>The Code/Design toggle and the split buttons beside it: the whole strip at the top right.</summary>
         public Button ModeToggle =>

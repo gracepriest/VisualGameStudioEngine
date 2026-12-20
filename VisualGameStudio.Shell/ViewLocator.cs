@@ -37,6 +37,8 @@ public class ViewLocator : IDataTemplate
             ThreadsTool tool => new ThreadsView { DataContext = tool.ViewModel },
             TimelineTool tool => new TimelineView { DataContext = tool.ViewModel },
             CallHierarchyTool tool => new CallHierarchyView { DataContext = tool.ViewModel },
+            ToolboxTool tool => new DesignerToolboxView { DataContext = tool.ViewModel },
+            PropertiesTool tool => new DesignerPropertiesView { DataContext = tool.ViewModel },
             CodeEditorDocument doc => new CodeEditorDocumentView { DataContext = doc.ViewModel },
             WebViewDocument doc => new WebViewDocumentView { DataContext = doc.ViewModel },
             WelcomeDocument => new WelcomeDocumentView(),
@@ -82,6 +84,8 @@ public class ViewLocator : IDataTemplate
             or ThreadsTool
             or TimelineTool
             or CallHierarchyTool
+            or ToolboxTool
+            or PropertiesTool
             or CodeEditorDocument
             or WebViewDocument
             or WelcomeDocument;

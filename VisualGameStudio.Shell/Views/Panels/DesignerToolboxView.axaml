@@ -1,0 +1,19 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:designerVm="using:VisualGameStudio.Shell.ViewModels.Designer"
+             xmlns:controls="using:VisualGameStudio.Shell.Views.Controls"
+             x:Class="VisualGameStudio.Shell.Views.Panels.DesignerToolboxView"
+             x:DataType="designerVm:DesignerToolsViewModel">
+  <!-- The docked Toolbox (plan Task 4.3): the active form's own toolbox, or a line saying there is no form. -->
+  <Panel>
+    <!-- ⚠ IsVisible sits on a wrapper: on the toolbox itself it would read HasForm from Form.Toolbox, its own context,
+         which is null with no form, so the binding failed and left it visible. -->
+    <Border IsVisible="{Binding HasForm}">
+      <!-- DataContext (Form.Toolbox) is bound in code, only while on screen: see the code-behind. -->
+      <controls:FormToolboxView x:Name="ToolboxView"/>
+    </Border>
+    <TextBlock x:Name="NoForm" IsVisible="{Binding !HasForm}" Margin="8" TextWrapping="Wrap"
+               Foreground="{DynamicResource IdeFgMuted}"
+               Text="Open a form in Design view to place controls on it."/>
+  </Panel>
+</UserControl>

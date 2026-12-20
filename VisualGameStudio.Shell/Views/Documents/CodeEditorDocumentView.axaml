@@ -172,7 +172,9 @@
         <KeyBinding Gesture="Ctrl+Y" Command="{Binding RedoDesignerEditCommand}"/>
         <KeyBinding Gesture="Ctrl+Shift+Z" Command="{Binding RedoDesignerEditCommand}"/>
       </Border.KeyBindings>
-      <Grid RowDefinitions="24,*" ColumnDefinitions="150,*,260">
+      <!-- The side columns size to their content, so hiding one (a docked Toolbox or Properties window is on screen,
+           plan Task 4.3) gives its width to the canvas. -->
+      <Grid RowDefinitions="24,*" ColumnDefinitions="Auto,*,Auto">
 
         <!-- ⛔ The strip the Design|Code toggle and the split buttons sit in. They are drawn over the
              top-right corner of this view in BOTH modes (the StackPanel at the end of this file), and
@@ -184,7 +186,7 @@
 
         <!-- Toolbox, shaped like Visual Studio's: a panel caption, controls grouped under category
              headers, and one compact row per control — glyph, name, and what it maps to. -->
-        <Border Grid.Row="1" Grid.Column="0" Background="{DynamicResource IdePanelBg}"
+        <Border Grid.Row="1" Grid.Column="0" x:Name="OwnToolbox" Width="150" Background="{DynamicResource IdePanelBg}"
                 BorderBrush="{DynamicResource IdeBorder}" BorderThickness="0,0,1,0">
           <DockPanel>
             <Border DockPanel.Dock="Top" Padding="8,5"
@@ -192,47 +194,8 @@
               <TextBlock Text="Toolbox" FontWeight="SemiBold" FontSize="11"/>
             </Border>
 
-            <!-- Drag a row onto the canvas to place one. PointerPressed is wired in the
-                 constructor, NOT here — see the note there; PointerMoved starts the drag once the
-                 pointer has actually travelled, so a plain click still just selects. -->
-            <ListBox x:Name="ToolboxList"
-                     ItemsSource="{Binding Toolbox.Items}"
-                     Background="Transparent"
-                     BorderThickness="0"
-                     PointerMoved="OnToolboxPointerMoved"
-                     PointerReleased="OnToolboxPointerReleased">
-              <ListBox.Styles>
-                <!-- VS rows are one line tall and full width; the default padding makes a toolbox
-                     of ten controls scroll for no reason. -->
-                <Style Selector="ListBoxItem">
-                  <Setter Property="Padding" Value="0"/>
-                  <Setter Property="MinHeight" Value="0"/>
-                </Style>
-              </ListBox.Styles>
-              <ListBox.ItemTemplate>
-                <DataTemplate x:DataType="designerVm:FormToolboxItem">
-                  <StackPanel>
-                    <!-- The group header, drawn by the FIRST row of each category. -->
-                    <TextBlock Text="{Binding Category}"
-                               IsVisible="{Binding StartsCategory}"
-                               FontSize="10" FontWeight="SemiBold" Opacity="0.55"
-                               Margin="6,8,0,3"/>
-                    <Grid ColumnDefinitions="26,*" Margin="6,2,4,2" ToolTip.Tip="{Binding Description}">
-                      <Border Grid.Column="0" Width="20" Height="16"
-                              Background="{DynamicResource IdeBg}"
-                              BorderBrush="{DynamicResource IdeBorder}" BorderThickness="1"
-                              HorizontalAlignment="Left" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Glyph}" FontSize="9"
-                                   FontFamily="Cascadia Code, Consolas, monospace"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                      </Border>
-                      <TextBlock Grid.Column="1" Text="{Binding Label}" FontSize="12"
-                                 VerticalAlignment="Center"/>
-                    </Grid>
-                  </StackPanel>
-                </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
+            <!-- The list and its drag source live in FormToolboxView, shared with the docked Toolbox window. -->
+            <controls:FormToolboxView x:Name="ToolboxView" DataContext="{Binding Toolbox}"/>
           </DockPanel>
         </Border>
 
@@ -331,7 +294,7 @@
              FormPropertyGridViewModel. ⚠ Two PropertyGrid bindings deliberately STAY in this view:
              the canvas's SelectedControl (TwoWay, above) and the tray Delete's CommandParameter —
              FormTrayViewTests pins the latter, the real-view tests read the former. -->
-        <controls:FormPropertyGridView Grid.Row="1" Grid.Column="2" x:Name="PropertyGridView"
+        <controls:FormPropertyGridView Grid.Row="1" Grid.Column="2" x:Name="PropertyGridView" Width="260"
                                        DataContext="{Binding PropertyGrid}"/>
       </Grid>
     </Border>

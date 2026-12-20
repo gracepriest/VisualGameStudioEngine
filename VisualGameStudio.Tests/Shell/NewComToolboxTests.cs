@@ -158,7 +158,8 @@ public class NewComToolboxTests
     public void TheToolboxRow_ShowsTheLabel_NotTheKind()
     {
         // Every NewCOM entry has the same Kind, so a row bound to Kind would list N identical names.
-        var axaml = File.ReadAllText(RepoFile("VisualGameStudio.Shell", "Views", "Documents", "CodeEditorDocumentView.axaml"));
+        // The rows are drawn by the one shared toolbox view, in the form and in the docked window alike.
+        var axaml = File.ReadAllText(RepoFile("VisualGameStudio.Shell", "Views", "Controls", "FormToolboxView.axaml"));
 
         Assert.Multiple(() =>
         {

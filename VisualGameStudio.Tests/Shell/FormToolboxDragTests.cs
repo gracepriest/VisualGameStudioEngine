@@ -26,9 +26,10 @@ namespace VisualGameStudio.Tests.Shell;
 [TestFixture]
 public class FormToolboxDragTests
 {
-    private static string Axaml => ReadRepoFile("CodeEditorDocumentView.axaml");
+    // The toolbox list lives in FormToolboxView (plan Task 4.3), shared by the form's own column and the docked window.
+    private static string Axaml => ReadRepoFile("FormToolboxView.axaml");
 
-    private static string CodeBehind => ReadRepoFile("CodeEditorDocumentView.axaml.cs");
+    private static string CodeBehind => ReadRepoFile("FormToolboxView.axaml.cs");
 
     /// <summary>
     /// ⛔ FAILS when the file is missing rather than <c>Assert.Ignore</c>-ing. An ignore on a
@@ -41,7 +42,7 @@ public class FormToolboxDragTests
         while (directory != null)
         {
             var candidate = Path.Combine(
-                directory.FullName, "VisualGameStudio.Shell", "Views", "Documents", fileName);
+                directory.FullName, "VisualGameStudio.Shell", "Views", "Controls", fileName);
             if (File.Exists(candidate))
             {
                 return File.ReadAllText(candidate);

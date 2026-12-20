@@ -171,4 +171,46 @@ public class NewProjectFlowEndToEndTests
         await flow.RunAsync(NewProjectDestination.OwnSolution, atStartup: true);
         settings.Verify(s => s.Set("workbench.startupEditor", expected, SettingsScope.User), Times.Once);
     }
+
+    /// <summary>Visual Basic 6 shows the box from the menu too. There it starts as the setting is, and only a change is
+    /// written: opening the window from the menu must not switch the startup dialog on or off.</summary>
+    [TestCase("newProjectDialog", false), TestCase("welcomePage", true)]
+    public async Task FromTheMenu_TheCheckboxShowsTheSetting_AndOnlyAChangeIsWritten(string current, bool ticked)
+    {
+        var (flow, _, settings) = Flow(new SolutionService(), d =>
+        {
+            Assert.That(d.DontShowAtStartup, Is.EqualTo(ticked), "the box starts as the setting is");
+            d.CancelCommand.Execute(null);
+            return Task.CompletedTask;
+        });
+        settings.Setup(s => s.Get("workbench.startupEditor", It.IsAny<string>(), It.IsAny<SettingsScope>())).Returns(current);
+        await flow.RunAsync(NewProjectDestination.OwnSolution);
+        settings.Verify(s => s.Set("workbench.startupEditor", It.IsAny<string>(), It.IsAny<SettingsScope>()), Times.Never);
+
+        var (again, _, changed) = Flow(new SolutionService(), d =>
+        {
+            d.DontShowAtStartup = !d.DontShowAtStartup;
+            d.CancelCommand.Execute(null);
+            return Task.CompletedTask;
+        });
+        changed.Setup(s => s.Get("workbench.startupEditor", It.IsAny<string>(), It.IsAny<SettingsScope>())).Returns(current);
+        await again.RunAsync(NewProjectDestination.OwnSolution);
+        changed.Verify(s => s.Set("workbench.startupEditor", ticked ? "newProjectDialog" : "welcomePage", SettingsScope.User), Times.Once);
+    }
+
+    /// <summary>The Classic finish's Large icons / List is remembered from one opening to the next.</summary>
+    [Test]
+    public async Task LargeIconsOrAList_IsRemembered()
+    {
+        var (flow, _, settings) = Flow(new SolutionService(), d =>
+        {
+            Assert.That(d.ShowTemplatesAsList, Is.True, "it opens as it was left");
+            d.ShowTemplatesAsList = false;
+            d.CancelCommand.Execute(null);
+            return Task.CompletedTask;
+        });
+        settings.Setup(s => s.Get(NewProjectFlow.ViewAsListKey, It.IsAny<bool>(), It.IsAny<SettingsScope>())).Returns(true);
+        await flow.RunAsync(NewProjectDestination.OwnSolution);
+        settings.Verify(s => s.Set(NewProjectFlow.ViewAsListKey, false, SettingsScope.User), Times.Once);
+    }
 }

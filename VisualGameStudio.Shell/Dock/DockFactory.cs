@@ -46,6 +46,11 @@ public class DockFactory : Factory
     public DockFactory(ISettingsService? settingsService = null)
     {
         _settingsService = settingsService;
+        DesignerTools = new ViewModels.Designer.DesignerToolsViewModel(GetActiveDocument);
+        DesignerTools.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ViewModels.Designer.DesignerToolsViewModel.Form)) FollowDesignerForm();
+        };
 
         // Name the workbench-layout consumers so the Phase 3 contract test knows these dialog
         // settings are live. startupEditor is also (co-)consumed by MainWindowViewModel (the
@@ -113,6 +118,9 @@ public class DockFactory : Factory
     private ProportionalDock? _leftDock;
     private ProportionalDock? _mainArea;
     private ProportionalDock? _bottomDock;
+
+    /// <summary>What the docked Toolbox and Properties windows show: the active form's own (plan Task 4.3).</summary>
+    public ViewModels.Designer.DesignerToolsViewModel DesignerTools { get; }
 
     // Saved proportions for maximize/restore
     private double _savedLeftProportion;
@@ -294,6 +302,29 @@ public class DockFactory : Factory
                     mainArea)
         };
 
+        // Visual Basic 6's Project and Properties column. Presets that start nothing there get no right-hand region.
+        if (Preset.RightTopTools.Count + Preset.RightBottomTools.Count > 0)
+        {
+            var right = NewRightRegion();
+            foreach (var (id, tools) in new[] { ("RightTopTools", Preset.RightTopTools), ("RightBottomTools", Preset.RightBottomTools) })
+            {
+                if (tools.Count == 0) continue;
+                var made = tools.Select(t => make[t]()).ToArray();
+                if (right.VisibleDockables!.Count > 0) right.VisibleDockables.Add(new ProportionalDockSplitter());
+                right.VisibleDockables.Add(new ToolDock
+                {
+                    Id = id,
+                    Proportion = id == "RightTopTools" ? 0.4 : double.NaN,
+                    VisibleDockables = CreateList<IDockable>(made),
+                    ActiveDockable = made.FirstOrDefault(),
+                    Alignment = Alignment.Right,
+                    GripMode = GripMode.Visible
+                });
+            }
+            rootLayout.VisibleDockables!.Add(new ProportionalDockSplitter());
+            rootLayout.VisibleDockables.Add(right);
+        }
+
         _rootDock = CreateRootDock();
         _rootDock.Id = "Root";
         _rootDock.Title = "Root";
@@ -328,7 +359,9 @@ public class DockFactory : Factory
             ["DebugConsole"] = () => _debugConsole,
             ["Threads"] = () => _threads,
             ["Timeline"] = () => _timeline,
-            ["CallHierarchy"] = () => _callHierarchy
+            ["CallHierarchy"] = () => _callHierarchy,
+            ["Toolbox"] = () => DesignerTools,
+            ["Properties"] = () => DesignerTools
         };
 
         DockableLocator = new Dictionary<string, Func<IDockable?>>
@@ -565,11 +598,15 @@ public class DockFactory : Factory
     private void RevealRegionFor(string toolId)
     {
         var openNow = _rootDock != null && FindDockableById(_rootDock, toolId) != null;
-        var homeIsLeft = Preset.HomeOf(toolId) == "LeftTools";
+        var home = Preset.HomeOf(toolId);
+        var homeIsLeft = home == "LeftTools";
+        // ⚠ Not "anything not left": the right-hand column (Visual Basic 6, the designer's windows) is neither, and opening
+        // Properties must not bring back a bottom panel the user hid.
+        var homeIsBottom = home is "BottomLeftTools" or "BottomRightTools";
 
         if (_hiddenSideBar != null && (FindDockableById(_hiddenSideBar.Region, toolId) != null || (!openNow && homeIsLeft)))
             ShowSideBar();
-        if (_hiddenPanel != null && (FindDockableById(_hiddenPanel.Region, toolId) != null || (!openNow && !homeIsLeft)))
+        if (_hiddenPanel != null && (FindDockableById(_hiddenPanel.Region, toolId) != null || (!openNow && homeIsBottom)))
             ShowPanel();
     }
 
@@ -681,7 +718,10 @@ public class DockFactory : Factory
         }
 
         base.CloseDockable(dockable);
+        // A designer window the user closes is no longer one the IDE opened: a later reopen is theirs.
+        if (!_followingForm && dockable.Id is { } closedId) _shownForForm.Remove(closedId);
         TidyGroups();
+        DesignerTools.Refresh();
     }
 
     // ── Editor groups (plan Phase 5, Task 5.2) ──────────────────────────────────────────────────────────────────────
@@ -776,12 +816,14 @@ public class DockFactory : Factory
     {
         NoteGroup(dockable);
         base.OnFocusedDockableChanged(dockable);
+        DesignerTools.Refresh();
     }
 
     public override void OnActiveDockableChanged(IDockable? dockable)
     {
         NoteGroup(dockable);
         base.OnActiveDockableChanged(dockable);
+        DesignerTools.Refresh();
     }
 
     /// <summary>A tool taking focus leaves the last document group active, as VS Code does.</summary>
@@ -1134,6 +1176,7 @@ public class DockFactory : Factory
         // can recover from with View → Reset Layout; a throw here kills the whole app.
         try
         {
+            _shownForForm.Remove(toolId); // the user asked for it: theirs now, never put away with the form
             RevealRegionFor(toolId);
             var (tool, parent) = FindDockableWithParent(_rootDock, toolId, null);
 
@@ -1158,6 +1201,76 @@ public class DockFactory : Factory
             System.Diagnostics.Debug.WriteLine($"[DockFactory] ActivateTool('{toolId}') failed: {ex}");
         }
     }
+
+    // ── The designer's windows follow the active form (plan Task 4.3) ─────────────────────────────────────────────
+
+    /// <summary>The designer windows this factory opened for a form, and so may put away again.</summary>
+    private readonly HashSet<string> _shownForForm = new();
+    private bool _followingForm;
+
+    private static readonly string[] DesignerToolIds = { "Toolbox", "Properties" };
+
+    /// <summary>
+    /// In a preset that asks for it (Workbench 6), a form becoming active brings the Toolbox and Properties windows
+    /// forward and its going puts away the ones that came that way. Focus stays in the form: the tabs come to the front
+    /// of their own docks, nothing more.
+    /// </summary>
+    private void FollowDesignerForm()
+    {
+        if (_followingForm || _rootDock == null || !Preset.ShowsDesignerToolsWithAForm) return;
+        _followingForm = true;
+        try
+        {
+            if (DesignerTools.HasForm)
+            {
+                foreach (var id in DesignerToolIds)
+                {
+                    var (tool, parent) = FindDockableWithParent(_rootDock, id, null);
+                    // ⛔ Open somewhere else already (a region the user hid, a floating window): leave it there. Reopening
+                    // would dock a second one with the same id, or build a second region beside the hidden one.
+                    if (tool == null && FindDesignerToolElsewhere(id) != null) continue;
+                    if (tool == null)
+                    {
+                        if (HomeIsHidden(id)) continue; // the user hid that side; a form does not undo it
+                        (tool, parent) = ReopenClosedTool(id);
+                        if (tool == null) continue;
+                        _shownForForm.Add(id);
+                    }
+                    if (parent is IDock dock) dock.ActiveDockable = tool;
+                }
+            }
+            else
+            {
+                foreach (var id in _shownForForm.ToList())
+                {
+                    var tool = FindDockableById(_rootDock, id) ?? FindDesignerToolElsewhere(id);
+                    if (tool != null) CloseDockable(tool);
+                    _shownForForm.Remove(id);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[DockFactory] following the active form failed: {ex}");
+        }
+        finally
+        {
+            _followingForm = false;
+        }
+    }
+
+    /// <summary>A designer window outside the main tree: in a hidden region or a floating window.</summary>
+    private IDockable? FindDesignerToolElsewhere(string id) =>
+        HiddenRegions()
+            .Concat((_rootDock?.Windows ?? Enumerable.Empty<IDockWindow>()).Select(w => w.Layout).OfType<IDockable>())
+            .Select(r => FindDockableById(r, id)).FirstOrDefault(t => t != null);
+
+    private bool HomeIsHidden(string id) => Preset.HomeOf(id) switch
+    {
+        "LeftTools" => _hiddenSideBar != null,
+        "BottomLeftTools" or "BottomRightTools" => _hiddenPanel != null,
+        _ => false
+    };
 
     /// <summary>
     /// Recreates a previously-closed tool from the factory map and docks it into its home
@@ -1188,9 +1301,34 @@ public class DockFactory : Factory
         if (FindDockableById(_rootDock!, homeId) is IToolDock existing)
             return existing;
 
-        return homeId == "LeftTools"
-            ? CreateToolDockIn(EnsureLeftRegion(), homeId, Alignment.Left, insertFirst: false)
-            : CreateToolDockIn(EnsureBottomRegion(), homeId, Alignment.Bottom, insertFirst: homeId == "BottomLeftTools");
+        return homeId switch
+        {
+            "LeftTools" => CreateToolDockIn(EnsureLeftRegion(), homeId, Alignment.Left, insertFirst: false),
+            "RightTopTools" or "RightBottomTools" =>
+                CreateToolDockIn(EnsureRightRegion(), homeId, Alignment.Right, insertFirst: homeId == "RightTopTools"),
+            _ => CreateToolDockIn(EnsureBottomRegion(), homeId, Alignment.Bottom, insertFirst: homeId == "BottomLeftTools")
+        };
+    }
+
+    private ProportionalDock NewRightRegion() => new()
+    {
+        Id = "RightDock",
+        Proportion = 0.2,
+        Orientation = Orientation.Vertical,
+        VisibleDockables = CreateList<IDockable>()
+    };
+
+    /// <summary>The right-hand column (Visual Basic 6's Project and Properties), made at the far right when missing.</summary>
+    private ProportionalDock EnsureRightRegion()
+    {
+        if (FindDockableById(_rootDock!, "RightDock") is ProportionalDock live)
+            return live;
+
+        var right = NewRightRegion();
+        var rootLayout = RootLayout();
+        AddDockable(rootLayout, new ProportionalDockSplitter());
+        AddDockable(rootLayout, right);
+        return right;
     }
 
     /// <summary>The single ProportionalDock directly under the root (the horizontal Left|Main split).</summary>
@@ -1392,7 +1530,9 @@ public class DockFactory : Factory
             ["Problems"] = () => new ProblemsTool { Id = "Problems", Title = "Problems", ViewModel = _problems },
             ["DebugConsole"] = () => new DebugConsoleTool { Id = "DebugConsole", Title = "Debug Console", ViewModel = _debugConsole },
             ["Threads"] = () => new ThreadsTool { Id = "Threads", Title = "Threads", ViewModel = _threads },
-            ["CallHierarchy"] = () => new CallHierarchyTool { Id = "CallHierarchy", Title = "Call Hierarchy", ViewModel = _callHierarchy }
+            ["CallHierarchy"] = () => new CallHierarchyTool { Id = "CallHierarchy", Title = "Call Hierarchy", ViewModel = _callHierarchy },
+            ["Toolbox"] = () => new ToolboxTool { Id = "Toolbox", Title = "Toolbox", ViewModel = DesignerTools },
+            ["Properties"] = () => new PropertiesTool { Id = "Properties", Title = "Properties", ViewModel = DesignerTools }
         };
     }
 
@@ -1415,9 +1555,12 @@ public class DockFactory : Factory
         // ⚠ Every tab goes into the new arrangement's main group: editor groups are not carried across a style switch or a
         // reset. Groups the saved arrangement had are emptied, and close once the tabs are in.
         _arranging = true;
+        // A new arrangement starts with nothing opened for a form; a saved one says what it had (TryApplyLayout).
+        _shownForForm.Clear();
+        IRootDock root;
         try
         {
-            return ArrangeKeepingDocumentsCore(saved, keepStartPageAsItWas);
+            root = ArrangeKeepingDocumentsCore(saved, keepStartPageAsItWas);
         }
         finally
         {
@@ -1425,6 +1568,11 @@ public class DockFactory : Factory
             _activeGroup = null;
             TidyGroups();
         }
+
+        // The same form may still be active, so no change of form would bring its windows: follow it now.
+        DesignerTools.Refresh();
+        FollowDesignerForm();
+        return root;
     }
 
     private IRootDock ArrangeKeepingDocumentsCore(Core.Models.DockNode? saved, bool keepStartPageAsItWas)
@@ -1511,6 +1659,11 @@ public class DockFactory : Factory
             Splice(rootLayout, _hiddenSideBar);
         if (_hiddenPanel != null && FindNode(node, "MainArea") is { } mainArea)
             Splice(mainArea, _hiddenPanel);
+        // Windows opened for a form are saved as such, so a restart or a style switch can still put them away.
+        foreach (var id in _shownForForm)
+        {
+            if (FindNode(node, id) is { Kind: Core.Models.DockNodeKind.Tool } tool) tool.ShownForForm = true;
+        }
         return node;
 
         void Splice(Core.Models.DockNode parent, HiddenRegion hidden)
@@ -1548,13 +1701,34 @@ public class DockFactory : Factory
         _isBottomPanelMaximized = false;
         _activeGroup = null;
         ForgetHiddenRegions();
+        _shownForForm.Clear();
+        _shownForForm.UnionWith(ShownForFormIn(node));
 
         InitLayout(root);
+        // A style switch follows once its tabs are back in (ArrangeKeepingDocuments); a restore on its own follows now.
+        if (!_arranging) FollowDesignerForm();
         return root;
+
+        static IEnumerable<string> ShownForFormIn(Core.Models.DockNode n) =>
+            (n is { Kind: Core.Models.DockNodeKind.Tool, ShownForForm: true, Id: { } id } ? new[] { id } : Enumerable.Empty<string>())
+            .Concat(n.Children.SelectMany(ShownForFormIn));
     }
 }
 
 // Tool and Document wrapper classes
+
+/// <summary>The form designer's Toolbox as a tool window (plan Task 4.3).</summary>
+public class ToolboxTool : Tool
+{
+    public ViewModels.Designer.DesignerToolsViewModel? ViewModel { get; set; }
+}
+
+/// <summary>The form designer's property grid as a tool window (plan Task 4.3).</summary>
+public class PropertiesTool : Tool
+{
+    public ViewModels.Designer.DesignerToolsViewModel? ViewModel { get; set; }
+}
+
 public class SolutionExplorerTool : Tool
 {
     public SolutionExplorerViewModel? ViewModel { get; set; }

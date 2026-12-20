@@ -85,19 +85,80 @@ public class LayoutPresetTests
         Assert.That(Describe(root), Is.EqualTo(Workbench6Tree));
     }
 
+    private const string VisualBasic6Tree =
+        "RootDock Root active=\n" +
+        "  ProportionalDock  Horizontal\n" +
+        "    ProportionalDock LeftDock p=0.2 Vertical\n" +
+        "      ToolDock LeftTools Left active=Toolbox\n" +
+        "        ToolboxTool Toolbox\n" +
+        "    ProportionalDockSplitter \n" +
+        "    ProportionalDock MainArea Vertical\n" +
+        "      DocumentDock DocumentDock p=0.6 active=Welcome\n" +
+        "        WelcomeDocument Welcome\n" +
+        "      ProportionalDockSplitter \n" +
+        "      ProportionalDock BottomDock p=0.35 Horizontal\n" +
+        "        ToolDock BottomLeftTools p=0.5 Bottom active=Output\n" +
+        "          OutputTool Output\n" +
+        "          ErrorListTool ErrorList\n" +
+        "          ProblemsTool Problems\n" +
+        "          TerminalTool Terminal\n" +
+        "          FindInFilesTool FindInFiles\n" +
+        "          CallHierarchyTool CallHierarchy\n" +
+        "    ProportionalDockSplitter \n" +
+        "    ProportionalDock RightDock p=0.2 Vertical\n" +
+        "      ToolDock RightTopTools p=0.4 Right active=SolutionExplorer\n" +
+        "        SolutionExplorerTool SolutionExplorer\n" +
+        "      ProportionalDockSplitter \n" +
+        "      ToolDock RightBottomTools Right active=Properties\n" +
+        "        PropertiesTool Properties\n";
+
+    /// <summary>The Toolbox at the left, the Project window above Properties at the right, output at the bottom (spec §3).</summary>
     [Test]
-    public void OnlyModern_HasTheActivityBar()
+    public void VisualBasic6_PutsTheToolboxLeft_AndProjectAboveProperties_Right()
+    {
+        var factory = new DockFactory { Preset = LayoutPreset.VisualBasic6 };
+        var root = factory.CreateLayout();
+        factory.InitLayout(root);
+        Assert.That(Describe(root), Is.EqualTo(VisualBasic6Tree));
+    }
+
+    /// <summary>Workbench 6 and Visual Basic 6 have no activity bar; the Classic finish keeps Modern's arrangement and bar.</summary>
+    [Test]
+    public void EachStyle_HasItsPreset_AndOnlyModernsArrangementHasTheActivityBar()
     {
         Assert.Multiple(() =>
         {
             Assert.That(LayoutPreset.Modern.HasActivityBar);
             Assert.That(LayoutPreset.Workbench6.HasActivityBar, Is.False);
+            Assert.That(LayoutPreset.VisualBasic6.HasActivityBar, Is.False);
             Assert.That(LayoutPreset.For(VisualGameStudio.Shell.IdeStyle.Modern), Is.SameAs(LayoutPreset.Modern));
             Assert.That(LayoutPreset.For(VisualGameStudio.Shell.IdeStyle.Workbench6), Is.SameAs(LayoutPreset.Workbench6));
+            Assert.That(LayoutPreset.For(VisualGameStudio.Shell.IdeStyle.VisualBasic6), Is.SameAs(LayoutPreset.VisualBasic6));
+            Assert.That(LayoutPreset.For(VisualGameStudio.Shell.IdeStyle.Classic), Is.SameAs(LayoutPreset.Modern));
         });
     }
 
-    private static readonly LayoutPreset[] Presets = { LayoutPreset.Modern, LayoutPreset.Workbench6 };
+    private static readonly LayoutPreset[] Presets = { LayoutPreset.Modern, LayoutPreset.Workbench6, LayoutPreset.VisualBasic6 };
+
+    /// <summary>A layout saved with the right-hand column comes back with it.</summary>
+    [Test]
+    public void TheRightHandColumn_SurvivesASaveAndARestore()
+    {
+        var factory = new DockFactory { Preset = LayoutPreset.VisualBasic6 };
+        var root = factory.CreateLayout();
+        factory.InitLayout(root);
+        var saved = new DockLayoutSerializer().Capture(root);
+
+        Assert.That(saved, Is.Not.Null);
+        var restored = new DockFactory { Preset = LayoutPreset.VisualBasic6 }.TryApplyLayout(saved!);
+
+        Assert.That(restored, Is.Not.Null);
+        // The serializer keeps the tree, not every attribute (alignment and the active child come back differently in
+        // every region, the left one included) and no documents: compare which dock holds which tools.
+        static string Shape(string tree) => System.Text.RegularExpressions.Regex.Replace(
+            System.Text.RegularExpressions.Regex.Replace(tree, @"(?m)^\s*WelcomeDocument.*\n", ""), @"(?m)^(\s*\S+ \S*).*$", "$1");
+        Assert.That(Shape(Describe(restored!)), Is.EqualTo(Shape(VisualBasic6Tree)));
+    }
 
     [TestCaseSource(nameof(Presets))]
     public void EveryTool_HasAHome_AndGoesBackThereWhenReopened(LayoutPreset preset)

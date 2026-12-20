@@ -16,11 +16,13 @@ namespace VisualGameStudio.Tests.Services;
 public class NewProjectRoutingTests
 {
     [Test]
-    public void OnlyWorkbench6_HasItsOwnDialog()
+    public void EveryStyleButModern_HasItsOwnDialog()
     {
         Assert.Multiple(() =>
         {
             Assert.That(NewProjectFlow.HasOwnDialog(IdeStyle.Workbench6));
+            Assert.That(NewProjectFlow.HasOwnDialog(IdeStyle.VisualBasic6));
+            Assert.That(NewProjectFlow.HasOwnDialog(IdeStyle.Classic));
             Assert.That(NewProjectFlow.HasOwnDialog(IdeStyle.Modern), Is.False);
         });
     }
