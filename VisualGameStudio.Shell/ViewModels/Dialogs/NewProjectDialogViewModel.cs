@@ -105,6 +105,10 @@ public partial class NewProjectDialogViewModel : ObservableObject
     [ObservableProperty] private bool _openedAtStartup;
     [ObservableProperty] private bool _dontShowAtStartup;
 
+    /// <summary>The templates as a list instead of large icons. Only the Classic finish's window offers the choice;
+    /// <see cref="Services.NewProjectFlow"/> remembers it between openings.</summary>
+    [ObservableProperty] private bool _showTemplatesAsList;
+
     // ----- New tab: templates -----
 
     public IReadOnlyList<string> Kinds { get; } = new[] { "All", "BasicLang", "C++" };

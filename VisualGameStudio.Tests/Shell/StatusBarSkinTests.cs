@@ -62,13 +62,17 @@ public class StatusBarSkinTests
         rig.Shell.ShowNotification("probe"); // the bell's count badge only exists while there is a notification
     }
 
+    /// <summary>Every style but Modern, from the one list: a new style is read here without anyone adding it.</summary>
+    private static IEnumerable<string> ClassicLooks() => IdeStyle.All.Where(s => s != IdeStyle.Modern).Select(s => s.Id);
+
     [AvaloniaTest]
-    public void EveryStatusBarText_IsReadable_InTheClassicLook([Values("Light", "Dark")] string theme, [Values] bool debugging)
+    public void EveryStatusBarText_IsReadable_InTheClassicLooks([ValueSource(nameof(ClassicLooks))] string style,
+        [Values("Light", "Dark")] string theme, [Values] bool debugging)
     {
         using var rig = new MainWindowRig();
         var window = rig.ShowMainWindow();
         Fill(rig);
-        rig.Look(theme, IdeStyle.Workbench6);
+        rig.Look(theme, IdeStyle.FromId(style));
         rig.Shell.IsDebugging = debugging;
 
         var texts = Texts(window);

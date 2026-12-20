@@ -1136,8 +1136,11 @@ public class SettingsService : ISettingsService, IDisposable
                     enumVals: new[] { "Dark", "Light", "High Contrast" }),
                 // ⚠ Same ids as IdeStyle.All (this project cannot see the Shell): StyleSettingTests pins the pair.
                 Prop("workbench.style", SettingsPropertyType.String, "IDE Style", "modern", "Controls how the IDE looks. The color theme is a separate setting.",
-                    enumVals: new[] { "modern", "workbench6" }),
-                // ⚠ Same values as Shell's Keymaps.Parse/ToSetting (this project cannot see the Shell): KeymapSettingTests pins the pair.
+                    enumVals: new[] { "modern", "workbench6", "vb6", "classic" }),
+                // Written by the Classic finish's New Project window (its View as: Large icons / List), read when it opens.
+                Prop("workbench.newProject.viewAsList", SettingsPropertyType.Boolean, "New Project: View as List", false,
+                    "Whether the Classic finish's New Project window lists the templates instead of showing large icons."),
+                // ⚠ Same values as Shell's Keymaps.Parse/ToSetting (this project cannot see the Shell): KeymapTableTests pins the pair.
                 Prop("workbench.keymap", SettingsPropertyType.String, "Keyboard Shortcuts", "vscode", "Which keys the IDE answers to: vscode (VS Code's keys) or original (the keys this IDE had before). Applies at once.",
                     enumVals: new[] { "vscode", "original" }),
                 Prop("workbench.iconTheme", SettingsPropertyType.String, "Icon Theme", "default", "Specifies the file icon theme.",

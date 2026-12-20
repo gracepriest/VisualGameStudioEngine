@@ -60,9 +60,6 @@ public class RelayCommandWiringTests
         "ToggleSplitViewCommand",
         // StatusBar pickers.
         "ClosePickersCommand",
-        // New-project wizard: selection commands (list selection is handled by events).
-        "SelectSolutionTypeCommand",
-        "SelectTemplateCommand",
         // Diff viewer: no stage/unstage/revert control in DiffViewerView.
         "StageHunkCommand",
         "UnstageHunkCommand",

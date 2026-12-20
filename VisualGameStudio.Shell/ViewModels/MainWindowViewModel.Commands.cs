@@ -870,6 +870,20 @@ public partial class MainWindowViewModel : ViewModelBase
         _dockFactory.ActivateTool("Extensions");
     }
 
+    /// <summary>The form designer's Toolbox as a docked window (plan Task 4.3); the form then hides its own.</summary>
+    [RelayCommand]
+    private void ShowToolbox()
+    {
+        _dockFactory.ActivateTool("Toolbox");
+    }
+
+    /// <summary>The form designer's property grid as a docked window (plan Task 4.3); the form then hides its own.</summary>
+    [RelayCommand]
+    private void ShowProperties()
+    {
+        _dockFactory.ActivateTool("Properties");
+    }
+
     [RelayCommand]
     private void ShowProblems()
     {

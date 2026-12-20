@@ -1,0 +1,72 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:designerVm="using:VisualGameStudio.Shell.ViewModels.Designer"
+             x:Class="VisualGameStudio.Shell.Views.Controls.FormToolboxView"
+             x:DataType="designerVm:FormToolboxViewModel">
+
+  <!-- The form designer's toolbox: the list beside the canvas, and the docked Toolbox window (plan Task 4.3).
+       One control, so the drag source below exists once. ShowAsIcons draws it as Visual Basic 6's grid of tiles. -->
+  <UserControl.Resources>
+    <!-- Today's list, shaped like Visual Studio's: controls grouped under category headers, one compact row each. -->
+    <DataTemplate x:Key="ListItem" x:DataType="designerVm:FormToolboxItem">
+      <StackPanel>
+        <!-- The group header, drawn by the FIRST row of each category. -->
+        <TextBlock Text="{Binding Category}"
+                   IsVisible="{Binding StartsCategory}"
+                   FontSize="10" FontWeight="SemiBold" Opacity="0.55"
+                   Margin="6,8,0,3"/>
+        <Grid ColumnDefinitions="26,*" Margin="6,2,4,2" ToolTip.Tip="{Binding Description}">
+          <Border Grid.Column="0" Width="20" Height="16"
+                  Background="{DynamicResource IdeBg}"
+                  BorderBrush="{DynamicResource IdeBorder}" BorderThickness="1"
+                  HorizontalAlignment="Left" VerticalAlignment="Center">
+            <TextBlock Text="{Binding Glyph}" FontSize="9"
+                       FontFamily="Cascadia Code, Consolas, monospace"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <TextBlock Grid.Column="1" Text="{Binding Label}" FontSize="12"
+                     VerticalAlignment="Center"/>
+        </Grid>
+      </StackPanel>
+    </DataTemplate>
+
+    <!-- Visual Basic 6: one square tile per control, its name in the tooltip. -->
+    <DataTemplate x:Key="IconItem" x:DataType="designerVm:FormToolboxItem">
+      <Border Width="24" Height="24" Margin="1"
+              Background="{DynamicResource IdeBg}"
+              BorderBrush="{DynamicResource IdeBorder}" BorderThickness="1"
+              ToolTip.Tip="{Binding Label}"
+              AutomationProperties.Name="{Binding Label}">
+        <TextBlock Text="{Binding Glyph}" FontSize="9"
+                   FontFamily="Cascadia Code, Consolas, monospace"
+                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      </Border>
+    </DataTemplate>
+
+    <ItemsPanelTemplate x:Key="ListPanel">
+      <StackPanel/>
+    </ItemsPanelTemplate>
+    <ItemsPanelTemplate x:Key="IconPanel">
+      <WrapPanel Orientation="Horizontal" Margin="2"/>
+    </ItemsPanelTemplate>
+  </UserControl.Resources>
+
+  <!-- Drag a row onto the canvas to place one. PointerPressed is wired in the constructor, NOT here: see the note
+       there. PointerMoved starts the drag once the pointer has actually travelled, so a plain click still just selects. -->
+  <ListBox x:Name="ToolboxList"
+           ItemsSource="{Binding Items}"
+           Background="Transparent"
+           BorderThickness="0"
+           AutomationProperties.Name="Toolbox"
+           PointerMoved="OnToolboxPointerMoved"
+           PointerReleased="OnToolboxPointerReleased">
+    <ListBox.Styles>
+      <!-- VS rows are one line tall and full width; the default padding makes a toolbox of ten controls scroll for no
+           reason. -->
+      <Style Selector="ListBoxItem">
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="MinHeight" Value="0"/>
+      </Style>
+    </ListBox.Styles>
+  </ListBox>
+</UserControl>

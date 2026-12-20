@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using VisualGameStudio.Core.Abstractions.Services;
+using VisualGameStudio.Shell.Dock;
 using VisualGameStudio.Shell.ViewModels.Dialogs;
 
 namespace VisualGameStudio.Shell.Services;
@@ -51,7 +52,10 @@ public sealed class NewProjectFlow
     }
 
     /// <summary>The styles with their own New Project window. The others keep the wizard.</summary>
-    public static bool HasOwnDialog(IdeStyle style) => style == IdeStyle.Workbench6;
+    public static bool HasOwnDialog(IdeStyle style) => style.NewProject != NewProjectWindow.Wizard;
+
+    /// <summary>Where the Classic finish's window remembers Large icons or List.</summary>
+    public const string ViewAsListKey = "workbench.newProject.viewAsList";
 
     public async Task<NewProjectOutcome> RunAsync(NewProjectDestination start, bool atStartup = false)
     {
@@ -59,13 +63,22 @@ public sealed class NewProjectFlow
         var dialog = new NewProjectDialogViewModel(_templateService, _toolchainProbe, _recent, open,
             open == null ? null : () => _solutionService.SaveSolutionAsync(), start)
         {
-            OpenedAtStartup = atStartup
+            OpenedAtStartup = atStartup,
+            // From the menu the box shows what the next start will do (Visual Basic 6 shows it every time).
+            DontShowAtStartup = !atStartup && DockFactory.ResolveStartupEditorMode(_settings) != StartupEditorMode.NewProjectDialog,
+            ShowTemplatesAsList = _settings?.Get(ViewAsListKey, false) ?? false
         };
+        var dontShow = dialog.DontShowAtStartup;
+        var asList = dialog.ShowTemplatesAsList;
 
         await _show(dialog);
 
-        if (atStartup)
+        // At startup the answer is always written. From the menu only a change is: leaving the box alone must not
+        // turn the startup dialog on, or off, behind the user's back.
+        if (atStartup || dialog.DontShowAtStartup != dontShow)
             _settings?.Set("workbench.startupEditor", dialog.DontShowAtStartup ? "welcomePage" : "newProjectDialog", SettingsScope.User);
+        if (dialog.ShowTemplatesAsList != asList)
+            _settings?.Set(ViewAsListKey, dialog.ShowTemplatesAsList, SettingsScope.User);
 
         var outcome = dialog.Outcome;
         switch (outcome.Kind)

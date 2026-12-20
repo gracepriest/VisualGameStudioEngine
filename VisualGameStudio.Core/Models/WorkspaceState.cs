@@ -76,6 +76,10 @@ public class DockNode
     /// <summary>Id of the active child (selected tab), when applicable.</summary>
     public string? ActiveDockableId { get; set; }
 
+    /// <summary>A tool window the IDE opened because a form became active (Workbench 6's Toolbox and Properties), not one
+    /// the user opened: it is put away again when no form is active. Absent in older files, which reads as the user's.</summary>
+    public bool ShownForForm { get; set; }
+
     public List<DockNode> Children { get; set; } = new();
 }
 

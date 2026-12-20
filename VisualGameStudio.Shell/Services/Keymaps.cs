@@ -150,6 +150,10 @@ public static class Keymaps
         new("View", "Error List", "ShowErrorListCommand", "Ctrl+Alt+E", "Ctrl+Alt+E"),
         new("View", "Terminal", "ShowTerminalCommand", "Ctrl+OemTilde", "Ctrl+OemTilde"),
         new("View", "New Terminal", "CreateNewTerminalCommand", "Ctrl+Shift+OemTilde", "Ctrl+Shift+OemTilde"),
+        // The form designer's windows (plan Task 4.3). F4 is Properties in Visual Basic 6 and Visual Studio; their
+        // Toolbox key, Ctrl+Alt+X, is Exception Settings here, so the Toolbox has none.
+        new("View", "Toolbox", "ShowToolboxCommand", "", ""),
+        new("View", "Properties Window", "ShowPropertiesCommand", "F4", "F4"),
         new("View", "Zen Mode", "ToggleZenModeCommand", "Ctrl+Shift+Z", "Ctrl+K Z"),
         new("View", "Full Screen", "ToggleFullScreenCommand", "Shift+Alt+Enter", "Shift+Alt+Enter"),
         new("View", "Toggle Render Whitespace", "ToggleWhitespaceCommand", "Ctrl+Shift+W", "Ctrl+K Ctrl+W"),

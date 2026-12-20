@@ -1,0 +1,20 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:designerVm="using:VisualGameStudio.Shell.ViewModels.Designer"
+             xmlns:controls="using:VisualGameStudio.Shell.Views.Controls"
+             x:Class="VisualGameStudio.Shell.Views.Panels.DesignerPropertiesView"
+             x:DataType="designerVm:DesignerToolsViewModel">
+  <!-- The docked Properties window (plan Task 4.3): the active form's own property grid, so its selection is the
+       form's one selection store; or a line saying there is no form. -->
+  <Panel>
+    <!-- ⚠ IsVisible sits on a wrapper: on the grid itself it would read HasForm from Form.PropertyGrid, its own context,
+         which is null with no form, so the binding failed and left it visible. -->
+    <Border IsVisible="{Binding HasForm}">
+      <!-- DataContext (Form.PropertyGrid) is bound in code, only while on screen: see the code-behind. -->
+      <controls:FormPropertyGridView x:Name="PropertyGridView"/>
+    </Border>
+    <TextBlock x:Name="NoForm" IsVisible="{Binding !HasForm}" Margin="8" TextWrapping="Wrap"
+               Foreground="{DynamicResource IdeFgMuted}"
+               Text="Open a form in Design view to see the properties of what is selected."/>
+  </Panel>
+</UserControl>
