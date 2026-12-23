@@ -47,9 +47,16 @@ public partial class MainWindow : Window
     /// </summary>
     private WindowState _preFullScreenWindowState;
 
+    /// <summary>Swaps Windows' title bar for the 6.0 one.</summary>
+    private readonly ClassicTitleBarFrame _titleBarFrame;
+
     public MainWindow()
     {
         InitializeComponent();
+
+        // "bevel" marks the 6.0 styles, and is never there in High Contrast (StyleManager.ApplyStyleClasses).
+        _titleBarFrame = new ClassicTitleBarFrame(this, TitleBar);
+        Classes.CollectionChanged += (_, _) => UpdateTitleBar();
 
         // One question about everything unsaved: by default each floating window would be asked before this one.
         ClosingBehavior = WindowClosingBehavior.OwnerWindowOnly;
@@ -86,6 +93,9 @@ public partial class MainWindow : Window
             ScreenReaderService.Instance.Initialize(politeRegion, assertiveRegion);
         }
     }
+
+    /// <summary>The 6.0 styles draw their own bar; Zen Mode, High Contrast and every other style get Windows'.</summary>
+    private void UpdateTitleBar() => _titleBarFrame.SetOn(Classes.Contains("bevel") && _subscribedVm?.IsZenMode != true);
 
     /// <summary>The window's X, Alt+F4 and the taskbar: unsaved work is asked about before anything closes.</summary>
     protected override void OnClosing(WindowClosingEventArgs e)
@@ -182,6 +192,7 @@ public partial class MainWindow : Window
                     EnterZenMode();
                 else
                     RestoreFromZenMode();
+                UpdateTitleBar();
             });
         }
         else if (e.PropertyName == nameof(MainWindowViewModel.IsFullScreen) && sender is MainWindowViewModel fsVm)

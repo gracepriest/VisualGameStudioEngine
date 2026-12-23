@@ -251,6 +251,36 @@
   <Style Selector=":is(Window).bevel idc|ToolChromeControl /template/ Path">
     <Setter Property="Fill" Value="{DynamicResource SkinCaptionFg}"/>
   </Style>
+  <!-- The main window's own title bar (ClassicTitleBar). -->
+  <Style Selector=":is(Window).bevel Border.titleBar">
+    <Setter Property="Background" Value="{DynamicResource SkinCaption}"/>
+  </Style>
+  <Style Selector=":is(Window).bevel Border.titleBar TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource SkinCaptionFg}"/>
+  </Style>
+  <Style Selector=":is(Window).bevel Border.titleBar.inactive">
+    <Setter Property="Background" Value="{DynamicResource SkinCaptionInactive}"/>
+  </Style>
+  <Style Selector=":is(Window).bevel Border.titleBar.inactive TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource SkinCaptionInactiveFg}"/>
+  </Style>
+  <Style Selector=":is(Window).bevel Button.titleBarButton">
+    <Setter Property="Width" Value="16"/>
+    <Setter Property="Height" Value="14"/>
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+  </Style>
+  <Style Selector=":is(Window).bevel Path.titleBarGlyph">
+    <Setter Property="Fill" Value="{DynamicResource IdeFg}"/>
+  </Style>
+  <!-- Windows, not Avalonia, has the pointer over Maximize, so its two looks are classes. -->
+  <Style Selector=":is(Window).bevel Button.titleBarButton.hot /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource IdeHoverBg}"/>
+  </Style>
+  <Style Selector=":is(Window).bevel Button.titleBarButton.down /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BoxShadow" Value="{DynamicResource SkinSunken}"/>
+  </Style>
   <!-- Tabs: the selected one is raised and the same colour as the face; the rest sit back. -->
   <Style Selector=":is(Window).bevel idc|DocumentTabStripItem:selected /template/ Border#PART_TabBody">
     <Setter Property="Background" Value="{DynamicResource SkinFace}"/>

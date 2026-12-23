@@ -249,6 +249,12 @@
             <GradientStop Offset="0" Color="#0A246A"/>
             <GradientStop Offset="1" Color="#5C7FBF"/>
           </LinearGradientBrush>
+          <!-- The main window's own title bar while another window is in front. -->
+          <LinearGradientBrush x:Key="SkinCaptionInactive" StartPoint="0%,0%" EndPoint="100%,0%">
+            <GradientStop Offset="0" Color="#606060"/>
+            <GradientStop Offset="1" Color="#757575"/>
+          </LinearGradientBrush>
+          <SolidColorBrush x:Key="SkinCaptionInactiveFg" Color="#FFFFFF"/>
         </ResourceDictionary>
         <!-- Classic dark: the same bevels in charcoal. Inherits Dark. -->
         <ResourceDictionary x:Key="{x:Static local:AppThemes.ClassicDark}">
@@ -312,6 +318,11 @@
             <GradientStop Offset="0" Color="#22457F"/>
             <GradientStop Offset="1" Color="#4B5F80"/>
           </LinearGradientBrush>
+          <LinearGradientBrush x:Key="SkinCaptionInactive" StartPoint="0%,0%" EndPoint="100%,0%">
+            <GradientStop Offset="0" Color="#4A4B4F"/>
+            <GradientStop Offset="1" Color="#5C5D62"/>
+          </LinearGradientBrush>
+          <SolidColorBrush x:Key="SkinCaptionInactiveFg" Color="#FFFFFF"/>
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
     </ResourceDictionary>

@@ -1058,6 +1058,28 @@ Ships: Workbench 6 and Visual Basic 6 with their own caption on the main window,
 **Task 9.2: `ClassicTitleBar.axaml`** and its on/off by style, live; grey when the window is inactive; never in High Contrast, full screen or Zen Mode, and never off Windows.
 *By hand:* every item from the spike, again, in the product.
 
+**Built on `feat/ide-styles-phase9`** (from master `3e5a2ba0`). The spike found nothing that cannot be made right, so 9.2 was built. "Tried" below means on this PC (Windows 11 build 26300; monitors 1920×1080 and 2560×1440, both at 100%; auto-hidden taskbar), first in a scratch window and then in the real `MainWindow` over temporary settings, with simulated mouse input going through Windows.
+
+| Item | Result |
+|---|---|
+| Drag; drag down from maximised; drop on the top edge | Tried, works |
+| Double-click | Tried, maximises and restores, the same as with Windows' bar. (The spike's first clicks failed on a normal window too: they were sent from the window's own thread, which was busy with the first click. Send them from another thread.) |
+| Alt+F4, system menu, Minimise, Maximise, Close, resize from the top edge | Tried, work |
+| Maximised margins | Tried on both monitors: the client area is exactly the work area. Avalonia's own `OffScreenMargin` was 1px short |
+| 100% | Tried |
+| 125% / 150% | ⚠ **Simulated only** (`WM_DPICHANGED` sent to the window): sizes, margins and hit-testing were right. No monitor here runs at them, and display settings were not changed |
+| Two monitors | Tried: drag across, maximise and full screen on each. ⚠ Not with two different scales |
+| Snap menu | Tried: opens over Maximise |
+| Auto-hidden taskbar over a maximised window | Tried: slides out (it did not with Avalonia's client area, which hangs over the screen's edge) |
+
+- **Windows does the work.** `ClassicTitleBarFrame` only answers `WM_NCHITTEST` (caption, system menu, `HTMAXBUTTON`) and `WM_NCCALCSIZE` when maximised. Dragging, snapping and the system menu are Windows' own.
+- **On when the window has the `bevel` class** and is not in Zen Mode. High Contrast already drops that class. Full screen hides the bar but keeps the client area extended.
+- ⛔ **`NoChrome` makes Avalonia disable Close in the system menu**, and Alt+F4 and the taskbar's "Close window" go with it. Nothing fails; it was seen in a screenshot of the menu. `KeepCloseEnabled` puts it back after every change of state.
+- ⛔ **A press on `HTMAXBUTTON` must be handled**, or Windows draws its own old button, but then Avalonia never sees the press and open menus stay open. The frame sends a press on `HTBORDER` instead, which only Avalonia reacts to.
+- The bar is outside the `DockPanel` that zooming scales; inside it, Close would leave the window at 110%.
+- Inactive colours are `SkinCaptionInactive` / `SkinCaptionInactiveFg` in both classic palettes, and derived for an imported theme.
+- Headless tests (`ClassicTitleBarTests`) send the frame Windows' messages directly. ⚠ They cannot see whether Windows delivers them: re-run the table by hand after an Avalonia upgrade.
+
 ---
 
 ## Risks across phases

@@ -10,31 +10,35 @@ namespace VisualGameStudio.Shell;
 public static class SkinPalette
 {
     public static readonly IReadOnlyList<string> Keys =
-        new[] { "SkinFace", "SkinRaised", "SkinSunken", "SkinCaption", "SkinCaptionFg" };
+        new[] { "SkinFace", "SkinRaised", "SkinSunken", "SkinCaption", "SkinCaptionFg", "SkinCaptionInactive", "SkinCaptionInactiveFg" };
 
     public static IReadOnlyDictionary<string, object> Derive(Color face, Color caption)
     {
         caption = Mix(face, caption, caption.A / 255.0);
         var light = Mix(face, Colors.White, 0.28);
         var shade = Mix(face, Colors.Black, 0.45);
+        // The face without its colour, halfway to mid grey. The far end moves away from the text, so both ends can be read.
+        var level = (byte)((face.R + face.G + face.B) / 6 + 64);
+        var grey = Color.FromRgb(level, level, level);
+        var greyText = BlackOrWhiteOn(grey);
         return new Dictionary<string, object>
         {
             ["SkinFace"] = new SolidColorBrush(face),
             ["SkinRaised"] = Bevel(light, shade),
             ["SkinSunken"] = Bevel(shade, light),
-            ["SkinCaption"] = new LinearGradientBrush
-            {
-                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
-                EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative),
-                GradientStops =
-                {
-                    new GradientStop(caption, 0),
-                    new GradientStop(Mix(caption, face, 0.5), 1)
-                }
-            },
-            ["SkinCaptionFg"] = new SolidColorBrush(BlackOrWhiteOn(caption))
+            ["SkinCaption"] = LeftToRight(caption, Mix(caption, face, 0.5)),
+            ["SkinCaptionFg"] = new SolidColorBrush(BlackOrWhiteOn(caption)),
+            ["SkinCaptionInactive"] = LeftToRight(grey, Mix(grey, greyText == Colors.White ? Colors.Black : Colors.White, 0.2)),
+            ["SkinCaptionInactiveFg"] = new SolidColorBrush(greyText)
         };
     }
+
+    private static LinearGradientBrush LeftToRight(Color from, Color to) => new()
+    {
+        StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+        EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative),
+        GradientStops = { new GradientStop(from, 0), new GradientStop(to, 1) }
+    };
 
     /// <summary><paramref name="preferred"/> when it can be read on every background, else <see cref="BlackOrWhiteOn"/>.</summary>
     public static Color ReadableOn(Color preferred, params Color[] backgrounds) =>
