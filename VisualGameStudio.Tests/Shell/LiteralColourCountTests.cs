@@ -41,8 +41,9 @@ public class LiteralColourCountTests
         ["VisualGameStudio.Shell/Controls/BadgeControl.axaml"] = 1,
         // The High Contrast block (fixed black, white and yellow by design); Modern's blue status bar text, pinned
         // for Modern (the classic looks override it in SkinStyles); see-through hover on any bar; Button.primary's
-        // fixed blue with white text; the activity bar, dark in every palette.
-        ["VisualGameStudio.Shell/Resources/Styles/AppStyles.axaml"] = 111,
+        // fixed blue with white text; the activity bar, dark in every palette. Also the palettes' own caption gradients,
+        // active and inactive (Phase 9): definitions, but a stop inside a keyed brush has no key of its own.
+        ["VisualGameStudio.Shell/Resources/Styles/AppStyles.axaml"] = 115,
         // Classic finish's debugging orange, darker than Modern's so white reads on it.
         ["VisualGameStudio.Shell/Resources/Styles/SkinStyles.axaml"] = 1,
         // "Add to Watch": Button.primary's blue with white text.

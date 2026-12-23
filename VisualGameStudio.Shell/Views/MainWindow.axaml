@@ -20,7 +20,10 @@
     <vm:MainWindowViewModel/>
   </Design.DataContext>
 
-  <Grid>
+  <Grid RowDefinitions="Auto,*">
+  <!-- The 6.0 styles' own title bar (hidden in the others). Outside the DockPanel, which zooming scales. -->
+  <views:ClassicTitleBar x:Name="TitleBar" IsVisible="False"/>
+
   <!-- Screen reader live regions (hidden, used by ScreenReaderService) -->
   <TextBlock x:Name="LiveRegionPolite"
              AutomationProperties.LiveSetting="Polite"
@@ -33,7 +36,7 @@
              IsVisible="False"
              Width="1" Height="1"/>
 
-  <DockPanel>
+  <DockPanel Grid.Row="1">
     <!-- Skip Navigation (visible only on focus for keyboard users) -->
     <Border DockPanel.Dock="Top" Height="0" ClipToBounds="True">
       <StackPanel Orientation="Horizontal" Spacing="8" Margin="8,2">
@@ -656,7 +659,7 @@
   <!-- Notification Center Flyout. #40000000 box shadow kept literal (shadow, not a theme
        key). Phase 8: the header is IdeFg and "Clear All" IdeAccent; as fixed White and
        #58A6FF they could not be read on the light flyout. -->
-  <Border Name="NotificationCenterPanel"
+  <Border Name="NotificationCenterPanel" Grid.Row="1"
           HorizontalAlignment="Right"
           VerticalAlignment="Bottom"
           Margin="0,0,10,35"
@@ -718,7 +721,7 @@
   </Border>
 
   <!-- Toast Notification Overlay -->
-  <StackPanel Name="NotificationArea"
+  <StackPanel Name="NotificationArea" Grid.Row="1"
               HorizontalAlignment="Right"
               VerticalAlignment="Bottom"
               Margin="0,0,20,40"

@@ -1,0 +1,34 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="VisualGameStudio.Shell.Views.Controls.ClassicTitleBar"
+             Height="22"
+             AutomationProperties.Name="Title Bar">
+  <!-- The 6.0 title bar (plan Phase 9). Shown by ClassicTitleBarFrame, which also tells Windows what each part is.
+       Its colours are in SkinStyles.axaml. ⚠ PartAt reads the part names below. -->
+  <Border Name="Caption" Classes="titleBar">
+    <DockPanel>
+      <Image Name="SystemIcon" DockPanel.Dock="Left" Width="16" Height="16" Margin="4,0,4,0"
+             VerticalAlignment="Center" Source="{DynamicResource IconBuild}"/>
+      <!-- Not tab stops: Alt+Space is the keyboard's way to these, as in any window. -->
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,4,0">
+        <Button Name="MinimizeButton" Classes="titleBarButton" Focusable="False" Click="OnMinimize"
+                ToolTip.Tip="Minimize" AutomationProperties.Name="Minimize">
+          <Path Classes="titleBarGlyph" Data="M1,8 H7 V9 H1 Z"/>
+        </Button>
+        <Button Name="MaximizeButton" Classes="titleBarButton" Focusable="False" Click="OnMaximize"
+                ToolTip.Tip="Maximize" AutomationProperties.Name="Maximize">
+          <Panel>
+            <Path Name="MaximizeGlyph" Classes="titleBarGlyph" Data="F0 M0,0 H9 V9 H0 Z M1,2 H8 V8 H1 Z"/>
+            <Path Name="RestoreGlyph" Classes="titleBarGlyph" IsVisible="False"
+                  Data="F0 M2,0 H9 V6 H7 V5 H8 V2 H3 V3 H2 Z M0,3 H7 V9 H0 Z M1,5 H6 V8 H1 Z"/>
+          </Panel>
+        </Button>
+        <Button Name="CloseButton" Classes="titleBarButton" Focusable="False" Margin="2,0,0,0" Click="OnClose"
+                ToolTip.Tip="Close" AutomationProperties.Name="Close">
+          <Path Classes="titleBarGlyph" Data="M0,1 H2 L4,3 L6,1 H8 L5,4.5 L8,8 H6 L4,6 L2,8 H0 L3,4.5 Z"/>
+        </Button>
+      </StackPanel>
+      <TextBlock Name="TitleText" FontWeight="Bold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+    </DockPanel>
+  </Border>
+</UserControl>
