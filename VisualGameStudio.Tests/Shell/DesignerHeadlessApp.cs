@@ -1,6 +1,9 @@
+using System;
+using System.Reflection;
 using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Themes.Fluent;
+using Avalonia.Threading;
 
 [assembly: AvaloniaTestApplication(typeof(VisualGameStudio.Tests.Shell.DesignerHeadlessApp))]
 
@@ -25,9 +28,38 @@ namespace VisualGameStudio.Tests.Shell;
 /// </summary>
 public static class DesignerHeadlessApp
 {
-    public static AppBuilder BuildAvaloniaApp() =>
-        AppBuilder.Configure<Application>()
+    public static AppBuilder BuildAvaloniaApp()
+    {
+        var builder = AppBuilder.Configure<Application>()
             .UseSkia()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
             .AfterSetup(_ => Application.Current!.Styles.Add(new FluentTheme()));
+        var setUpPlatform = builder.WindowingSubsystemInitializer!;
+        return builder.UseWindowingSubsystem(() => { GiveTheDispatcherItsLoop(); setUpPlatform(); }, builder.WindowingSubsystemName!);
+    }
+
+    /// <summary>
+    /// ⛔ Avalonia clears <see cref="Dispatcher.UIThread"/> before each test, and the headless platform registers the loop
+    /// for a new one a few milliseconds later. A thread left over from an earlier test (the Git panel's refresh timer, the
+    /// delayed layout save, the editor's timers) that uses <c>Dispatcher.UIThread</c> in between creates one without a
+    /// loop, and it stays: whichever test is starting then fails, usually with PlatformNotSupportedException from
+    /// <c>PushFrame</c>. So register a loop first and only then clear what may already be there: from that moment any
+    /// thread gets a working dispatcher. ⚠ Before the platform is set up, not after: its renderer keeps the dispatcher.
+    /// </summary>
+    /// <remarks>By reflection, because Avalonia hides these from its reference assemblies.</remarks>
+    private static void GiveTheDispatcherItsLoop()
+    {
+        var avalonia = typeof(Dispatcher).Assembly;
+        var loopInterface = avalonia.GetType("Avalonia.Threading.IDispatcherImpl", throwOnError: true)!;
+        var loop = Activator.CreateInstance(
+            typeof(Application).Assembly.GetType("Avalonia.Controls.Platform.ManagedDispatcherImpl", throwOnError: true)!, new object?[] { null });
+
+        var locatorType = avalonia.GetType("Avalonia.AvaloniaLocator", throwOnError: true)!;
+        var locator = locatorType.GetProperty("CurrentMutable")!.GetValue(null);
+        var binding = locatorType.GetMethod("Bind")!.MakeGenericMethod(loopInterface).Invoke(locator, null)!;
+        binding.GetType().GetMethod("ToConstant")!.MakeGenericMethod(loopInterface).Invoke(binding, new[] { loop });
+
+        typeof(Dispatcher).GetMethod("ResetBeforeUnitTests", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, null);
+        _ = Dispatcher.UIThread; // now, so that no other thread is creating one while the platform is set up
+    }
 }
