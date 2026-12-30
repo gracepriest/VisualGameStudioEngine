@@ -158,6 +158,22 @@ public static class ExtensionFileSystem
 
         if (Directory.Exists(from))
         {
+            // ⛔ Before anything is deleted: on Windows "utils" and "Utils" are one folder, and a target the folder is
+            // inside of cannot be cleared without losing the folder itself.
+            var fromFull = Path.TrimEndingDirectorySeparator(Path.GetFullPath(from));
+            var toFull = Path.TrimEndingDirectorySeparator(Path.GetFullPath(to));
+            if (fromFull == toFull) return;
+            var comparison = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+            if (fromFull.Equals(toFull, comparison))
+            {
+                Directory.Move(fromFull, toFull);
+                return;
+            }
+            if (fromFull.StartsWith(toFull + Path.DirectorySeparatorChar, comparison))
+            {
+                throw new IOException($"'{from}' cannot replace a folder it is inside of.");
+            }
+
             if (Directory.Exists(to) || File.Exists(to))
             {
                 if (!overwrite)

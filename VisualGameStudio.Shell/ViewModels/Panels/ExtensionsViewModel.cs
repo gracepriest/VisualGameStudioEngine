@@ -1,20 +1,18 @@
 using System.Collections.ObjectModel;
-using System.Net.Http;
-using System.Text.Json;
 using System.Timers;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using VisualGameStudio.Core.Abstractions.Services;
 using VisualGameStudio.Core.Abstractions.ViewModels;
+using VisualGameStudio.Editor.Utils;
 using VisualGameStudio.ProjectSystem.Services;
 
 namespace VisualGameStudio.Shell.ViewModels.Panels;
 
 /// <summary>
-/// ViewModel for the Extensions panel.
-/// Provides browsing, searching, installing, uninstalling, enabling,
-/// and disabling extensions from the Open VSX Registry.
-/// Downloads VSIX files, extracts them, and activates static contributions.
+/// The Extensions panel: finds extensions on Open VSX and installs, updates, enables, disables and removes them.
+/// <para>What is installed, and in what state, is the extension service's to say. The panel shows it and never touches the
+/// extensions' folders.</para>
 /// </summary>
 public partial class ExtensionsViewModel : ViewModelBase, IDisposable
 {
@@ -32,16 +30,12 @@ public partial class ExtensionsViewModel : ViewModelBase, IDisposable
 
     private readonly System.Timers.Timer _searchDebounceTimer;
     private CancellationTokenSource? _searchCts;
-
-    /// <summary>
-    /// Extension service for installation, activation, and lifecycle management.
-    /// </summary>
     private IExtensionService? _extensionService;
 
-    /// <summary>
-    /// Path where extensions are installed locally.
-    /// </summary>
-    private readonly string _extensionsDirectory;
+    private bool _shown;
+    private bool _extensionsLoaded;
+    private bool _checkingForUpdates;
+    private bool _checkedOnItsOwn;
 
     [ObservableProperty]
     private ObservableCollection<ExtensionItemViewModel> _installedExtensions = new();
@@ -55,8 +49,9 @@ public partial class ExtensionsViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     private bool _isSearching;
 
+    /// <summary>An extension is being installed, updated, enabled, disabled or removed; one at a time.</summary>
     [ObservableProperty]
-    private bool _isInstalling;
+    private bool _isWorking;
 
     [ObservableProperty]
     private ExtensionItemViewModel? _selectedExtension;
@@ -64,20 +59,20 @@ public partial class ExtensionsViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     private bool _showDetail;
 
+    /// <summary>"Installed", "Popular", "Recommended" or "Search".</summary>
     [ObservableProperty]
     private string _activeFilter = "Installed";
 
     [ObservableProperty]
     private string _statusMessage = "";
 
+    /// <summary>A search finished and matched nothing. Not set by one that failed, whose answer is unknown.</summary>
     [ObservableProperty]
-    private bool _hasSearchResults = true;
+    private bool _foundNothing;
 
-    /// <summary>
-    /// Detail tab selection: 0 = Details, 1 = Contributions, 2 = Changelog.
-    /// </summary>
+    /// <summary>The page of the detail view: "Details" or "Changelog".</summary>
     [ObservableProperty]
-    private int _selectedDetailTab;
+    private string _detailPage = "Details";
 
     /// <param name="openVsxClient">
     /// The shared registry client. Optional so the designer's parameterless construction still
@@ -88,17 +83,9 @@ public partial class ExtensionsViewModel : ViewModelBase, IDisposable
         _openVsxClient = openVsxClient ?? new OpenVsxClient();
         _ownsOpenVsxClient = openVsxClient == null;
 
-        var userHome = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        _extensionsDirectory = Path.Combine(userHome, ".vgs", "extensions");
-
-        Directory.CreateDirectory(_extensionsDirectory);
-
         _searchDebounceTimer = new System.Timers.Timer(400);
         _searchDebounceTimer.AutoReset = false;
         _searchDebounceTimer.Elapsed += OnSearchDebounceElapsed;
-
-        // Load installed extensions on startup
-        LoadInstalledExtensions();
     }
 
     /// <summary>
@@ -108,30 +95,120 @@ public partial class ExtensionsViewModel : ViewModelBase, IDisposable
     public void SetExtensionService(IExtensionService extensionService)
     {
         _extensionService = extensionService;
+
+        extensionService.ExtensionInstalled += OnExtensionChanged;
+        extensionService.ExtensionUninstalled += OnExtensionChanged;
+        extensionService.ExtensionEnabled += OnExtensionChanged;
+        extensionService.ExtensionDisabled += OnExtensionChanged;
+        extensionService.ExtensionActivated += OnExtensionChanged;
+
+        ShowInstalled();
+    }
+
+    /// <summary>The panel is on screen.</summary>
+    public void OnShown()
+    {
+        _shown = true;
+        CheckForUpdatesOnce();
+    }
+
+    /// <summary>The service has found the extensions installed on this computer.</summary>
+    public void OnExtensionsLoaded()
+    {
+        _extensionsLoaded = true;
+        ShowInstalled();
+        CheckForUpdatesOnce();
+    }
+
+    /// <summary>Asks Open VSX on its own accord once, and not before somebody looks at the panel.</summary>
+    private void CheckForUpdatesOnce()
+    {
+        if (!_shown || !_extensionsLoaded || _checkedOnItsOwn) return;
+        _checkedOnItsOwn = true;
+        _ = CheckForUpdatesAsync();
+    }
+
+    private void OnExtensionChanged(object? sender, ExtensionEventArgs e)
+    {
+        // The service raises these on whatever thread the extension host answered on.
+        if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess()) ShowInstalled();
+        else Avalonia.Threading.Dispatcher.UIThread.Post(ShowInstalled);
+    }
+
+    /// <summary>Brings the lists in line with the service. Items are kept, not replaced, so a selection survives.</summary>
+    private void ShowInstalled()
+    {
+        var installed = _extensionService?.InstalledExtensions ?? Array.Empty<Extension>();
+
+        foreach (var gone in InstalledExtensions.Where(i => !installed.Any(e => IsSame(i, e.Id))).ToList())
+        {
+            InstalledExtensions.Remove(gone);
+        }
+
+        foreach (var extension in installed)
+        {
+            var item = InstalledExtensions.FirstOrDefault(i => IsSame(i, extension.Id));
+            if (item == null)
+            {
+                InstalledExtensions.Add(item = new ExtensionItemViewModel
+                {
+                    Namespace = extension.Id,
+                    Name = extension.Manifest?.Name ?? extension.Name,
+                    Publisher = extension.Publisher
+                });
+            }
+
+            item.DisplayName = string.IsNullOrEmpty(extension.Name) ? extension.Id : extension.Name;
+            item.Description = extension.Description;
+            if (item.Version != extension.Version)
+            {
+                item.Version = extension.Version;
+                item.AvailableVersion = null;
+            }
+            item.Categories = new ObservableCollection<string>(extension.Categories);
+            ShowState(item, extension);
+        }
+
+        foreach (var result in SearchResults)
+        {
+            ShowState(result, installed.FirstOrDefault(e => IsSame(result, e.Id)));
+        }
+    }
+
+    private static bool IsSame(ExtensionItemViewModel item, string id) =>
+        item.Namespace.Equals(id, StringComparison.OrdinalIgnoreCase);
+
+    private void ShowState(ExtensionItemViewModel item, Extension? extension)
+    {
+        item.IsInstalled = extension != null;
+        item.IsEnabled = extension?.IsEnabled ?? false;
+        item.InstallPath = extension?.InstallPath;
+        if (extension != null)
+        {
+            item.Status = !extension.IsEnabled ? "Disabled" : extension.Status == ExtensionStatus.Error ? "Did not start" : "";
+        }
     }
 
     partial void OnSearchQueryChanged(string value)
     {
         _searchDebounceTimer.Stop();
-        if (string.IsNullOrWhiteSpace(value))
+        if (!string.IsNullOrWhiteSpace(value))
         {
-            SearchResults.Clear();
-            HasSearchResults = true;
-            if (ActiveFilter != "Installed")
-            {
-                ActiveFilter = "Installed";
-            }
-            return;
+            _searchDebounceTimer.Start();
         }
-        _searchDebounceTimer.Start();
+        else if (ActiveFilter == "Search")
+        {
+            SetFilter("Installed");
+        }
     }
 
     partial void OnSelectedExtensionChanged(ExtensionItemViewModel? value)
     {
         ShowDetail = value != null;
-        if (value != null && !value.IsInstalled && string.IsNullOrEmpty(value.DetailMarkdown))
+        DetailPage = "Details";
+        if (value != null)
         {
-            _ = LoadExtensionDetailAsync(value);
+            _ = LoadDetailsAsync(value);
         }
     }
 
@@ -145,18 +222,9 @@ public partial class ExtensionsViewModel : ViewModelBase, IDisposable
             var query = SearchQuery;
             if (!string.IsNullOrWhiteSpace(query))
             {
-                _ = SearchMarketplaceAsync(query);
+                _ = SearchMarketplaceAsync("Search", query, "relevance");
             }
         });
-    }
-
-    [RelayCommand]
-    private async Task SearchAsync()
-    {
-        if (!string.IsNullOrWhiteSpace(SearchQuery))
-        {
-            await SearchMarketplaceAsync(SearchQuery);
-        }
     }
 
     [RelayCommand]
@@ -164,158 +232,140 @@ public partial class ExtensionsViewModel : ViewModelBase, IDisposable
     {
         if (extension == null || extension.IsInstalled) return;
 
-        try
+        await ChangeAsync(extension, "Installing", "installed", "install", async service =>
         {
-            IsInstalling = true;
-            StatusMessage = $"Installing {extension.DisplayName}...";
+            // ⛔ Not the search result's download link: for an extension with native parts that is a build for
+            // whichever platform the registry lists first. Only the details name the one for this computer.
+            var detail = await _openVsxClient.GetExtensionAsync(extension.Publisher, extension.Name);
+            if (detail == null) return "it is no longer on Open VSX";
 
-            // Fetch detail to get download URL if not already available
-            if (string.IsNullOrEmpty(extension.DownloadUrl))
-            {
-                await LoadExtensionDetailAsync(extension);
-            }
+            var platform = OpenVsxExtensionDetail.CurrentPlatform;
+            if (detail.DownloadUrlFor(platform) is not { } url) return $"it has no version for this computer ({platform})";
 
-            if (string.IsNullOrEmpty(extension.DownloadUrl))
-            {
-                StatusMessage = $"Failed to install {extension.DisplayName}: download URL not available.";
-                return;
-            }
-
-            // The panel used to download, extract and copy the .vsix itself — a third copy of an
-            // install, beside ExtensionService's and VsixInstaller's, with its own extraction, its
-            // own idea of a valid manifest and its own HttpClient. It now asks the service, which
-            // owns acquisition (through VsixInstaller) and runtime registration alike.
-            if (_extensionService == null)
-            {
-                // Only reachable from the designer's parameterless ctor; MainWindowViewModel hands
-                // the service over at startup and ExtensionsPanelWiringTests guards that it does.
-                StatusMessage = $"Failed to install {extension.DisplayName}: the extension service is unavailable.";
-                return;
-            }
-
-            var result = await _extensionService.InstallFromUrlAsync(extension.DownloadUrl);
-
-            if (!result.Success)
-            {
-                StatusMessage = $"Failed to install {extension.DisplayName}: {result.Error}";
-                return;
-            }
-
-            // ⛔ NO DiscoverExtensionsAsync AND NO ActivateAsync HERE. Both used to follow the
-            // hand-rolled install, and both are now already done: InstallFromUrlAsync loads the
-            // contributions and activates. Calling them again re-registers the same extension —
-            // duplicated commands and keybindings that fire twice, surfacing nowhere near the cause.
-            extension.IsInstalled = true;
-            extension.IsEnabled = true;
-            extension.InstallPath = result.Extension?.InstallPath ?? "";
-            extension.IsActive = result.Extension?.IsActive ?? false;
-            extension.Status = result.RequiresRestart ? "Restart required" : "Installed";
-
-            if (!InstalledExtensions.Any(e => e.Namespace == extension.Namespace))
-            {
-                InstalledExtensions.Add(extension);
-            }
-
-            StatusMessage = result.RequiresRestart
-                ? $"{extension.DisplayName} installed — restart to activate."
-                : $"{extension.DisplayName} installed successfully.";
-        }
-        catch (Exception ex)
-        {
-            StatusMessage = $"Failed to install {extension.DisplayName}: {ex.Message}";
-        }
-        finally
-        {
-            IsInstalling = false;
-        }
+            // ⛔ NOTHING TO DO AFTER THIS. The service loads the contributions and activates; a discovery or an
+            // activation from here would register the same extension twice, with keybindings that fire twice.
+            var result = await service.InstallFromUrlAsync(url);
+            return result.Success ? null : result.Error ?? "unknown error";
+        });
     }
 
     [RelayCommand]
     private async Task UninstallAsync(ExtensionItemViewModel? extension)
     {
-        if (extension == null || !extension.IsInstalled) return;
+        if (extension is not { IsInstalled: true }) return;
 
+        await ChangeAsync(extension, "Uninstalling", "uninstalled", "uninstall", async service =>
+            await service.UninstallAsync(extension.Namespace) ? null : "one of its files may be in use. See the Output panel");
+    }
+
+    [RelayCommand]
+    private async Task UpdateAsync(ExtensionItemViewModel? extension)
+    {
+        if (extension is not { IsInstalled: true }) return;
+
+        await ChangeAsync(extension, "Updating", "updated", "update", async service =>
+        {
+            var result = await service.UpdateAsync(extension.Namespace);
+            return result.Success ? null : result.Error ?? "unknown error";
+        });
+
+        if (SelectedExtension == extension) await LoadDetailsAsync(extension);
+    }
+
+    [RelayCommand]
+    private async Task EnableAsync(ExtensionItemViewModel? extension)
+    {
+        if (extension is not { CanEnable: true }) return;
+
+        await ChangeAsync(extension, "Enabling", "enabled", "enable", async service =>
+            await service.EnableAsync(extension.Namespace) ? null : "see the Output panel");
+    }
+
+    [RelayCommand]
+    private async Task DisableAsync(ExtensionItemViewModel? extension)
+    {
+        if (extension is not { CanDisable: true }) return;
+
+        await ChangeAsync(extension, "Disabling", "disabled", "disable", async service =>
+            await service.DisableAsync(extension.Namespace) ? null : "see the Output panel");
+    }
+
+    /// <summary>Does one thing to an extension and says how it went.</summary>
+    /// <param name="change">Returns why it could not be done, or null when it was.</param>
+    private async Task ChangeAsync(ExtensionItemViewModel extension, string doing, string done, string verb,
+        Func<IExtensionService, Task<string?>> change)
+    {
+        if (IsWorking) return;
+
+        IsWorking = true;
+        StatusMessage = $"{doing} {extension.DisplayName}...";
+        string? problem;
         try
         {
-            StatusMessage = $"Uninstalling {extension.DisplayName}...";
-
-            // Uninstall via ExtensionService if available
-            if (_extensionService != null && !string.IsNullOrEmpty(extension.Namespace))
-            {
-                await _extensionService.UninstallAsync(extension.Namespace);
-            }
-
-            var extensionDir = extension.InstallPath
-                ?? Path.Combine(_extensionsDirectory, $"{extension.Publisher}.{extension.Name}");
-
-            if (Directory.Exists(extensionDir))
-            {
-                Directory.Delete(extensionDir, true);
-            }
-
-            extension.IsInstalled = false;
-            extension.IsEnabled = false;
-            extension.InstallPath = null;
-            extension.Status = "";
-
-            InstalledExtensions.Remove(extension);
-
-            StatusMessage = $"{extension.DisplayName} uninstalled.";
+            // Without a service only from the designer's parameterless construction.
+            problem = _extensionService is { } service ? await change(service) : "the extension service is unavailable";
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Failed to uninstall {extension.DisplayName}: {ex.Message}";
+            problem = ex.Message;
         }
+
+        IsWorking = false;
+        ShowInstalled();
+        StatusMessage = problem != null ? $"Could not {verb} {extension.DisplayName}: {problem}."
+            : extension.IsInstalled && extension.Status == "Did not start"
+                ? $"{extension.DisplayName} {done}, but it did not start. See the Output panel."
+                : $"{extension.DisplayName} {done}.";
     }
 
     [RelayCommand]
-    private void Enable(ExtensionItemViewModel? extension)
+    private async Task RefreshAsync()
     {
-        if (extension == null || !extension.IsInstalled) return;
+        ShowInstalled();
+        await CheckForUpdatesAsync();
+    }
 
-        extension.IsEnabled = true;
-        extension.Status = "";
+    private async Task CheckForUpdatesAsync()
+    {
+        if (_extensionService == null || _checkingForUpdates) return;
 
-        if (_extensionService != null && !string.IsNullOrEmpty(extension.Namespace))
+        _checkingForUpdates = true;
+        StatusMessage = "Checking for updates...";
+        try
         {
-            _ = _extensionService.EnableAsync(extension.Namespace);
+            var updates = await _extensionService.CheckForUpdatesAsync();
+            foreach (var item in InstalledExtensions)
+            {
+                item.AvailableVersion = updates.FirstOrDefault(u => IsSame(item, u.Extension.Id))?.NewVersion;
+            }
+
+            StatusMessage = updates.Count switch
+            {
+                0 => "No updates found.",
+                1 => "1 update available.",
+                _ => $"{updates.Count} updates available."
+            };
         }
-
-        StatusMessage = $"{extension.DisplayName} enabled.";
-    }
-
-    [RelayCommand]
-    private void Disable(ExtensionItemViewModel? extension)
-    {
-        if (extension == null || !extension.IsInstalled) return;
-
-        extension.IsEnabled = false;
-        extension.Status = "Disabled";
-
-        if (_extensionService != null && !string.IsNullOrEmpty(extension.Namespace))
+        catch (Exception ex)
         {
-            _ = _extensionService.DisableAsync(extension.Namespace);
+            StatusMessage = $"Could not check for updates: {ex.Message}";
         }
-
-        StatusMessage = $"{extension.DisplayName} disabled.";
-    }
-
-    [RelayCommand]
-    private void Refresh()
-    {
-        LoadInstalledExtensions();
-        StatusMessage = "Extensions refreshed.";
+        finally
+        {
+            _checkingForUpdates = false;
+        }
     }
 
     [RelayCommand]
     private void OpenExtensionSettings()
     {
-        // Navigate to extension settings directory
-        if (Directory.Exists(_extensionsDirectory))
+        var folder = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".vgs", "extensions");
+        if (Directory.Exists(folder))
         {
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
             {
-                FileName = _extensionsDirectory,
+                FileName = folder,
                 UseShellExecute = true
             });
         }
@@ -324,283 +374,163 @@ public partial class ExtensionsViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private void SetFilter(string filter)
     {
-        ActiveFilter = filter;
+        _searchDebounceTimer.Stop();
+        SelectedExtension = null;
 
         switch (filter)
         {
             case "Installed":
-                SelectedExtension = null;
+                _searchCts?.Cancel();
+                IsSearching = false;
+                FoundNothing = false;
+                ActiveFilter = filter;
                 break;
             case "Popular":
-                _ = SearchMarketplaceAsync("", "downloadCount", "desc");
+                _ = SearchMarketplaceAsync(filter, "", "downloadCount");
                 break;
             case "Recommended":
-                _ = SearchMarketplaceAsync("", "relevance", "desc");
+                _ = SearchMarketplaceAsync(filter, "", "rating");
                 break;
         }
     }
 
     [RelayCommand]
-    private void BackToList()
-    {
-        SelectedExtension = null;
-        ShowDetail = false;
-    }
+    private void SetDetailPage(string page) => DetailPage = page;
 
-    private async Task SearchMarketplaceAsync(string query, string sortBy = "relevance", string sortOrder = "desc")
+    [RelayCommand]
+    private void BackToList() => SelectedExtension = null;
+
+    private async Task SearchMarketplaceAsync(string filter, string query, string sortBy)
     {
         _searchCts?.Cancel();
-        _searchCts?.Dispose();
-        _searchCts = new CancellationTokenSource();
-        var token = _searchCts.Token;
+        var search = _searchCts = new CancellationTokenSource();
 
+        IsSearching = true;
+        FoundNothing = false;
+        ActiveFilter = filter;
         try
         {
-            IsSearching = true;
-            ActiveFilter = string.IsNullOrEmpty(query) ? ActiveFilter : "Search";
-
-            var searchResult = await _openVsxClient.SearchAsync(
-                query, sortBy: sortBy, sortOrder: sortOrder, limit: 30, ct: token);
+            var found = await _openVsxClient.SearchAsync(
+                query, sortBy: sortBy, sortOrder: "desc", limit: 30, ct: search.Token);
 
             // ⛔ Cancellation is checked BEFORE the error channel, and the order is load-bearing.
             // SearchAsync deliberately never throws — it turns every failure into Error, INCLUDING
             // the OperationCanceledException raised when the next keystroke supersedes this search.
             // Reading Error first would flash "Search failed: A task was canceled" at anyone typing
             // faster than the 400ms debounce.
-            if (token.IsCancellationRequested) return;
-
-            // An empty list now means the registry genuinely matched nothing; a non-null Error means
-            // the answer is unknown. The panel could previously only ever say "No extensions found",
-            // including when Open VSX was down (9da01b0).
-            if (searchResult.Error != null)
-            {
-                SearchResults.Clear();
-                HasSearchResults = false;
-                StatusMessage = $"Search failed: {searchResult.Error}";
-                return;
-            }
+            if (search.IsCancellationRequested) return;
 
             SearchResults.Clear();
 
-            if (searchResult?.Extensions != null)
+            // An empty list means the registry genuinely matched nothing; a non-null Error means
+            // the answer is unknown. The panel could previously only ever say "No extensions found",
+            // including when Open VSX was down (9da01b0).
+            if (found.Error != null)
             {
-                foreach (var ext in searchResult.Extensions)
-                {
-                    var item = new ExtensionItemViewModel
-                    {
-                        Name = ext.Name,
-                        DisplayName = ext.DisplayName ?? ext.Name,
-                        Description = ext.Description ?? "",
-                        Version = ext.Version,
-                        Publisher = ext.Namespace,
-                        Namespace = $"{ext.Namespace}.{ext.Name}",
-                        // The shared DTO models Open VSX's `files` as the dictionary it actually is,
-                        // rather than the fixed four-property shape the panel's own copy assumed.
-                        IconUrl = ext.Files.GetValueOrDefault("icon"),
-                        DownloadUrl = ext.Files.GetValueOrDefault("download"),
-                        Rating = ext.AverageRating ?? 0,
-                        // Open VSX counts downloads in a long; the panel binds an int. Saturating
-                        // rather than casting, because an unchecked narrowing would wrap a very
-                        // popular extension's count to a negative number.
-                        InstallCount = (int)Math.Min(ext.DownloadCount, int.MaxValue),
-                        IsInstalled = InstalledExtensions.Any(
-                            i => string.Equals(i.Namespace, $"{ext.Namespace}.{ext.Name}", StringComparison.OrdinalIgnoreCase))
-                    };
-
-                    if (ext.Categories != null)
-                    {
-                        foreach (var cat in ext.Categories)
-                        {
-                            item.Categories.Add(cat);
-                        }
-                    }
-
-                    SearchResults.Add(item);
-                }
+                StatusMessage = $"Search failed: {found.Error}";
+                return;
             }
 
-            HasSearchResults = SearchResults.Count > 0;
-            StatusMessage = SearchResults.Count > 0
-                ? $"Found {SearchResults.Count} extension(s)"
-                : "No extensions found";
+            foreach (var ext in found.Extensions)
+            {
+                SearchResults.Add(new ExtensionItemViewModel
+                {
+                    Name = ext.Name,
+                    DisplayName = ext.DisplayName ?? ext.Name,
+                    Description = ext.Description ?? "",
+                    Version = ext.Version,
+                    Publisher = ext.Namespace,
+                    Namespace = $"{ext.Namespace}.{ext.Name}",
+                    Rating = ext.AverageRating ?? 0,
+                    // Open VSX counts downloads in a long; the panel binds an int. Saturating
+                    // rather than casting, because an unchecked narrowing would wrap a very
+                    // popular extension's count to a negative number.
+                    InstallCount = (int)Math.Min(ext.DownloadCount, int.MaxValue),
+                    Categories = new ObservableCollection<string>(ext.Categories ?? new())
+                });
+            }
+
+            ShowInstalled();
+            FoundNothing = SearchResults.Count == 0;
+            StatusMessage = FoundNothing ? "No extensions found" : $"Found {SearchResults.Count} extension(s)";
         }
-        catch (OperationCanceledException)
-        {
-            // Search was cancelled by a newer search
-        }
-        catch (Exception ex)
+        catch (Exception ex) when (!search.IsCancellationRequested)
         {
             StatusMessage = $"Search failed: {ex.Message}";
-            HasSearchResults = false;
         }
         finally
         {
-            IsSearching = false;
+            // A search that was overtaken leaves the busy sign to the one that overtook it.
+            if (_searchCts == search) IsSearching = false;
         }
     }
 
-    private async Task LoadExtensionDetailAsync(ExtensionItemViewModel extension)
+    /// <summary>Loads the readme and changelog: an installed extension's own, otherwise those on Open VSX.</summary>
+    private async Task LoadDetailsAsync(ExtensionItemViewModel extension)
     {
+        var version = extension.Version;
+        if (extension.DetailsVersion == version) return;
+
+        extension.Readme = "Loading...";
+        extension.Changelog = "Loading...";
         try
         {
-            var detail = await _openVsxClient.GetExtensionAsync(extension.Publisher, extension.Name);
-
-            if (detail != null)
+            string? readme, changelog;
+            if (extension.InstallPath is { Length: > 0 } folder)
             {
-                extension.DetailMarkdown = detail.Description ?? extension.Description;
-                extension.DownloadUrl = detail.Files?.GetValueOrDefault("download");
+                readme = await ReadInstalledAsync(folder, "readme");
+                changelog = await ReadInstalledAsync(folder, "changelog");
+            }
+            else
+            {
+                var detail = await _openVsxClient.GetExtensionAsync(extension.Publisher, extension.Name)
+                    ?? throw new InvalidOperationException("it is no longer on Open VSX");
                 extension.InstallCount = (int)Math.Min(detail.DownloadCount, int.MaxValue);
+                if (detail.Deprecated && !extension.IsInstalled) extension.Status = "No longer maintained";
+                readme = await DownloadAsync(detail, "readme");
+                changelog = await DownloadAsync(detail, "changelog");
             }
+
+            extension.Readme = await Task.Run(() => MarkdownLite.ToPlainText(readme)) is { Length: > 0 } text
+                ? text : "This extension has no readme.";
+            extension.Changelog = await Task.Run(() => MarkdownLite.ToPlainText(changelog)) is { Length: > 0 } changes
+                ? changes : "This extension has no changelog.";
+            extension.DetailsVersion = version;
         }
-        catch
+        catch (Exception ex)
         {
-            // Non-critical: detail load failed, still show what we have
+            extension.Readme = extension.Changelog = $"The details could not be loaded: {ex.Message}";
         }
     }
 
-    private void LoadInstalledExtensions()
+    private static async Task<string?> ReadInstalledAsync(string folder, string name)
     {
-        InstalledExtensions.Clear();
-
-        if (!Directory.Exists(_extensionsDirectory)) return;
-
-        foreach (var dir in Directory.GetDirectories(_extensionsDirectory))
-        {
-            // Check for package.json (extracted VSIX format)
-            var packageJsonPath = Path.Combine(dir, "package.json");
-            var extensionSubPath = Path.Combine(dir, "extension", "package.json");
-            // Also support legacy extension.json metadata
-            var legacyMetaPath = Path.Combine(dir, "extension.json");
-
-            if (File.Exists(packageJsonPath) || File.Exists(extensionSubPath))
-            {
-                var jsonPath = File.Exists(packageJsonPath) ? packageJsonPath : extensionSubPath;
-                var actualDir = Path.GetDirectoryName(jsonPath)!;
-
-                try
-                {
-                    var json = File.ReadAllText(jsonPath);
-                    using var doc = JsonDocument.Parse(json, new JsonDocumentOptions
-                    {
-                        CommentHandling = JsonCommentHandling.Skip,
-                        AllowTrailingCommas = true
-                    });
-                    var root = doc.RootElement;
-
-                    var name = root.TryGetProperty("name", out var nameEl) ? nameEl.GetString() ?? "" : "";
-                    var displayName = root.TryGetProperty("displayName", out var dnEl) ? dnEl.GetString() ?? name : name;
-                    var description = root.TryGetProperty("description", out var descEl) ? descEl.GetString() ?? "" : "";
-                    var version = root.TryGetProperty("version", out var verEl) ? verEl.GetString() ?? "" : "";
-                    var publisher = root.TryGetProperty("publisher", out var pubEl) ? pubEl.GetString() ?? "" : "";
-                    var icon = root.TryGetProperty("icon", out var iconEl) ? iconEl.GetString() : null;
-
-                    var item = new ExtensionItemViewModel
-                    {
-                        Name = name,
-                        DisplayName = displayName,
-                        Description = description,
-                        Version = version,
-                        Publisher = publisher,
-                        Namespace = $"{publisher}.{name}",
-                        IconUrl = icon != null ? Path.Combine(actualDir, icon) : null,
-                        IsInstalled = true,
-                        IsEnabled = true,
-                        InstallPath = actualDir,
-                        Status = ""
-                    };
-
-                    if (root.TryGetProperty("categories", out var catsEl) && catsEl.ValueKind == JsonValueKind.Array)
-                    {
-                        foreach (var cat in catsEl.EnumerateArray())
-                        {
-                            var catStr = cat.GetString();
-                            if (!string.IsNullOrEmpty(catStr))
-                                item.Categories.Add(catStr);
-                        }
-                    }
-
-                    InstalledExtensions.Add(item);
-                }
-                catch
-                {
-                    // Skip corrupted package.json
-                }
-            }
-            else if (File.Exists(legacyMetaPath))
-            {
-                try
-                {
-                    var json = File.ReadAllText(legacyMetaPath);
-                    var metadata = JsonSerializer.Deserialize<ExtensionMetadata>(json);
-                    if (metadata == null) continue;
-
-                    var item = new ExtensionItemViewModel
-                    {
-                        Name = metadata.Name ?? "",
-                        DisplayName = metadata.DisplayName ?? metadata.Name ?? "",
-                        Description = metadata.Description ?? "",
-                        Version = metadata.Version ?? "",
-                        Publisher = metadata.Publisher ?? "",
-                        Namespace = metadata.Namespace ?? "",
-                        IconUrl = metadata.IconUrl,
-                        IsInstalled = true,
-                        IsEnabled = metadata.IsEnabled,
-                        InstallPath = dir,
-                        Status = metadata.IsEnabled ? "" : "Disabled"
-                    };
-
-                    if (metadata.Categories != null)
-                    {
-                        foreach (var cat in metadata.Categories)
-                        {
-                            item.Categories.Add(cat);
-                        }
-                    }
-
-                    InstalledExtensions.Add(item);
-                }
-                catch
-                {
-                    // Skip corrupted extension metadata
-                }
-            }
-        }
+        var file = Directory.EnumerateFiles(folder).FirstOrDefault(f =>
+            Path.GetFileName(f).Equals(name + ".md", StringComparison.OrdinalIgnoreCase) ||
+            Path.GetFileName(f).Equals(name + ".txt", StringComparison.OrdinalIgnoreCase) ||
+            Path.GetFileName(f).Equals(name, StringComparison.OrdinalIgnoreCase));
+        return file == null ? null : await File.ReadAllTextAsync(file);
     }
 
-    private void UpdateExtensionMetadata(ExtensionItemViewModel extension)
-    {
-        var extensionDir = extension.InstallPath
-            ?? Path.Combine(_extensionsDirectory, $"{extension.Publisher}.{extension.Name}");
-
-        var metadataPath = Path.Combine(extensionDir, "extension.json");
-        if (!File.Exists(metadataPath)) return;
-
-        try
-        {
-            var json = File.ReadAllText(metadataPath);
-            var metadata = JsonSerializer.Deserialize<ExtensionMetadata>(json);
-            if (metadata == null) return;
-
-            metadata.IsEnabled = extension.IsEnabled;
-
-            var updatedJson = JsonSerializer.Serialize(metadata, new JsonSerializerOptions { WriteIndented = true });
-            File.WriteAllText(metadataPath, updatedJson);
-        }
-        catch
-        {
-            // Non-critical metadata update failure
-        }
-    }
+    private async Task<string?> DownloadAsync(OpenVsxExtensionDetail detail, string name) =>
+        detail.Files?.GetValueOrDefault(name) is { Length: > 0 } url ? await _openVsxClient.GetTextAsync(url) : null;
 
     public void Dispose()
     {
+        if (_extensionService is { } service)
+        {
+            service.ExtensionInstalled -= OnExtensionChanged;
+            service.ExtensionUninstalled -= OnExtensionChanged;
+            service.ExtensionEnabled -= OnExtensionChanged;
+            service.ExtensionDisabled -= OnExtensionChanged;
+            service.ExtensionActivated -= OnExtensionChanged;
+        }
+
         _searchDebounceTimer.Stop();
         _searchDebounceTimer.Elapsed -= OnSearchDebounceElapsed;
         _searchDebounceTimer.Dispose();
 
         _searchCts?.Cancel();
-        _searchCts?.Dispose();
-        _searchCts = null;
 
         // Only the designer's self-built client. The container's is shared with VsixInstaller and
         // disposing it here would break installs.
@@ -610,24 +540,3 @@ public partial class ExtensionsViewModel : ViewModelBase, IDisposable
         }
     }
 }
-
-/// <summary>
-/// Local metadata stored for each installed extension.
-/// </summary>
-internal class ExtensionMetadata
-{
-    public string? Name { get; set; }
-    public string? DisplayName { get; set; }
-    public string? Description { get; set; }
-    public string? Version { get; set; }
-    public string? Publisher { get; set; }
-    public string? Namespace { get; set; }
-    public string? IconUrl { get; set; }
-    public List<string>? Categories { get; set; }
-    public bool IsEnabled { get; set; } = true;
-    public DateTime InstalledDate { get; set; }
-}
-
-// The Open VSX response models that used to live here were a second, thinner copy of the ones in
-// OpenVsxClient.cs — same wire format, different C# shape (a fixed four-property `files` object
-// where the API returns a dictionary), and no error channel. They went with the HttpClient.

@@ -74,8 +74,8 @@ public class LiteralColourCountTests
         ["VisualGameStudio.Shell/Views/MainWindow.axaml"] = 4,
         // Breakpoint glyphs: red and orange dots, a kind marker.
         ["VisualGameStudio.Shell/Views/Panels/BreakpointsView.axaml"] = 5,
-        // The Install button, green with white text.
-        ["VisualGameStudio.Shell/Views/Panels/ExtensionsView.axaml"] = 4,
+        // The Install and Update buttons, green with white text.
+        ["VisualGameStudio.Shell/Views/Panels/ExtensionsView.axaml"] = 2,
         // The match-highlight pill, amber with black text.
         ["VisualGameStudio.Shell/Views/Panels/FindInFilesView.axaml"] = 2,
         // White letter on the current-branch marker's fill.

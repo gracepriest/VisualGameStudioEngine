@@ -72,7 +72,9 @@ public static class ExtensionWorkspace
         var includeRegex = GlobToRegex(include);
         var excludeRegex = string.IsNullOrWhiteSpace(exclude) ? null : GlobToRegex(exclude);
 
-        foreach (var file in Directory.EnumerateFiles(workspaceRoot, "*", SearchOption.AllDirectories))
+        // One folder the user may not read must not lose the answer for all the others.
+        var everything = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = 0 };
+        foreach (var file in Directory.EnumerateFiles(workspaceRoot, "*", everything))
         {
             // Match on the path RELATIVE to the root, forward-slashed. A glob like `src/**` is
             // written against the workspace, not against C:\... — and on Windows the separator
@@ -89,6 +91,12 @@ public static class ExtensionWorkspace
 
         return results;
     }
+
+    /// <summary>Whether a folder has what a <c>workspaceContains:</c> event names: a path, or a glob.</summary>
+    public static bool Contains(string folder, string pattern) =>
+        pattern.IndexOfAny(new[] { '*', '?', '{', '[' }) < 0
+            ? Path.Exists(Path.Combine(folder, pattern.TrimStart('/')))
+            : FindFiles(folder, pattern, exclude: null, maxResults: 1).Count > 0;
 
     /// <summary>
     /// Translates a VS Code glob into an anchored regex.

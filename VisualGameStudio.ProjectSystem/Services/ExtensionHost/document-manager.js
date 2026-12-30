@@ -116,68 +116,9 @@ class Range {
     }
 }
 
-class Uri {
-    /**
-     * @param {string} scheme
-     * @param {string} authority
-     * @param {string} path
-     * @param {string} query
-     * @param {string} fragment
-     */
-    constructor(scheme, authority, path, query, fragment) {
-        this.scheme = scheme || 'file';
-        this.authority = authority || '';
-        this.path = path || '';
-        this.query = query || '';
-        this.fragment = fragment || '';
-    }
-
-    get fsPath() {
-        if (this.scheme !== 'file') return this.path;
-        // Convert /C:/foo to C:\foo on Windows-style paths
-        let p = this.path;
-        if (p.length >= 3 && p[0] === '/' && p[2] === ':') {
-            p = p.substring(1);
-        }
-        const pathMod = require('path');
-        return p.replace(/\//g, pathMod.sep);
-    }
-
-    toString() {
-        if (this.scheme === 'file') {
-            return 'file://' + this.authority + this.path;
-        }
-        let result = this.scheme + '://';
-        if (this.authority) result += this.authority;
-        result += this.path;
-        if (this.query) result += '?' + this.query;
-        if (this.fragment) result += '#' + this.fragment;
-        return result;
-    }
-
-    static parse(value) {
-        if (typeof value !== 'string') return value;
-        try {
-            const url = new URL(value);
-            return new Uri(
-                url.protocol.replace(/:$/, ''),
-                url.hostname,
-                decodeURIComponent(url.pathname),
-                url.search.replace(/^\?/, ''),
-                url.hash.replace(/^#/, ''),
-            );
-        } catch (_e) {
-            // Treat as file path
-            return Uri.file(value);
-        }
-    }
-
-    static file(fsPath) {
-        let p = fsPath.replace(/\\/g, '/');
-        if (p[0] !== '/') p = '/' + p;
-        return new Uri('file', '', p, '', '');
-    }
-}
+// The one Uri class every part of the host shares: documents, search results and vscode.Uri must compare and convert
+// alike.
+const Uri = require('./utils/uri');
 
 // ---------------------------------------------------------------------------
 // TextLine
@@ -471,7 +412,10 @@ class DocumentManager {
         const asString = uri && typeof uri.toString === 'function' ? uri.toString() : String(uri);
 
         try {
-            return Uri.parse(asString).toString();
+            const parsed = Uri.parse(asString);
+            const key = parsed.toString();
+            // Uri.file lowercases the drive letter and the IDE does not; on Windows they are one file.
+            return parsed.scheme === 'file' && process.platform === 'win32' ? key.toLowerCase() : key;
         } catch (_) {
             // A key we cannot canonicalise is still better than throwing inside a lookup.
             return asString;
@@ -488,6 +432,18 @@ class DocumentManager {
      */
     openDocument(uri, languageId, version, text) {
         const parsedUri = uri instanceof Uri ? uri : Uri.parse(uri);
+
+        // An extension may have opened it before the user did, and the IDE sends its open files again when the host
+        // starts. One file is one document: keep the object extensions already hold.
+        const open = this._documents.get(this._key(parsedUri));
+        if (open) {
+            open._languageId = languageId;
+            if (open._content !== text) this.changeDocument(parsedUri, version, text);
+            open._version = version;
+            open._isDirty = false;
+            return open;
+        }
+
         const doc = new TextDocument(parsedUri, languageId, version, text);
         this._documents.set(this._key(parsedUri), doc);
         this._onDidOpen.fire(doc);

@@ -22,7 +22,6 @@ public class ExtensionHost : IDisposable
     private readonly object _lock = new();
     private bool _disposed;
 
-    private readonly List<(string extensionId, string extensionPath)> _activeExtensions = new();
 
     // NOTE: a JsonSerializerOptions with CamelCase + PropertyNameCaseInsensitive used to live here,
     // referenced by nothing. It was System.Text.Json configuration sitting on what was then a
@@ -46,16 +45,19 @@ public class ExtensionHost : IDisposable
     /// <see cref="SaveAllRequestedEventArgs.Completion"/>.
     ///
     /// <para>With NO subscriber the request answers <c>false</c> rather than <c>true</c>: nothing
-    /// was saved, and telling an extension otherwise is the same lie <c>workspace/applyEdit</c>
-    /// currently tells.</para>
+    /// was saved, and an extension told otherwise acts on it.</para>
     /// </summary>
     public event EventHandler<SaveAllRequestedEventArgs>? SaveAllRequested;
 
+    /// <summary>Raised when an extension calls <c>workspace.applyEdit()</c>; the same contract as
+    /// <see cref="SaveAllRequested"/>.</summary>
+    public event EventHandler<ApplyEditRequestedEventArgs>? ApplyEditRequested;
+
     /// <summary>
-    /// The folder globs resolve against, recorded from <see cref="SetWorkspaceFolderAsync"/>. Null
+    /// The folders globs resolve against, recorded from <see cref="SetWorkspaceFoldersAsync"/>. Empty
     /// when no folder is open, which makes findFiles answer empty rather than throw.
     /// </summary>
-    private string? _workspaceRoot;
+    private IReadOnlyList<string> _workspaceFolders = Array.Empty<string>();
 
     /// <summary>
     /// Raised when the host state changes (started/stopped).
@@ -244,6 +246,9 @@ public class ExtensionHost : IDisposable
             // Start heartbeat monitoring
             _heartbeatTask = RunHeartbeatAsync(_cts.Token);
 
+            // Before any extension activates: most read workspaceFolders in activate().
+            await SendWorkspaceFoldersAsync(_workspaceFolders, Array.Empty<string>());
+
             IsRunning = true;
             StateChanged?.Invoke(this, true);
             _outputService.WriteLine("[ExtensionHost] Started successfully.", OutputCategory.General);
@@ -262,6 +267,7 @@ public class ExtensionHost : IDisposable
     {
         if (!IsRunning) return;
 
+        IsRunning = false; // first: the process leaving now is not a crash to recover from
         _outputService.WriteLine("[ExtensionHost] Stopping...", OutputCategory.General);
 
         _cts?.Cancel();
@@ -272,7 +278,7 @@ public class ExtensionHost : IDisposable
             try
             {
                 using var shutdownCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-                await _rpc.InvokeWithCancellationAsync("shutdown", cancellationToken: shutdownCts.Token);
+                await _rpc.InvokeAsync("shutdown").WaitAsync(shutdownCts.Token);
             }
             catch
             {
@@ -282,7 +288,6 @@ public class ExtensionHost : IDisposable
 
         CleanupProcess();
 
-        IsRunning = false;
         StateChanged?.Invoke(this, false);
         _outputService.WriteLine("[ExtensionHost] Stopped.", OutputCategory.General);
     }
@@ -338,11 +343,7 @@ public class ExtensionHost : IDisposable
                 new { extensionId, extensionPath, mainEntry = mainEntry ?? "" },
                 cancellationToken);
 
-            if (result?.Activated == true)
-            {
-                _activeExtensions.Add((extensionId, extensionPath));
-                return true;
-            }
+            if (result?.Activated == true) return true;
 
             if (!string.IsNullOrEmpty(result?.Error))
             {
@@ -368,18 +369,13 @@ public class ExtensionHost : IDisposable
 
         try
         {
+            // ⛔ WaitAsync, not the request's own token: that one only asks the host to stop, and a host the extension keeps
+            // busy never answers.
             var result = await _rpc.InvokeWithParameterObjectAsync<DeactivationResult?>(
                 "deactivateExtension",
-                new { extensionId },
-                cancellationToken);
+                new { extensionId }).WaitAsync(cancellationToken);
 
-            if (result?.Deactivated == true)
-            {
-                _activeExtensions.RemoveAll(x => x.extensionId == extensionId);
-                return true;
-            }
-
-            return false;
+            return result?.Deactivated == true;
         }
         catch (Exception ex)
         {
@@ -634,8 +630,16 @@ public class ExtensionHost : IDisposable
         return value.ValueKind == JsonValueKind.True;
     }
 
-    private List<string> OnFindFiles(string include, string? exclude = null, int? maxResults = null) =>
-        ExtensionWorkspace.FindFiles(_workspaceRoot, include, exclude, maxResults);
+    private List<string> OnFindFiles(string include, string? exclude = null, int? maxResults = null)
+    {
+        var found = new List<string>();
+        foreach (var folder in _workspaceFolders)
+        {
+            if (maxResults is > 0 && found.Count >= maxResults) break;
+            found.AddRange(ExtensionWorkspace.FindFiles(folder, include, exclude, maxResults - found.Count));
+        }
+        return found;
+    }
 
     /// <summary>
     /// ⛔ ONE HANDLER, TWO WIRE SHAPES. workspace.js:216-227 sends either <c>{ uri }</c> or
@@ -810,26 +814,37 @@ public class ExtensionHost : IDisposable
     #endregion
 
     /// <summary>
-    /// Notifies the extension host of the current workspace folder.
+    /// Tells the extension host which folders are open.
     /// </summary>
-    public async Task SetWorkspaceFolderAsync(string path, CancellationToken cancellationToken = default)
+    public async Task SetWorkspaceFoldersAsync(IReadOnlyList<string> folders)
     {
         // ⛔ Recorded BEFORE the IsRunning guard. The IDE opens a folder before the host finishes
         // starting, so assigning this after the early return would leave workspace/findFiles with no
         // root — answering "no matches" for every glob, which is indistinguishable from a workspace
-        // that genuinely contains nothing.
-        _workspaceRoot = path;
+        // that genuinely contains nothing. StartAsync sends what is recorded here.
+        var before = _workspaceFolders;
+        _workspaceFolders = folders;
 
-        if (!IsRunning || _rpc == null) return;
+        if (IsRunning) await SendWorkspaceFoldersAsync(folders.Except(before), before.Except(folders));
+    }
+
+    private async Task SendWorkspaceFoldersAsync(IEnumerable<string> added, IEnumerable<string> removed)
+    {
+        if (_rpc is not { } rpc) return;
+
+        static object[] Describe(IEnumerable<string> folders) => folders
+            .Select(f => (object)new { uri = ToDocumentUri(f), name = Path.GetFileName(Path.TrimEndingDirectorySeparator(f)) })
+            .ToArray();
 
         try
         {
-            // NOTE: main.js registers no "setWorkspaceFolder" handler; workspace roots reach the
-            // host through `initialize` (params.workspaceFolders) and
-            // workspace/didChangeWorkspaceFolders. Shape corrected, but this is currently a no-op.
-            await _rpc.NotifyWithParameterObjectAsync("setWorkspaceFolder", new { path });
+            await rpc.NotifyWithParameterObjectAsync("workspace/didChangeWorkspaceFolders",
+                new { added = Describe(added), removed = Describe(removed) });
         }
-        catch { }
+        catch (Exception ex)
+        {
+            _outputService.WriteError($"[ExtensionHost] Could not send the open folders: {ex.Message}", OutputCategory.General);
+        }
     }
 
     #region JSON-RPC Callback Handlers (called by Extension Host)
@@ -1115,10 +1130,42 @@ public class ExtensionHost : IDisposable
         });
     }
 
+    /// <summary>
+    /// The IDE owns the open documents, so this asks and waits, as <see cref="OnSaveAllAsync"/> does. On timeout the
+    /// source is completed here, so an edit still queued sees it was already refused and does not start.
+    /// </summary>
     private async Task<bool> OnApplyEditAsync(JsonElement edit)
     {
-        _outputService.WriteLine("[ExtensionHost] workspace/applyEdit requested.", OutputCategory.General);
-        return true; // TODO: apply workspace edit to IDE
+        ApplyEditRequestedEventArgs args;
+        try
+        {
+            args = new ApplyEditRequestedEventArgs { Operations = ExtensionWorkspaceEdit.Parse(edit) };
+        }
+        catch (Exception ex)
+        {
+            _outputService.WriteError(
+                $"[ExtensionHost] An extension's edit was refused, nothing was changed: {ex.Message}", OutputCategory.General);
+            return false;
+        }
+
+        var handler = ApplyEditRequested;
+        if (handler == null)
+        {
+            _outputService.WriteError(
+                "[ExtensionHost] workspace/applyEdit: nothing is listening, reporting not-applied.", OutputCategory.General);
+            return false;
+        }
+
+        handler(this, args);
+
+        await Task.WhenAny(args.Completion.Task, Task.Delay(TimeSpan.FromSeconds(30)));
+        if (args.Completion.TrySetResult(false))
+        {
+            _outputService.WriteError(
+                "[ExtensionHost] workspace/applyEdit timed out after 30s; reporting not-applied.", OutputCategory.General);
+        }
+
+        return await args.Completion.Task;
     }
 
     private void OnExtensionActivated(string extensionId)

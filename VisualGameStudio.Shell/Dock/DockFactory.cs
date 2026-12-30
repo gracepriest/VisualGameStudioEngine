@@ -1122,6 +1122,12 @@ public class DockFactory : Factory
         return (ActiveGroup?.ActiveDockable as CodeEditorDocument)?.ViewModel;
     }
 
+    public void CloseDocument(CodeEditorDocumentViewModel document)
+    {
+        var tab = AllDocumentTabs().OfType<CodeEditorDocument>().FirstOrDefault(d => d.ViewModel == document);
+        if (tab != null) CloseDockable(tab);
+    }
+
     public void CloseActiveDocument()
     {
         var activeDockable = ActiveGroup?.ActiveDockable;

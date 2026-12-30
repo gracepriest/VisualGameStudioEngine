@@ -71,7 +71,7 @@ public class ExtensionHostStartupTests
     [Test]
     public void ActivatingAnExtensionWithAJsEntryPoint_StartsTheHost()
     {
-        var body = MethodBody(Source(), "public async Task<bool> ActivateAsync(");
+        var body = MethodBody(Source(), "private async Task<bool> ActivateCoreAsync(");
 
         Assert.That(body, Does.Contain("StartExtensionHostAsync"),
             "ActivateAsync must start the extension host when an extension has a `main` and the "
@@ -86,7 +86,7 @@ public class ExtensionHostStartupTests
     [Test]
     public void TheHostStartAttempt_PrecedesTheStaticOnlyFallback()
     {
-        var body = MethodBody(Source(), "public async Task<bool> ActivateAsync(");
+        var body = MethodBody(Source(), "private async Task<bool> ActivateCoreAsync(");
 
         var startIdx = body.IndexOf("StartExtensionHostAsync", StringComparison.Ordinal);
         var staticOnlyIdx = body.IndexOf("static only", StringComparison.Ordinal);

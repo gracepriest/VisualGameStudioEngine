@@ -89,11 +89,25 @@ const providerRegistry = ProviderRegistry ? new ProviderRegistry() : null;
 /** Map<extensionId, { path, isActive, exports, module, context, facade, pkg }> */
 const loadedExtensions = new Map();
 
-/** Map<extensionId, vscode API facade> */
+/** Map<extensionId, { api: vscode API facade, root: the extension's folder }> */
 const extensionFacades = new Map();
 
-/** Set during activation so the require('vscode') hook returns the right facade */
+/** Set while an extension's main file loads, for a require('vscode') from a file outside the extension's own folder */
 let currentActivatingExtensionId = null;
+
+/** Map<extensionId, { path, subscriptions, cancelled }>: activate() was called and has not come back yet */
+const pendingActivations = new Map();
+
+/** The API of the extension whose file is asking for 'vscode' right now: several can be starting at once */
+let requestingFacade = null;
+
+function facadeOfFile(file) {
+    if (!file) return null;
+    for (const facade of extensionFacades.values()) {
+        if (file.startsWith(facade.root)) return facade.api;
+    }
+    return null;
+}
 
 /** Workspace folders received from IDE */
 let workspaceFolders = [];
@@ -113,6 +127,7 @@ const originalResolve = Module._resolveFilename;
 
 Module._resolveFilename = function (request, parent) {
     if (request === 'vscode') {
+        requestingFacade = facadeOfFile(parent && parent.filename);
         return 'vscode';
     }
     return originalResolve.apply(this, arguments);
@@ -130,13 +145,16 @@ Object.defineProperty(Module, '_cache', {
             _cachedCacheProxy = new Proxy(realCache, {
             get(target, prop) {
                 if (prop === 'vscode') {
+                    if (requestingFacade) {
+                        return { id: 'vscode', filename: 'vscode', loaded: true, exports: requestingFacade };
+                    }
                     // During activation we know exactly which extension is loading
                     if (currentActivatingExtensionId && extensionFacades.has(currentActivatingExtensionId)) {
                         return {
                             id: 'vscode',
                             filename: 'vscode',
                             loaded: true,
-                            exports: extensionFacades.get(currentActivatingExtensionId),
+                            exports: extensionFacades.get(currentActivatingExtensionId).api,
                         };
                     }
                     // Fallback: return the last-activated extension's facade
@@ -146,7 +164,7 @@ Object.defineProperty(Module, '_cache', {
                             id: 'vscode',
                             filename: 'vscode',
                             loaded: true,
-                            exports: extensionFacades.get(lastId),
+                            exports: extensionFacades.get(lastId).api,
                         };
                     }
                     return undefined;
@@ -177,6 +195,7 @@ Object.defineProperty(Module, '_cache', {
  * @returns {Promise<object>}
  */
 async function activateExtension(extensionPath, extensionId) {
+    const pending = { path: extensionPath, subscriptions: [], cancelled: false };
     try {
         // 1. Locate package.json (root or extension/ subfolder for extracted VSIX)
         let pkgPath = path.join(extensionPath, 'package.json');
@@ -241,21 +260,21 @@ async function activateExtension(extensionPath, extensionId) {
         wireExtensionsApi(facade);
 
         // 6. Store facade in map before require so nested requires see it
-        extensionFacades.set(extensionId, facade);
-        currentActivatingExtensionId = extensionId;
+        extensionFacades.set(extensionId, { api: facade, root: path.resolve(extensionPath) + path.sep });
+        pending.path = extensionPath;
+        pendingActivations.set(extensionId, pending);
 
         // 7. Require the extension module
         let extensionModule;
+        currentActivatingExtensionId = extensionId;
         try {
             extensionModule = require(mainPath);
-        } catch (requireErr) {
-            extensionFacades.delete(extensionId);
+        } finally {
             currentActivatingExtensionId = null;
-            throw requireErr;
         }
 
         // 8. Create ExtensionContext
-        const subscriptions = [];
+        const subscriptions = pending.subscriptions;
         const context = createExtensionContext(extensionId, extensionPath, subscriptions, facade, pkg);
 
         // 9. Call activate()
@@ -263,6 +282,14 @@ async function activateExtension(extensionPath, extensionId) {
         if (typeof extensionModule.activate === 'function') {
             exports = (await Promise.resolve(extensionModule.activate(context))) || {};
         }
+
+        // Disabled, removed or replaced while it was starting: it must not come alive now.
+        if (pending.cancelled) {
+            await callDeactivate(extensionModule);
+            disposeAll(subscriptions);
+            return { activated: false, error: 'It was stopped while it was starting' };
+        }
+        pendingActivations.delete(extensionId);
 
         // 10. Store everything
         loadedExtensions.set(extensionId, {
@@ -278,13 +305,14 @@ async function activateExtension(extensionPath, extensionId) {
         // 11. Notify IDE
         rpc.sendNotification('extensionActivated', { extensionId });
 
-        // 12. Clean up
-        currentActivatingExtensionId = null;
-
         return { activated: true, hasMain: true };
     } catch (err) {
-        currentActivatingExtensionId = null;
-        extensionFacades.delete(extensionId);
+        // Not when it was stopped: a newer version may have these places by now.
+        if (!pending.cancelled) {
+            pendingActivations.delete(extensionId);
+            extensionFacades.delete(extensionId);
+        }
+        disposeAll(pending.subscriptions);
         rpc.sendNotification('log', {
             level: 'error',
             message: `Failed to activate ${extensionId}: ${err.message}\n${err.stack || ''}`,
@@ -293,46 +321,75 @@ async function activateExtension(extensionPath, extensionId) {
     }
 }
 
+/** Calls an extension's deactivate(), which may throw or never come back. Answers what went wrong, if anything. */
+async function callDeactivate(extensionModule) {
+    if (!extensionModule || typeof extensionModule.deactivate !== 'function') return undefined;
+    let timer;
+    try {
+        await Promise.race([
+            extensionModule.deactivate(),
+            new Promise((_, reject) => {
+                timer = setTimeout(() => reject(new Error('deactivate() did not finish')), 3000);
+            }),
+        ]);
+        return undefined;
+    } catch (err) {
+        return (err && err.message) || 'deactivate() failed';
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+function disposeAll(subscriptions) {
+    for (const sub of subscriptions.splice(0)) {
+        try { sub.dispose(); } catch (_) { /* best effort */ }
+    }
+}
+
+/** Its files may be replaced in place; Node would go on answering require() with the old ones. */
+function forgetFiles(extensionPath) {
+    const root = path.resolve(extensionPath) + path.sep;
+    for (const file of Object.keys(realCache)) {
+        if (file.startsWith(root)) delete realCache[file];
+    }
+}
+
 /**
  * Deactivate a single extension.
  */
 async function deactivateExtension(extensionId) {
+    const pending = pendingActivations.get(extensionId);
+    if (pending) {
+        pending.cancelled = true;
+        pendingActivations.delete(extensionId);
+        extensionFacades.delete(extensionId);
+        disposeAll(pending.subscriptions);
+        forgetFiles(pending.path);
+        return { deactivated: true };
+    }
+
     const ext = loadedExtensions.get(extensionId);
     if (!ext) {
         return { deactivated: false, error: 'Extension not loaded' };
     }
 
-    try {
-        // Call deactivate() if provided
-        if (ext.module && typeof ext.module.deactivate === 'function') {
-            await Promise.resolve(ext.module.deactivate());
-        }
+    // Gone from here on, whatever its own deactivate() does: an update is about to load the new version.
+    loadedExtensions.delete(extensionId);
 
-        // Dispose all subscriptions
-        if (ext.context && ext.context.subscriptions) {
-            for (const sub of ext.context.subscriptions) {
-                try { sub.dispose(); } catch (_) { /* best effort */ }
-            }
-        }
+    const error = await callDeactivate(ext.module);
+    if (ext.context) disposeAll(ext.context.subscriptions);
+    extensionFacades.delete(extensionId);
+    forgetFiles(ext.path);
 
-        // Clean up maps
-        loadedExtensions.delete(extensionId);
-        extensionFacades.delete(extensionId);
-
-        return { deactivated: true };
-    } catch (err) {
-        return { deactivated: false, error: err.message };
-    }
+    return error ? { deactivated: true, error } : { deactivated: true };
 }
 
 /**
  * Deactivate all loaded extensions.
  */
 async function deactivateAll() {
-    const ids = [...loadedExtensions.keys()];
-    for (const id of ids) {
-        await deactivateExtension(id);
-    }
+    // Together: the IDE waits five seconds for all of them.
+    await Promise.all([...loadedExtensions.keys()].map(id => deactivateExtension(id)));
 }
 
 // ---------------------------------------------------------------------------

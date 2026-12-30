@@ -724,6 +724,7 @@ public partial class MainWindowViewModel : ViewModelBase
         _ = LoadRecentProjectsAsync();
 
         // Load static contributions from installed extensions (themes, grammars, snippets)
+        ConnectExtensionHost();
         _ = LoadExtensionContributionsAsync();
 
         // Subscribe to extension tree view creation and refresh
@@ -749,6 +750,7 @@ public partial class MainWindowViewModel : ViewModelBase
         // workspace.saveAll() from an extension. The host cannot answer this — only the shell knows
         // which documents are dirty.
         _extensionService.SaveAllRequested += OnExtensionSaveAllRequested;
+        _extensionService.ApplyEditRequested += OnExtensionApplyEditRequested;
 
         // Load accessibility and zoom settings
         if (_settingsService != null)
@@ -836,6 +838,8 @@ public partial class MainWindowViewModel : ViewModelBase
                 },
                 details: ex.Message);
         }
+
+        OnUiThread(Extensions.OnExtensionsLoaded);
     }
 
     private void OnExtensionTreeViewCreated(object? sender, ExtensionTreeViewEventArgs e)
@@ -906,7 +910,9 @@ public partial class MainWindowViewModel : ViewModelBase
             // Only meaningful once the host is up — which the call above may have just done.
             if (_extensionService.IsExtensionHostRunning)
             {
-                await _extensionService.NotifyDocumentOpenedAsync(filePath, langId, 1, content);
+                // Starting the host takes seconds, and the user may have typed meanwhile.
+                var text = _openDocuments.TryGetValue(filePath, out var open) ? open.TextDocument.Text : content;
+                await _extensionService.NotifyDocumentOpenedAsync(filePath, langId, 1, text);
             }
         }
         catch (Exception ex)
@@ -953,6 +959,19 @@ public partial class MainWindowViewModel : ViewModelBase
                         OutputCategory.General);
                     continue;
                 }
+
+                // Switched off again while its theme was being read.
+                if (!e.Extension.IsEnabled)
+                {
+                    ThemeManager.RemoveExtensionTheme(label);
+                    continue;
+                }
+
+                if (!_extensionThemeLabels.TryGetValue(extensionId, out var labels))
+                {
+                    _extensionThemeLabels[extensionId] = labels = new HashSet<string>();
+                }
+                labels.Add(label);
 
                 _outputService.WriteLine(
                     $"[Extensions] Registered theme '{label}' from {extensionName}",
@@ -1253,6 +1272,10 @@ public partial class MainWindowViewModel : ViewModelBase
         // multi-second handshake per server (10s timeout), and awaiting it would stall project
         // open — the breakpoint, bookmark and layout restores below — behind it.
         _ = StartLanguageServersAsync(e.Project.ProjectDirectory);
+
+        // Extensions too: which folder is open is what starts those waiting for a kind of project.
+        _openProjectFolder = e.Project.ProjectDirectory;
+        _ = SendWorkspaceFoldersAsync();
 
         // Track this project in recent projects
         var projectPath = Path.Combine(e.Project.ProjectDirectory, e.Project.Name + ".blproj");
@@ -1618,6 +1641,12 @@ public partial class MainWindowViewModel : ViewModelBase
 
         // Persist this project's layout + open documents before we let go of it.
         SaveWorkspaceStateNow(e.Project.ProjectDirectory);
+
+        if (_openProjectFolder == e.Project.ProjectDirectory)
+        {
+            _openProjectFolder = null;
+            _ = SendWorkspaceFoldersAsync();
+        }
 
         // Clear workspace settings when project is closed
         if (_settingsService is VisualGameStudio.ProjectSystem.Services.SettingsService settingsSvc)
@@ -3054,24 +3083,25 @@ public partial class MainWindowViewModel : ViewModelBase
             document.CompletionRequested += onCompletion;
 
             // Wire up text change notifications for LSP
-            var documentVersion = 0;
+            var documentVersion = 1; // the version it was opened with
             EventHandler<string>? onTextChanged = async (s, newText) =>
             {
                 try
                 {
                     var version = System.Threading.Interlocked.Increment(ref documentVersion);
 
+                    // Notify extension host (for all file types). First: an extension reads the document as soon as its own
+                    // applyEdit answers, and must not find the old text because a language server was slow.
+                    if (_extensionService.IsExtensionHostRunning && document.FilePath != null)
+                    {
+                        _ = _extensionService.NotifyDocumentChangedAsync(document.FilePath, version, newText);
+                    }
+
                     // Notify the owning LSP server of the change (BasicLang for .bas, clangd for .cpp).
                     var changeSvc = _languageServices.GetFor(document.FilePath);
                     if (changeSvc is { IsConnected: true })
                     {
                         await changeSvc.ChangeDocumentAsync(document.FilePath!, newText, version);
-                    }
-
-                    // Notify extension host (for all file types)
-                    if (_extensionService.IsExtensionHostRunning && document.FilePath != null)
-                    {
-                        _ = _extensionService.NotifyDocumentChangedAsync(document.FilePath, version, newText);
                     }
                 }
                 catch (Exception ex)
@@ -7645,33 +7675,14 @@ public partial class MainWindowViewModel : ViewModelBase
                 // reset the caret to the document end (and cleared undo / reset the dirty
                 // flag); targeted replaces preserve the caret, undo history, and dirty state,
                 // and correctly handle multi-line edits.
-                VisualGameStudio.Editor.Formatting.LspTextEditApplier.Apply(doc.TextDocument, fileEdits);
+                ApplyToOpenDocument(doc, fileEdits);
             }
             else
             {
                 // File not open - apply edits directly to file
-                var content = await _fileService.ReadFileAsync(filePath);
-                var lines = content.Split('\n');
-
-                var sortedEdits = fileEdits.OrderByDescending(e => e.StartLine).ThenByDescending(e => e.StartColumn).ToList();
-                foreach (var e in sortedEdits)
-                {
-                    var startLine = e.StartLine - 1;
-                    var endLine = e.EndLine - 1;
-                    var startCol = e.StartColumn - 1;
-                    var endCol = e.EndColumn - 1;
-
-                    if (startLine >= 0 && startLine < lines.Length)
-                    {
-                        if (startLine == endLine && startCol >= 0 && endCol <= lines[startLine].Length)
-                        {
-                            var line = lines[startLine];
-                            lines[startLine] = line.Substring(0, startCol) + e.NewText + line.Substring(endCol);
-                        }
-                    }
-                }
-
-                await _fileService.WriteFileAsync(filePath, string.Join("\n", lines));
+                var closed = new AvaloniaEdit.Document.TextDocument(await _fileService.ReadFileAsync(filePath));
+                VisualGameStudio.Editor.Formatting.LspTextEditApplier.Apply(closed, fileEdits);
+                await _fileService.WriteFileAsync(filePath, closed.Text);
             }
         }
     }
