@@ -2,9 +2,7 @@
 
 const path = require('path');
 const { Disposable, EventEmitter } = require('./event');
-// The SAME Uri class the document manager keys documents by. Using a different one would produce
-// uris that stringify differently, and the two ends would stop agreeing on a document's identity.
-const { Uri } = require('../document-manager');
+const Uri = require('../utils/uri');
 
 /**
  * Creates the vscode.workspace namespace API.
@@ -123,6 +121,18 @@ function createWorkspaceApi(rpc, documentManager) {
         if (typeof uri === 'string') return uri;
         if (typeof uri.toString === 'function') return uri.toString();
         return String(uri);
+    }
+
+    /**
+     * The forward-slashed path of a file within a workspace folder: '' for the folder itself, undefined when outside it.
+     */
+    function _pathInside(folder, file) {
+        const slashed = file.replace(/\\/g, '/');
+        const root = folder.uri.fsPath.replace(/\\/g, '/').replace(/\/$/, '');
+        const same = (a, b) => process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b;
+        if (!same(slashed.substring(0, root.length), root)) return undefined;
+        if (slashed.length === root.length) return '';
+        return slashed[root.length] === '/' ? slashed.substring(root.length + 1) : undefined;
     }
 
     const fs = {
@@ -269,14 +279,7 @@ function createWorkspaceApi(rpc, documentManager) {
 
         /** @returns {string|undefined} @deprecated */
         get rootPath() {
-            if (_workspaceFolders.length === 0) return undefined;
-            const f = _workspaceFolders[0];
-            const uri = _uriToString(f.uri);
-            // Strip file:/// prefix for a local path
-            if (uri.startsWith('file:///')) {
-                return decodeURIComponent(uri.substring(8));
-            }
-            return uri;
+            return _workspaceFolders.length > 0 ? _workspaceFolders[0].uri.fsPath : undefined;
         },
 
         /** @returns {undefined} */
@@ -292,17 +295,11 @@ function createWorkspaceApi(rpc, documentManager) {
          * @returns {object|undefined}
          */
         getWorkspaceFolder(uri) {
-            const uriStr = _uriToString(uri).replace(/\\/g, '/');
-            let best = undefined;
-            let bestLen = 0;
-            for (const folder of _workspaceFolders) {
-                const folderStr = _uriToString(folder.uri).replace(/\\/g, '/');
-                if (uriStr.startsWith(folderStr) && folderStr.length > bestLen) {
-                    best = folder;
-                    bestLen = folderStr.length;
-                }
-            }
-            return best;
+            if (!uri) return undefined;
+            const file = Uri.parse(uri).fsPath;
+            return _workspaceFolders
+                .filter((folder) => _pathInside(folder, file) !== undefined)
+                .sort((a, b) => b.uri.fsPath.length - a.uri.fsPath.length)[0];
         },
 
         /**
@@ -312,32 +309,21 @@ function createWorkspaceApi(rpc, documentManager) {
          * @returns {string}
          */
         asRelativePath(pathOrUri, includeWorkspaceFolder) {
-            const uriStr = _uriToString(pathOrUri).replace(/\\/g, '/');
-            let filePath = uriStr;
-            if (filePath.startsWith('file:///')) {
-                filePath = decodeURIComponent(filePath.substring(8));
-            }
+            // A path may already be relative; only a uri is converted.
+            const file = typeof pathOrUri === 'string' && !pathOrUri.startsWith('file:')
+                ? pathOrUri
+                : Uri.parse(pathOrUri).fsPath;
 
             for (const folder of _workspaceFolders) {
-                let folderPath = _uriToString(folder.uri).replace(/\\/g, '/');
-                if (folderPath.startsWith('file:///')) {
-                    folderPath = decodeURIComponent(folderPath.substring(8));
-                }
-                if (!folderPath.endsWith('/')) folderPath += '/';
-
-                const normFile = filePath.toLowerCase();
-                const normFolder = folderPath.toLowerCase();
-
-                if (normFile.startsWith(normFolder)) {
-                    const relative = filePath.substring(folderPath.length);
-                    if (includeWorkspaceFolder && _workspaceFolders.length > 1) {
-                        return folder.name + '/' + relative;
-                    }
-                    return relative;
+                const relative = _pathInside(folder, file);
+                if (relative) {
+                    return includeWorkspaceFolder && _workspaceFolders.length > 1
+                        ? folder.name + '/' + relative
+                        : relative;
                 }
             }
 
-            return filePath;
+            return file.replace(/\\/g, '/');
         },
 
         // -------------------------------------------------------------------
@@ -405,30 +391,10 @@ function createWorkspaceApi(rpc, documentManager) {
          * @returns {Promise<boolean>}
          */
         applyEdit(edit) {
-            // Serialize the WorkspaceEdit for transport
-            const serialized = {};
-            if (edit && typeof edit.entries === 'function') {
-                serialized.entries = edit.entries().map(([uri, edits]) => ({
-                    uri: _uriToString(uri),
-                    edits: edits.map(e => ({
-                        range: e.range,
-                        newText: e.newText,
-                    })),
-                }));
-            } else if (edit && edit._edits) {
-                // Internal representation
-                serialized.entries = [];
-                for (const [uriStr, edits] of edit._edits) {
-                    serialized.entries.push({
-                        uri: uriStr,
-                        edits: edits.map(e => ({
-                            range: e.range,
-                            newText: e.newText,
-                        })),
-                    });
-                }
+            if (!edit || typeof edit._toWire !== 'function') {
+                return Promise.reject(new TypeError('applyEdit: expected a vscode.WorkspaceEdit.'));
             }
-            return rpc.sendRequest('workspace/applyEdit', { edit: serialized });
+            return rpc.sendRequest('workspace/applyEdit', { edit: edit._toWire() });
         },
 
         // -------------------------------------------------------------------
@@ -532,8 +498,8 @@ function createWorkspaceApi(rpc, documentManager) {
         _setWorkspaceFolders(folders) {
             const old = _workspaceFolders;
             _workspaceFolders = (folders || []).map((f, i) => ({
-                uri: f.uri,
-                name: f.name || path.basename(_uriToString(f.uri)),
+                uri: Uri.parse(f.uri), // the IDE sends a string; extensions read .uri.fsPath
+                name: f.name || path.basename(Uri.parse(f.uri).fsPath),
                 index: i,
             }));
             _onDidChangeWorkspaceFolders.fire({

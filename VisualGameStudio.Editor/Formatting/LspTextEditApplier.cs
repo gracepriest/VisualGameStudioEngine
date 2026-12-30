@@ -24,27 +24,22 @@ public static class LspTextEditApplier
     /// <summary>
     /// Applies <paramref name="edits"/> to <paramref name="document"/>. Edits are applied
     /// bottom-to-top so earlier offsets stay valid; grouped into one undo unit.
-    /// Out-of-range or inverted edits are skipped rather than throwing.
+    /// A position past the end means the end, as in VS Code: "replace everything" is commonly sent as
+    /// (0,0)–(lineCount,0). Inverted edits are skipped.
     /// </summary>
     public static void Apply(TextDocument document, IReadOnlyList<TextEditInfo> edits)
     {
         if (document == null || edits == null || edits.Count == 0) return;
 
-        var ordered = edits
-            .OrderByDescending(e => e.StartLine)
-            .ThenByDescending(e => e.StartColumn)
-            .ToList();
+        // Every offset is read before anything changes: they all refer to the original text.
+        var ordered = Resolve(document, edits).Where(e => e.End >= e.Start).Reverse().ToList();
 
         document.BeginUpdate();
         try
         {
-            foreach (var edit in ordered)
+            foreach (var (start, end, text) in ordered)
             {
-                if (!TryGetOffset(document, edit.StartLine, edit.StartColumn, out var start)) continue;
-                if (!TryGetOffset(document, edit.EndLine, edit.EndColumn, out var end)) continue;
-                if (end < start) continue;
-
-                document.Replace(start, end - start, edit.NewText ?? string.Empty);
+                document.Replace(start, end - start, text);
             }
         }
         finally
@@ -53,18 +48,45 @@ public static class LspTextEditApplier
         }
     }
 
-    /// <summary>
-    /// Converts a 1-based (line, column) position to a document offset, clamping the column
-    /// into the line so a server that reports a column past the line end can't throw.
-    /// </summary>
-    private static bool TryGetOffset(TextDocument document, int line1, int column1, out int offset)
+    /// <summary>False when edits overlap or run backwards: there is no right answer, so do not guess one.</summary>
+    public static bool CanApply(TextDocument document, IReadOnlyList<TextEditInfo> edits)
     {
-        offset = 0;
-        if (line1 < 1 || line1 > document.LineCount) return false;
+        var previousEnd = 0;
+        foreach (var (start, end, _) in Resolve(document, edits))
+        {
+            if (end < start || start < previousEnd) return false;
+            previousEnd = end;
+        }
 
-        var line = document.GetLineByNumber(line1);
-        var col = Math.Max(1, column1) - 1; // 0-based within the line
-        offset = Math.Min(line.Offset + col, line.EndOffset);
         return true;
+    }
+
+    /// <summary>
+    /// In document order. Edits at one position keep the order they were given in, and an insert there comes before a
+    /// replacement that starts there.
+    /// </summary>
+    private static IEnumerable<(int Start, int End, string Text)> Resolve(TextDocument document, IReadOnlyList<TextEditInfo> edits)
+    {
+        var newLine = document.LineCount > 1 ? TextUtilities.GetNewLineFromDocument(document, 1) : null;
+
+        return edits
+            .Select(e => (Start: OffsetOf(document, e.StartLine, e.StartColumn),
+                          End: OffsetOf(document, e.EndLine, e.EndColumn),
+                          Text: InTheDocumentsLineEndings(e.NewText ?? string.Empty, newLine)))
+            .OrderBy(e => e.Start)
+            .ThenBy(e => e.End); // stable, so equal positions keep their order
+    }
+
+    /// <summary>A server or extension writes "\n"; a CRLF file must not end up with both.</summary>
+    private static string InTheDocumentsLineEndings(string text, string? newLine) =>
+        newLine == null ? text : text.Replace("\r\n", "\n").Replace("\n", newLine);
+
+    /// <summary>Converts a 1-based (line, column) position to an offset, clamped into the line and the document.</summary>
+    private static int OffsetOf(TextDocument document, int line1, int column1)
+    {
+        if (line1 > document.LineCount) return document.TextLength;
+
+        var line = document.GetLineByNumber(Math.Max(1, line1));
+        return line.Offset + Math.Min(Math.Max(1, column1) - 1, line.Length);
     }
 }

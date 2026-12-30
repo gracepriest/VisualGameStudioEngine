@@ -85,7 +85,7 @@ public class VsixInstaller : IDisposable
             throw new InvalidOperationException(
                 $"Extension {publisher}.{name}" +
                 (version != null ? $" version {version}" : "") +
-                " not found on Open VSX Registry.");
+                $" is not on Open VSX, or has no build for this computer ({OpenVsxExtensionDetail.CurrentPlatform}).");
         }
 
         // Download to temp file
@@ -153,6 +153,16 @@ public class VsixInstaller : IDisposable
                 throw new InvalidOperationException("Invalid package.json: missing required 'version' field.");
             }
 
+            // ⛔ These three name the folder to install into, and the old one there is deleted: a version with a path in it
+            // would replace a folder of the user's.
+            foreach (var part in new[] { manifest.Publisher, manifest.Name, manifest.Version })
+            {
+                if (!part.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '+' or '~' or '-'))
+                {
+                    throw new InvalidOperationException($"Invalid package.json: '{part}' cannot be used in an extension's name or version.");
+                }
+            }
+
             // Validate engine compatibility (loose check — accept if vscode engine is specified)
             ValidateCompatibility(manifest);
 
@@ -160,21 +170,40 @@ public class VsixInstaller : IDisposable
             var installDirName = $"{extensionId}-{manifest.Version}";
             var installDir = Path.Combine(_extensionsDir, installDirName);
 
-            // Remove existing version if present
-            if (Directory.Exists(installDir))
-            {
-                Directory.Delete(installDir, true);
-            }
-
-            // Also remove any older versions of the same extension
-            RemoveOldVersions(extensionId, installDirName);
-
-            // Determine the source directory containing extension files.
             // In a VSIX, the extension content is typically under an "extension/" subdirectory.
             var extensionContentDir = Path.GetDirectoryName(packageJsonPath)!;
 
-            // Copy extension content to install directory
-            CopyDirectory(extensionContentDir, installDir);
+            // Everything that can fail halfway (disk full, a virus scanner, a cancel) happens beside the working
+            // version, which is only swapped out by two renames.
+            var staging = NewStagingFolder();
+            var holdsTheOnlyCopy = false;
+            try
+            {
+                var incoming = Path.Combine(staging, "new");
+                CopyDirectory(extensionContentDir, incoming);
+                ct.ThrowIfCancellationRequested();
+
+                var replaced = Path.Combine(staging, "old");
+                var replacing = Directory.Exists(installDir);
+                if (replacing) MoveDirectory(installDir, replaced);
+                try
+                {
+                    MoveDirectory(incoming, installDir);
+                }
+                catch when (replacing)
+                {
+                    holdsTheOnlyCopy = true;
+                    MoveDirectory(replaced, installDir);
+                    holdsTheOnlyCopy = false;
+                    throw;
+                }
+            }
+            finally
+            {
+                if (!holdsTheOnlyCopy) TryDelete(staging);
+            }
+
+            RemoveOtherVersions(extensionId, installDir);
 
             // Build extension info
             var info = new ExtensionInfo
@@ -197,7 +226,7 @@ public class VsixInstaller : IDisposable
             // Update state
             lock (_stateLock)
             {
-                _state.Extensions.RemoveAll(e => e.Id == extensionId);
+                _state.Extensions.RemoveAll(e => e.Id.Equals(extensionId, StringComparison.OrdinalIgnoreCase));
                 _state.Extensions.Add(info);
                 SaveState();
             }
@@ -268,136 +297,98 @@ public class VsixInstaller : IDisposable
     }
 
     /// <summary>
-    /// Uninstalls an extension by its ID (publisher.name).
-    /// Removes the extension directory and state entry.
+    /// Removes every installed version of an extension, and its state entry. Each folder leaves in one rename, so a file
+    /// still in use fails the uninstall with the extension whole rather than half deleted.
     /// </summary>
     /// <param name="extensionId">Extension ID in publisher.name format.</param>
     public void UninstallExtension(string extensionId)
     {
-        ExtensionInfo? removedInfo = null;
+        ExtensionInfo? removed;
 
         lock (_stateLock)
         {
-            var entry = _state.Extensions.FirstOrDefault(e =>
-                e.Id.Equals(extensionId, StringComparison.OrdinalIgnoreCase));
-
-            if (entry == null)
+            var staging = NewStagingFolder();
+            var moved = new List<(string From, string To)>();
+            try
             {
-                throw new InvalidOperationException($"Extension '{extensionId}' is not installed.");
+                foreach (var folder in FoldersOf(extensionId).ToList())
+                {
+                    var to = Path.Combine(staging, moved.Count.ToString());
+                    MoveDirectory(folder, to);
+                    moved.Add((folder, to));
+                }
+            }
+            catch
+            {
+                // Another version is in use. If one of these cannot go back, staging stays: it holds the only copy.
+                foreach (var (from, to) in moved) MoveDirectory(to, from);
+                TryDelete(staging);
+                throw;
             }
 
-            removedInfo = entry;
+            TryDelete(staging);
 
-            // Remove files
-            if (!string.IsNullOrEmpty(entry.InstallPath) && Directory.Exists(entry.InstallPath))
+            removed = _state.Extensions.FirstOrDefault(e => e.Id.Equals(extensionId, StringComparison.OrdinalIgnoreCase));
+            if (removed != null)
             {
-                Directory.Delete(entry.InstallPath, true);
+                _state.Extensions.Remove(removed);
+                SaveState();
             }
-
-            _state.Extensions.Remove(entry);
-            SaveState();
         }
 
-        if (removedInfo != null)
+        if (removed != null)
         {
-            ExtensionUninstalled?.Invoke(this, new VsixInstallerEventArgs(removedInfo, VsixInstallerAction.Uninstalled));
+            ExtensionUninstalled?.Invoke(this, new VsixInstallerEventArgs(removed, VsixInstallerAction.Uninstalled));
         }
     }
 
-    /// <summary>
-    /// Updates an installed extension to the latest version from Open VSX.
-    /// </summary>
-    /// <param name="extensionId">Extension ID in publisher.name format.</param>
-    /// <param name="ct">Cancellation token.</param>
-    /// <returns>Updated extension info, or null if no update was available.</returns>
-    public async Task<ExtensionInfo?> UpdateExtensionAsync(string extensionId, CancellationToken ct = default)
+    /// <summary>The version on Open VSX that is newer than <paramref name="installedVersion"/> and runs on this
+    /// computer, with its download; null when there is none. Throws when the registry cannot be asked.</summary>
+    public async Task<(string Version, string DownloadUrl)?> FindUpdateAsync(
+        string extensionId, string installedVersion, CancellationToken ct = default)
     {
-        ExtensionInfo? current;
-        lock (_stateLock)
-        {
-            current = _state.Extensions.FirstOrDefault(e =>
-                e.Id.Equals(extensionId, StringComparison.OrdinalIgnoreCase));
-        }
-
-        if (current == null)
-        {
-            throw new InvalidOperationException($"Extension '{extensionId}' is not installed.");
-        }
-
-        // Parse publisher and name from ID
-        var parts = extensionId.Split('.', 2);
-        if (parts.Length != 2)
-        {
-            throw new InvalidOperationException($"Invalid extension ID format: '{extensionId}'. Expected 'publisher.name'.");
-        }
-
-        var publisher = parts[0];
-        var name = parts[1];
-
-        // Check latest version on Open VSX
-        var detail = await _vsxClient.GetExtensionAsync(publisher, name, ct);
-        if (detail == null)
-        {
-            return null; // Extension not found on registry
-        }
-
-        // Compare versions
-        if (string.Equals(detail.Version, current.Version, StringComparison.OrdinalIgnoreCase))
-        {
-            return null; // Already up to date
-        }
-
-        // Download and install the new version
-        var updated = await DownloadAndInstallAsync(publisher, name, detail.Version, ct);
-        updated.UpdatedAt = DateTime.UtcNow;
-
-        // Preserve enabled state from previous installation
-        updated.Enabled = current.Enabled;
-
-        lock (_stateLock)
-        {
-            var idx = _state.Extensions.FindIndex(e =>
-                e.Id.Equals(extensionId, StringComparison.OrdinalIgnoreCase));
-            if (idx >= 0)
-            {
-                _state.Extensions[idx] = updated;
-            }
-            SaveState();
-        }
-
-        ExtensionInstalled?.Invoke(this, new VsixInstallerEventArgs(updated, VsixInstallerAction.Updated));
-        return updated;
-    }
-
-    /// <summary>
-    /// Checks if a newer version is available for an installed extension.
-    /// </summary>
-    /// <param name="extensionId">Extension ID.</param>
-    /// <param name="ct">Cancellation token.</param>
-    /// <returns>The latest version string if an update is available, or null if up to date.</returns>
-    public async Task<string?> CheckForUpdateAsync(string extensionId, CancellationToken ct = default)
-    {
-        ExtensionInfo? current;
-        lock (_stateLock)
-        {
-            current = _state.Extensions.FirstOrDefault(e =>
-                e.Id.Equals(extensionId, StringComparison.OrdinalIgnoreCase));
-        }
-
-        if (current == null) return null;
-
         var parts = extensionId.Split('.', 2);
         if (parts.Length != 2) return null;
 
         var detail = await _vsxClient.GetExtensionAsync(parts[0], parts[1], ct);
-        if (detail == null) return null;
+        if (detail == null || !IsNewer(detail.Version, installedVersion)) return null;
 
-        if (!string.Equals(detail.Version, current.Version, StringComparison.OrdinalIgnoreCase))
+        return detail.DownloadUrlFor(OpenVsxExtensionDetail.CurrentPlatform) is { } url ? (detail.Version, url) : null;
+    }
+
+    /// <summary>Whether <paramref name="candidate"/> is a later version than <paramref name="installed"/>, as semantic
+    /// versions order them: 1.10.0 after 1.9.0, and 2.0.0 after 2.0.0-beta.</summary>
+    public static bool IsNewer(string candidate, string installed)
+    {
+        var (a, aPre) = Parse(candidate);
+        var (b, bPre) = Parse(installed);
+
+        for (var i = 0; i < Math.Max(a.Length, b.Length); i++)
         {
-            return detail.Version;
+            var byNumber = a.ElementAtOrDefault(i).CompareTo(b.ElementAtOrDefault(i));
+            if (byNumber != 0) return byNumber > 0;
         }
 
-        return null;
+        if (aPre.Length == 0 || bPre.Length == 0) return aPre.Length == 0 && bPre.Length > 0;
+
+        for (var i = 0; i < Math.Min(aPre.Length, bPre.Length); i++)
+        {
+            var aIsNumber = long.TryParse(aPre[i], out var x);
+            var bIsNumber = long.TryParse(bPre[i], out var y);
+            var order = aIsNumber && bIsNumber ? x.CompareTo(y)
+                : aIsNumber != bIsNumber ? (aIsNumber ? -1 : 1)
+                : string.CompareOrdinal(aPre[i], bPre[i]);
+            if (order != 0) return order > 0;
+        }
+
+        return aPre.Length > bPre.Length;
+
+        static (long[] Numbers, string[] PreRelease) Parse(string version)
+        {
+            var parts = version.Split('+')[0].Split('-', 2);
+            return (parts[0].Split('.').Select(p => long.TryParse(p, out var n) ? n : 0).ToArray(),
+                parts.Length > 1 ? parts[1].Split('.') : Array.Empty<string>());
+        }
     }
 
     /// <summary>
@@ -490,24 +481,77 @@ public class VsixInstaller : IDisposable
                (manifest.Contributes.IconThemes?.Count > 0);
     }
 
-    private void RemoveOldVersions(string extensionId, string currentDirName)
+    /// <summary>Deletes every version of an extension but the one in <paramref name="installDir"/>, as far as they are
+    /// not in use.</summary>
+    public void RemoveOtherVersions(string extensionId, string installDir)
+    {
+        foreach (var other in FoldersOf(extensionId).Where(d => !IsSamePath(d, installDir)).ToList())
+        {
+            TryDelete(other);
+        }
+    }
+
+    /// <summary>
+    /// The folders holding any version of an extension. ⛔ By the id in each manifest, not by the folder's name:
+    /// "acme.foo-" is also how the folder of "acme.foo-bar" begins.
+    /// </summary>
+    private IEnumerable<string> FoldersOf(string extensionId)
+    {
+        foreach (var dir in Directory.GetDirectories(_extensionsDir))
+        {
+            if (FindPackageJson(dir) is not { } manifestPath) continue;
+
+            VsixPackageManifest? manifest;
+            try
+            {
+                manifest = JsonSerializer.Deserialize<VsixPackageManifest>(File.ReadAllText(manifestPath), JsonOptions);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            {
+                continue; // unreadable, so not known to be this extension
+            }
+
+            if (extensionId.Equals($"{manifest?.Publisher}.{manifest?.Name}", StringComparison.OrdinalIgnoreCase))
+            {
+                yield return dir;
+            }
+        }
+    }
+
+    /// <summary>A folder on the extensions' own disk, so a move out of it is a rename. Discovery sees no manifest at its
+    /// top level and passes it by.</summary>
+    private string NewStagingFolder() =>
+        Directory.CreateDirectory(Path.Combine(_extensionsDir, $".staging-{Guid.NewGuid():N}")).FullName;
+
+    private static bool IsSamePath(string a, string b) =>
+        string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>A rename, tried again briefly: a virus scanner holds files for a moment after they are written.</summary>
+    private static void MoveDirectory(string from, string to)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                Directory.Move(from, to);
+                return;
+            }
+            catch (Exception ex) when (attempt < 5 && ex is IOException or UnauthorizedAccessException)
+            {
+                Thread.Sleep(100 * attempt);
+            }
+        }
+    }
+
+    private static void TryDelete(string folder)
     {
         try
         {
-            var prefix = extensionId + "-";
-            foreach (var dir in Directory.GetDirectories(_extensionsDir))
-            {
-                var dirName = Path.GetFileName(dir);
-                if (dirName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
-                    !dirName.Equals(currentDirName, StringComparison.OrdinalIgnoreCase))
-                {
-                    Directory.Delete(dir, true);
-                }
-            }
+            Directory.Delete(folder, true);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            System.Diagnostics.Debug.WriteLine($"Failed to remove old versions: {ex.Message}");
+            System.Diagnostics.Debug.WriteLine($"Could not delete '{folder}': {ex.Message}");
         }
     }
 

@@ -181,6 +181,12 @@ public interface IExtensionService : IDisposable
     event EventHandler<SaveAllRequestedEventArgs>? SaveAllRequested;
 
     /// <summary>
+    /// Raised when an extension calls <c>workspace.applyEdit()</c>. A subscriber must complete
+    /// <see cref="ApplyEditRequestedEventArgs.Completion"/>; with none, the extension is told nothing was changed.
+    /// </summary>
+    event EventHandler<ApplyEditRequestedEventArgs>? ApplyEditRequested;
+
+    /// <summary>
     /// Triggers activation for extensions matching a specific event.
     /// </summary>
     /// <param name="activationEvent">The activation event (e.g., "onLanguage:python", "onCommand:myExt.run").</param>
@@ -215,10 +221,10 @@ public interface IExtensionService : IDisposable
     Task NotifyLanguageOpenedAsync(string languageId);
 
     /// <summary>
-    /// Notifies the extension system that a workspace was opened containing the given files,
-    /// triggering workspaceContains activation events.
+    /// Tells extensions which folders are open: <c>workspace.workspaceFolders</c>, where <c>findFiles</c> looks, and
+    /// what starts an extension waiting for <c>workspaceContains</c>. Empty when none is open.
     /// </summary>
-    Task NotifyWorkspaceOpenedAsync(string workspacePath);
+    Task SetWorkspaceFoldersAsync(IReadOnlyList<string> folders);
 
     /// <summary>
     /// Executes a contributed command by ID. Activates the owning extension if needed.
@@ -247,7 +253,7 @@ public interface IExtensionService : IDisposable
     event EventHandler<ExtensionTreeViewEventArgs>? TreeViewRefreshRequested;
 
     /// <summary>
-    /// Checks for updates for all installed extensions.
+    /// Checks Open VSX for newer versions of the installed extensions. Throws when none of them could be checked.
     /// </summary>
     Task<IReadOnlyList<ExtensionUpdate>> CheckForUpdatesAsync(CancellationToken cancellationToken = default);
 
@@ -1384,7 +1390,7 @@ public class ExtensionDiagnosticsEventArgs : EventArgs
 /// forever, but that backstop is not the contract.
 ///
 /// <para>With no subscriber at all the answer is <c>false</c>, never <c>true</c> — reporting a save
-/// that did not happen is the same lie <c>workspace/applyEdit</c> currently tells.</para>
+/// that did not happen would be a lie the extension acts on.</para>
 /// </remarks>
 public class SaveAllRequestedEventArgs : EventArgs
 {
@@ -1394,6 +1400,52 @@ public class SaveAllRequestedEventArgs : EventArgs
     /// <summary>Completed by the subscriber with whether the save actually happened.</summary>
     public TaskCompletionSource<bool> Completion { get; } =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
+}
+
+/// <summary>
+/// Carries a <c>workspace.applyEdit()</c> request. The same contract as <see cref="SaveAllRequestedEventArgs"/>:
+/// complete it on every path, with whether the edit was really made.
+/// </summary>
+public class ApplyEditRequestedEventArgs : EventArgs
+{
+    /// <summary>What to do, in order.</summary>
+    public IReadOnlyList<ExtensionEditOperation> Operations { get; init; } = Array.Empty<ExtensionEditOperation>();
+
+    /// <summary>Already completed when the host gave up waiting: the extension was told no, so do not start.</summary>
+    public TaskCompletionSource<bool> Completion { get; } =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
+}
+
+public enum ExtensionEditKind
+{
+    /// <summary>Change text in a file.</summary>
+    Text,
+    Create,
+    Delete,
+    Rename
+}
+
+/// <summary>One step of an extension's workspace edit.</summary>
+public class ExtensionEditOperation
+{
+    public ExtensionEditKind Kind { get; init; }
+
+    /// <summary>The local file, or the raw uri when it is not a <c>file:</c> one.</summary>
+    public string Path { get; init; } = "";
+
+    /// <summary>Where a rename moves it.</summary>
+    public string NewPath { get; init; } = "";
+
+    /// <summary>For <see cref="ExtensionEditKind.Text"/>. The ranges all refer to the text before any of them.</summary>
+    public List<TextEditInfo> Edits { get; init; } = new();
+
+    /// <summary>For <see cref="ExtensionEditKind.Create"/>.</summary>
+    public byte[] Contents { get; init; } = Array.Empty<byte>();
+
+    public bool Overwrite { get; init; }
+    public bool IgnoreIfExists { get; init; }
+    public bool IgnoreIfNotExists { get; init; }
+    public bool Recursive { get; init; }
 }
 
 /// <summary>

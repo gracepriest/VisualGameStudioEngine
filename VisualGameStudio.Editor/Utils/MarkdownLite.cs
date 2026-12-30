@@ -66,6 +66,32 @@ public static class MarkdownLite
         return blocks;
     }
 
+    // Inline code is matched first so that a tag shown in it, `<div>`, is left alone.
+    private static readonly Regex HtmlPattern = new(
+        @"(?<code>`[^`\n]+`)|<!--[\s\S]*?-->|(?<line></?(br|p|tr|li|div|h[1-6])(\s[^<>]*)?/?>)|</?[a-zA-Z][\w-]*(\s[^<>]*)?/?>",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex ImagePattern = new(@"!\[[^\]]*\](\([^)]*\)|\[[^\]]*\])", RegexOptions.Compiled);
+    private static readonly Regex LinkPattern = new(@"\[([^\]]*)\](\([^)]*\)|\[[^\]]*\])", RegexOptions.Compiled);
+    private static readonly Regex LineNoisePattern = new(
+        @"^[ \t]*\[[^\]]+\]:.*$|^#{1,6}[ \t]+|[ \t]+$", RegexOptions.Compiled | RegexOptions.Multiline);
+    private static readonly Regex BlankLinesPattern = new(@"\n{3,}", RegexOptions.Compiled);
+
+    /// <summary>A document such as a readme as text to read: no markers, pictures, badges or HTML, and links as their
+    /// words. Code blocks are kept as they are.</summary>
+    public static string ToPlainText(string? markdown)
+    {
+        var text = string.Join("\n\n", ParseBlocks(markdown).Select(b => b.IsCode ? b.Text : Prose(b.Text)));
+        return BlankLinesPattern.Replace(text, "\n\n").Trim();
+
+        static string Prose(string text)
+        {
+            text = HtmlPattern.Replace(text, m => m.Groups["code"].Success ? m.Value : m.Groups["line"].Success ? "\n" : "");
+            text = LinkPattern.Replace(ImagePattern.Replace(text, ""), "$1");
+            text = LineNoisePattern.Replace(text, "");
+            return System.Net.WebUtility.HtmlDecode(string.Concat(ParseInlines(text).Select(s => s.Text)));
+        }
+    }
+
     /// <summary>
     /// Extracts **bold** and `inline code` runs from a prose block. The
     /// returned segments concatenate to the original text minus the markers.

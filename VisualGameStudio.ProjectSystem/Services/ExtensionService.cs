@@ -38,13 +38,26 @@ public class ExtensionService : IExtensionService
     public static JsonSerializerOptions ManifestJsonOptions => JsonOptions;
 
     private readonly List<Extension> _extensions = new();
-    private readonly Dictionary<string, bool> _enabledState = new();
+    private readonly Dictionary<string, bool> _enabledState = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, List<string>> _extensionCommands = new();
+
+    // Extensions whose contributions are registered with the IDE, so none is registered twice or left behind.
+    private readonly HashSet<string> _loadedContributions = new(StringComparer.OrdinalIgnoreCase);
+    // The snippets each extension added, for taking them out again.
+    private readonly Dictionary<string, List<(string Language, string Name)>> _extensionSnippets = new(StringComparer.OrdinalIgnoreCase);
+    // Activations under way. The host starts while one is, and starts the other extensions that are due.
+    // ⛔ By the extension, not its id: an update has the same id, and must not take the old version's start for its own.
+    private readonly ConcurrentDictionary<Extension, Task<bool>> _activations = new();
+    private Task? _hostLaunch;
+    private readonly object _hostLaunchLock = new();
+    // The folders open in the IDE.
+    private IReadOnlyList<string> _workspaceFolders = Array.Empty<string>();
 
     // Activation event tracking: event string -> list of extension IDs
     private readonly Dictionary<string, List<string>> _activationEventIndex = new();
-    // Track which languages have already triggered activation
-    private readonly HashSet<string> _activatedLanguages = new();
+    // Activation events that have happened. An extension that arrives later (discovered, installed, enabled, or back
+    // after the host crashed) is due if one of its events is here.
+    private readonly HashSet<string> _firedEvents = new();
 
     // Contributed commands from package.json (commandId -> ContributedCommand)
     private readonly Dictionary<string, ContributedCommand> _contributedCommands = new();
@@ -157,6 +170,7 @@ public class ExtensionService : IExtensionService
     public event EventHandler<ExtensionContributionsLoadedEventArgs>? ContributionsLoaded;
     public event EventHandler<ExtensionDiagnosticsEventArgs>? ExtensionDiagnosticsReceived;
     public event EventHandler<SaveAllRequestedEventArgs>? SaveAllRequested;
+    public event EventHandler<ApplyEditRequestedEventArgs>? ApplyEditRequested;
     public event EventHandler<ExtensionTreeViewEventArgs>? TreeViewCreated;
     public event EventHandler<ExtensionTreeViewEventArgs>? TreeViewRefreshRequested;
     public event EventHandler<WebViewCreatedEventArgs>? WebViewCreated;
@@ -180,21 +194,11 @@ public class ExtensionService : IExtensionService
         //   extension's commands every time another extension is installed. Its lifecycle is the
         //   uninstall path, which removes by id.
         //
-        //   _activatedLanguages is bounded by the number of open languages rather than by passes,
-        //   so it is not a leak, and clearing it would re-fire onLanguage activation for languages
-        //   already open — a behaviour change, not a fix.
-        _extensions.Clear();
-        _activationEventIndex.Clear();
-        _contributedCommands.Clear();
-        _contributedKeybindings.Clear();
-        _contributedMenuItems.Clear();
+        //   _firedEvents is what has happened in the IDE, not what the manifests say. A discovered
+        //   extension is measured against it.
+        var found = new List<Extension>();
 
-        if (!Directory.Exists(_extensionsDir))
-        {
-            return _extensions;
-        }
-
-        foreach (var dir in Directory.GetDirectories(_extensionsDir))
+        foreach (var dir in Directory.Exists(_extensionsDir) ? Directory.GetDirectories(_extensionsDir) : Array.Empty<string>())
         {
             // Check for package.json at root level or in extension/ subdirectory
             var manifestPath = Path.Combine(dir, "package.json");
@@ -219,25 +223,21 @@ public class ExtensionService : IExtensionService
                     {
                         extension.InstallPath = actualDir;
 
-                        if (_enabledState.TryGetValue(extension.Id, out var enabled))
+                        // Two directories can carry the same publisher.name: an update that could
+                        // not delete the old version (a file in use) leaves both. The newer one is
+                        // the extension; listing both would register every contribution twice.
+                        var twin = found.FirstOrDefault(e => IsId(e, extension.Id));
+                        if (twin != null)
                         {
-                            extension.IsEnabled = enabled;
-                            extension.Status = enabled ? ExtensionStatus.Installed : ExtensionStatus.Disabled;
-                        }
-                        // Two directories can carry the same publisher.name — an interrupted
-                        // version upgrade leaves both, and the uninstall path's cleanup is a
-                        // silent catch, so a stale copy surviving is expected rather than rare.
-                        // Without this guard the extension is listed twice and every contribution
-                        // it makes is registered twice.
-                        if (_extensions.Any(e => e.Id == extension.Id))
-                        {
+                            var ignored = VsixInstaller.IsNewer(extension.Version, twin.Version) ? twin : extension;
                             _outputService.WriteLine(
-                                $"[Extensions] Ignoring duplicate of {extension.Id} at {actualDir}.",
+                                $"[Extensions] Ignoring duplicate of {extension.Id} at {ignored.InstallPath}.",
                                 OutputCategory.General);
-                            continue;
+                            if (ignored == extension) continue;
+                            found.Remove(twin);
                         }
 
-                        _extensions.Add(extension);
+                        found.Add(extension);
                     }
                 }
                 catch (Exception ex)
@@ -247,8 +247,47 @@ public class ExtensionService : IExtensionService
             }
         }
 
+        _extensions.Clear();
+        _activationEventIndex.Clear();
+        _contributedCommands.Clear();
+        _contributedKeybindings.Clear();
+        _contributedMenuItems.Clear();
+        found.ForEach(AddToCatalog);
+
         _outputService.WriteLine($"[Extensions] Discovered {_extensions.Count} extension(s).", OutputCategory.General);
         return _extensions;
+    }
+
+    private static bool IsId(Extension extension, string id) => extension.Id.Equals(id, StringComparison.OrdinalIgnoreCase);
+
+    private Extension? Find(string extensionId) => _extensions.FirstOrDefault(e => IsId(e, extensionId));
+
+    private static bool HasCode(Extension extension) => !string.IsNullOrEmpty(extension.Manifest?.Main);
+
+    /// <summary>Lists an extension, enabled or disabled as the user left it, with what its manifest offers.</summary>
+    private void AddToCatalog(Extension extension)
+    {
+        extension.IsEnabled = _enabledState.GetValueOrDefault(extension.Id, true);
+        extension.Status = extension.IsEnabled ? ExtensionStatus.Installed : ExtensionStatus.Disabled;
+        _extensions.Add(extension);
+
+        IndexActivationEvents(extension);
+        ParseContributedCommands(extension);
+        ParseContributedKeybindings(extension);
+        ParseContributedMenus(extension);
+    }
+
+    private void RemoveFromCatalog(Extension extension)
+    {
+        _extensions.Remove(extension);
+        _extensionCommands.Remove(extension.Id);
+        foreach (var ids in _activationEventIndex.Values) ids.Remove(extension.Id);
+        foreach (var id in _contributedCommands.Values.Where(c => c.ExtensionId == extension.Id).Select(c => c.CommandId).ToList())
+        {
+            _contributedCommands.Remove(id);
+        }
+        _contributedKeybindings.RemoveAll(k => k.ExtensionId == extension.Id);
+        foreach (var items in _contributedMenuItems.Values) items.RemoveAll(m => m.ExtensionId == extension.Id);
     }
 
     #endregion
@@ -257,8 +296,34 @@ public class ExtensionService : IExtensionService
 
     public async Task StartExtensionHostAsync(CancellationToken cancellationToken = default)
     {
-        if (_extensionHost?.IsRunning == true) return;
+        Task launch;
+        var mine = false;
+        lock (_hostLaunchLock)
+        {
+            if (_hostLaunch == null)
+            {
+                if (_extensionHost?.IsRunning == true) return;
+                _hostLaunch = Task.Run(() => LaunchHostAsync(cancellationToken));
+                mine = true;
+            }
+            launch = _hostLaunch;
+        }
 
+        try
+        {
+            await launch;
+        }
+        finally
+        {
+            if (mine) lock (_hostLaunchLock) _hostLaunch = null;
+        }
+
+        // Not waited for: the extension that asked for the host has its own start to get on with.
+        if (mine && _extensionHost?.IsRunning == true) _ = ActivateDueExtensionsAsync();
+    }
+
+    private async Task LaunchHostAsync(CancellationToken cancellationToken)
+    {
         // Find the extension host script
         var scriptPath = FindExtensionHostScript();
         if (scriptPath == null)
@@ -267,6 +332,7 @@ public class ExtensionService : IExtensionService
             return;
         }
 
+        _extensionHost?.Dispose(); // one that crashed
         _extensionHost = new ExtensionHost(_outputService, scriptPath);
         _extensionHost.StateChanged += (s, running) => ExtensionHostStateChanged?.Invoke(this, running);
         _extensionHost.MessageReceived += (s, args) => ExtensionMessageReceived?.Invoke(this, args);
@@ -278,6 +344,11 @@ public class ExtensionService : IExtensionService
         // never set and the host's own 30s backstop reports "not saved" — which is the truth. This
         // service must not complete it itself with true just to make the call return.
         _extensionHost.SaveAllRequested += (s, e) => SaveAllRequested?.Invoke(this, e);
+        _extensionHost.ApplyEditRequested += (s, e) =>
+        {
+            if (ApplyEditRequested is { } handler) handler(this, e);
+            else e.Completion.TrySetResult(false);
+        };
         _extensionHost.TreeViewCreated += (s, e) => TreeViewCreated?.Invoke(this, new ExtensionTreeViewEventArgs
         {
             ExtensionId = e.ExtensionId,
@@ -311,13 +382,8 @@ public class ExtensionService : IExtensionService
             }
         };
 
+        await _extensionHost.SetWorkspaceFoldersAsync(_workspaceFolders);
         await _extensionHost.StartAsync(cancellationToken);
-
-        if (_extensionHost.IsRunning)
-        {
-            // Auto-activate extensions with '*' activation event
-            await ActivateStartupExtensionsAsync(cancellationToken);
-        }
     }
 
     public async Task StopExtensionHostAsync()
@@ -325,11 +391,15 @@ public class ExtensionService : IExtensionService
         if (_extensionHost == null) return;
 
         // Deactivate all active extensions
-        foreach (var ext in _extensions.Where(e => e.IsActive).ToList())
+        foreach (var ext in _extensions.Where(e => e.IsActive && HasCode(e)).ToList())
         {
             ext.IsActive = false;
             ext.Status = ExtensionStatus.Installed;
         }
+
+        // What was still starting ends with the host.
+        foreach (var starting in _activations.Keys) starting.Status = ExtensionStatus.Installed;
+        _activations.Clear();
 
         await _extensionHost.StopAsync();
         _extensionHost.Dispose();
@@ -365,7 +435,8 @@ public class ExtensionService : IExtensionService
             // ACQUISITION — extract, validate the manifest, copy into place, record. Delegated so
             // that the extraction guard, the layout flattening and the manifest rules exist once
             // rather than once per caller. This method used to carry its own copy of all three.
-            var info = await _vsixInstaller.InstallVsixAsync(packagePath, cancellationToken);
+            // Off the UI thread: unpacking a large extension takes seconds.
+            var info = await Task.Run(() => _vsixInstaller.InstallVsixAsync(packagePath, cancellationToken));
 
             // RUNTIME — everything the installer deliberately does not do.
             return await RegisterInstalledExtensionAsync(info.InstallPath);
@@ -385,7 +456,7 @@ public class ExtensionService : IExtensionService
             // User-Agent, and inherited HttpClient's 100-second default — which silently truncates
             // a large extension on a slow link into a "corrupt zip". The installer's leg streams
             // through FileDownloader with a ten-minute deadline.
-            var info = await _vsixInstaller.InstallFromUrlAsync(url, cancellationToken);
+            var info = await Task.Run(() => _vsixInstaller.InstallFromUrlAsync(url, cancellationToken));
 
             return await RegisterInstalledExtensionAsync(info.InstallPath);
         }
@@ -415,81 +486,89 @@ public class ExtensionService : IExtensionService
         // until the next discovery — and uninstall reads it.
         ext.InstallPath = installDir;
 
-        _extensions.RemoveAll(e => e.Id == ext.Id);
-        _extensions.Add(ext);
-        ExtensionInstalled?.Invoke(this, new ExtensionEventArgs(ext));
-        SaveState();
+        // An update: the version being replaced stops, and gives its commands and keys back, first.
+        if (Find(ext.Id) is { } previous)
+        {
+            await TakeDownAsync(previous);
+            RemoveFromCatalog(previous);
+            // Files the old version was using while the new one was copied in can go now.
+            await Task.Run(() => _vsixInstaller.RemoveOtherVersions(ext.Id, installDir));
+        }
 
+        AddToCatalog(ext);
+        SaveState();
         _outputService.WriteLine($"[Extensions] Installed: {ext.Name} ({ext.Id} v{ext.Version})", OutputCategory.General);
 
-        // Activate static contributions immediately
-        await LoadContributionsAsync(ext);
+        if (ext.IsEnabled) await BringUpAsync(ext);
+        ExtensionInstalled?.Invoke(this, new ExtensionEventArgs(ext));
 
-        // Mark pure static extensions as active
-        if (string.IsNullOrEmpty(ext.Manifest?.Main))
-        {
-            ext.IsActive = true;
-            ext.Status = ExtensionStatus.Active;
-        }
-
-        // If the host is running and extension has '*' activation, activate JS too
-        if (_extensionHost?.IsRunning == true && ext.ActivationEvents.Contains("*"))
-        {
-            await ActivateAsync(ext.Id);
-        }
-
-        return new ExtensionInstallResult
-        {
-            Success = true,
-            Extension = ext,
-            RequiresRestart = ext.Manifest?.Main != null && _extensionHost?.IsRunning != true
-        };
+        return new ExtensionInstallResult { Success = true, Extension = ext };
     }
 
-    public Task<bool> UninstallAsync(string extensionId)
+    public async Task<bool> UninstallAsync(string extensionId)
     {
-        var extension = _extensions.FirstOrDefault(e => e.Id == extensionId);
-        if (extension == null)
-        {
-            return Task.FromResult(false);
-        }
+        if (Find(extensionId) is not { IsBuiltIn: false } extension) return false;
 
-        if (extension.IsBuiltIn)
-        {
-            return Task.FromResult(false);
-        }
+        await TakeDownAsync(extension);
 
         try
         {
-            // Deactivate first if active
-            if (extension.IsActive)
-            {
-                UnloadContributions(extension);
-                if (_extensionHost?.IsRunning == true)
-                {
-                    _ = _extensionHost.DeactivateExtensionAsync(extensionId);
-                }
-            }
-
-            if (Directory.Exists(extension.InstallPath))
-            {
-                Directory.Delete(extension.InstallPath, true);
-            }
-
-            _extensions.Remove(extension);
-            _enabledState.Remove(extensionId);
-            _extensionCommands.Remove(extensionId);
-            SaveState();
-
-            _outputService.WriteLine($"[Extensions] Uninstalled: {extension.Name} ({extensionId})", OutputCategory.General);
-            ExtensionUninstalled?.Invoke(this, new ExtensionEventArgs(extension));
-            return Task.FromResult(true);
+            await Task.Run(() => _vsixInstaller.UninstallExtension(extension.Id));
         }
         catch (Exception ex)
         {
-            _outputService.WriteError($"[Extensions] Uninstall failed: {ex.Message}", OutputCategory.General);
-            return Task.FromResult(false);
+            _outputService.WriteError($"[Extensions] Could not uninstall {extension.Id}: {ex.Message}", OutputCategory.General);
+            if (extension.IsEnabled) await BringUpAsync(extension);
+            return false;
         }
+
+        RemoveFromCatalog(extension);
+        _enabledState.Remove(extension.Id);
+        SaveState();
+
+        _outputService.WriteLine($"[Extensions] Uninstalled: {extension.Name} ({extension.Id})", OutputCategory.General);
+        ExtensionUninstalled?.Invoke(this, new ExtensionEventArgs(extension));
+        return true;
+    }
+
+    /// <summary>Makes an enabled extension live: what it contributes, and its code if an event it waits for has
+    /// already happened.</summary>
+    private async Task BringUpAsync(Extension extension)
+    {
+        await LoadContributionsAsync(extension);
+
+        if (!HasCode(extension))
+        {
+            extension.IsActive = true;
+            extension.Status = ExtensionStatus.Active;
+        }
+        else if (await IsDueAsync(extension))
+        {
+            // An extension may wait for the user in activate(), to answer a question say. It goes on starting; whoever
+            // installed or enabled it need not wait for that.
+            await Task.WhenAny(ActivateAsync(extension.Id), Task.Delay(TimeSpan.FromSeconds(10)));
+        }
+    }
+
+    /// <summary>Stops an extension's code and takes back everything it contributed.</summary>
+    private async Task TakeDownAsync(Extension extension)
+    {
+        if (_activations.TryGetValue(extension, out var starting))
+        {
+            await Task.WhenAny(starting, Task.Delay(TimeSpan.FromSeconds(5)));
+            _activations.TryRemove(extension, out _); // from here on that start counts for nothing, whenever it ends
+        }
+
+        if (HasCode(extension) && _extensionHost?.IsRunning == true)
+        {
+            // An extension's own deactivate() runs here, and may never answer.
+            using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            await _extensionHost.DeactivateExtensionAsync(extension.Id, patience.Token);
+        }
+
+        UnloadContributions(extension);
+        extension.IsActive = false;
+        extension.Status = ExtensionStatus.Installed;
     }
 
     #endregion
@@ -498,50 +577,33 @@ public class ExtensionService : IExtensionService
 
     public async Task<bool> EnableAsync(string extensionId)
     {
-        var extension = _extensions.FirstOrDefault(e => e.Id == extensionId);
-        if (extension == null)
-        {
-            return false;
-        }
+        if (Find(extensionId) is not { } extension) return false;
+        if (extension.IsEnabled) return true;
 
         extension.IsEnabled = true;
         extension.Status = ExtensionStatus.Installed;
-        _enabledState[extensionId] = true;
+        _enabledState[extension.Id] = true;
         SaveState();
 
-        // Re-activate static contributions
-        await LoadContributionsAsync(extension);
+        await BringUpAsync(extension);
 
         ExtensionEnabled?.Invoke(this, new ExtensionEventArgs(extension));
         return true;
     }
 
-    public Task<bool> DisableAsync(string extensionId)
+    public async Task<bool> DisableAsync(string extensionId)
     {
-        var extension = _extensions.FirstOrDefault(e => e.Id == extensionId);
-        if (extension == null)
-        {
-            return Task.FromResult(false);
-        }
+        if (Find(extensionId) is not { } extension) return false;
 
-        // Deactivate if currently active
-        if (extension.IsActive)
-        {
-            UnloadContributions(extension);
-            if (_extensionHost?.IsRunning == true)
-            {
-                _ = _extensionHost.DeactivateExtensionAsync(extensionId);
-            }
-        }
-
-        extension.IsEnabled = false;
-        extension.IsActive = false;
-        extension.Status = ExtensionStatus.Disabled;
-        _enabledState[extensionId] = false;
+        extension.IsEnabled = false; // first, so nothing starts it again while it stops
+        _enabledState[extension.Id] = false;
         SaveState();
 
+        await TakeDownAsync(extension);
+        extension.Status = ExtensionStatus.Disabled;
+
         ExtensionDisabled?.Invoke(this, new ExtensionEventArgs(extension));
-        return Task.FromResult(true);
+        return true;
     }
 
     #endregion
@@ -550,27 +612,44 @@ public class ExtensionService : IExtensionService
 
     public Extension? GetExtension(string extensionId)
     {
-        return _extensions.FirstOrDefault(e => e.Id == extensionId);
+        return Find(extensionId);
     }
 
     public ExtensionManifest? GetExtensionManifest(string extensionId)
     {
-        return _extensions.FirstOrDefault(e => e.Id == extensionId)?.Manifest;
+        return Find(extensionId)?.Manifest;
     }
 
     public async Task<bool> ActivateAsync(string extensionId)
     {
-        var extension = _extensions.FirstOrDefault(e => e.Id == extensionId);
-        if (extension == null || !extension.IsEnabled)
+        if (Find(extensionId) is not { IsEnabled: true } extension) return false;
+        if (extension.IsActive) return true;
+
+        // Two events can want the same extension at once; its activate() must run once.
+        var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!_activations.TryAdd(extension, done.Task))
         {
-            return false;
+            return _activations.TryGetValue(extension, out var running) ? await running : extension.IsActive;
         }
 
-        if (extension.IsActive)
+        var started = false;
+        try
         {
-            return true;
+            return started = await ActivateCoreAsync(extension,
+                () => _activations.TryGetValue(extension, out var current) && current == done.Task);
         }
+        finally
+        {
+            _activations.TryRemove(new KeyValuePair<Extension, Task<bool>>(extension, done.Task));
+            done.TrySetResult(started);
+        }
+    }
 
+    /// <param name="wanted">False once the extension was stopped while it was starting. Its state is then somebody
+    /// else's, and is not touched.</param>
+    private async Task<bool> ActivateCoreAsync(Extension extension, Func<bool> wanted)
+    {
+        var extensionId = extension.Id;
         extension.Status = ExtensionStatus.Activating;
 
         // Load declarative contributions (grammars, themes, snippets, etc.) regardless of host
@@ -600,6 +679,8 @@ public class ExtensionService : IExtensionService
                 }
             }
 
+            if (!wanted()) return false;
+
             if (_extensionHost?.IsRunning != true)
             {
                 // Static contributions are already loaded, just mark as active for static-only
@@ -615,12 +696,15 @@ public class ExtensionService : IExtensionService
                 extension.InstallPath,
                 extension.Manifest.Main);
 
+            if (!wanted()) return false;
+
             if (!success)
             {
-                // Still keep static contributions loaded
+                // Its static contributions stay loaded, so it counts as active and is not tried again on every event.
                 extension.IsActive = true;
-                extension.Status = ExtensionStatus.Active;
+                extension.Status = ExtensionStatus.Error;
                 _outputService.WriteError($"[Extensions] JS activation failed for {extensionId}, static contributions still active.", OutputCategory.General);
+                return false;
             }
         }
 
@@ -633,25 +717,10 @@ public class ExtensionService : IExtensionService
 
     public async Task<bool> DeactivateAsync(string extensionId)
     {
-        var extension = _extensions.FirstOrDefault(e => e.Id == extensionId);
-        if (extension == null || !extension.IsActive)
-        {
-            return false;
-        }
+        if (Find(extensionId) is not { IsActive: true } extension) return false;
 
         extension.Status = ExtensionStatus.Deactivating;
-
-        // Deactivate in extension host if it has a JS entry
-        if (!string.IsNullOrEmpty(extension.Manifest?.Main) && _extensionHost?.IsRunning == true)
-        {
-            await _extensionHost.DeactivateExtensionAsync(extensionId);
-        }
-
-        // Unload declarative contributions
-        UnloadContributions(extension);
-
-        extension.IsActive = false;
-        extension.Status = ExtensionStatus.Installed;
+        await TakeDownAsync(extension);
         ExtensionDeactivated?.Invoke(this, new ExtensionEventArgs(extension));
         _outputService.WriteLine($"[Extensions] Deactivated: {extension.Name} ({extensionId})", OutputCategory.General);
         return true;
@@ -761,7 +830,12 @@ public class ExtensionService : IExtensionService
 
         try
         {
-            return new Uri(uriOrPath).LocalPath;
+            var path = new Uri(uriOrPath).LocalPath;
+
+            // .NET does not see a drive in "c%3A" and answers "/c:/a.js".
+            return path.Length >= 3 && path[0] == '/' && char.IsAsciiLetter(path[1]) && path[2] == ':'
+                ? path[1..].Replace('/', '\\')
+                : path;
         }
         catch (UriFormatException)
         {
@@ -920,15 +994,13 @@ public class ExtensionService : IExtensionService
 
     public async Task TriggerActivationEventAsync(string activationEvent)
     {
+        _firedEvents.Add(activationEvent);
+
         // Find extensions that should be activated by this event
-        foreach (var ext in _extensions.Where(e => e.IsEnabled && !e.IsActive))
-        {
-            if (ext.ActivationEvents.Contains(activationEvent) ||
-                ext.ActivationEvents.Contains("*"))
-            {
-                await ActivateAsync(ext.Id);
-            }
-        }
+        await StartTogetherAsync(_extensions
+            .Where(e => e.IsEnabled && !e.IsActive &&
+                        (e.ActivationEvents.Contains(activationEvent) || e.ActivationEvents.Contains("*")))
+            .ToList());
 
         // Also forward to the extension host for extensions that are already active
         // but may need to respond to the event
@@ -987,6 +1059,9 @@ public class ExtensionService : IExtensionService
             try
             {
                 await TriggerActivationEventAsync("onStartupFinished");
+
+                // A file or a folder may have been opened before the extensions were known.
+                await ActivateDueExtensionsAsync();
             }
             catch (Exception ex)
             {
@@ -1000,47 +1075,114 @@ public class ExtensionService : IExtensionService
 
     #region Updates
 
-    public Task<IReadOnlyList<ExtensionUpdate>> CheckForUpdatesAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<ExtensionUpdate>> CheckForUpdatesAsync(CancellationToken cancellationToken = default)
     {
-        // Would check marketplace for updates
-        return Task.FromResult<IReadOnlyList<ExtensionUpdate>>(new List<ExtensionUpdate>());
+        var installed = _extensions.Where(e => !e.IsBuiltIn).ToList();
+        var failures = new ConcurrentQueue<string>();
+        using var fewAtOnce = new SemaphoreSlim(4);
+
+        var updates = await Task.WhenAll(installed.Select(async ext =>
+        {
+            await fewAtOnce.WaitAsync(cancellationToken);
+            try
+            {
+                return await _vsixInstaller.FindUpdateAsync(ext.Id, ext.Version, cancellationToken) is { } update
+                    ? new ExtensionUpdate { Extension = ext, CurrentVersion = ext.Version, NewVersion = update.Version }
+                    : null;
+            }
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                failures.Enqueue(ex.Message);
+                _outputService.WriteError($"[Extensions] Could not check {ext.Id} for an update: {ex.Message}", OutputCategory.General);
+                return null;
+            }
+            finally
+            {
+                fewAtOnce.Release();
+            }
+        }));
+
+        // "No updates" would be a guess if nothing could be asked.
+        if (installed.Count > 0 && failures.Count == installed.Count)
+        {
+            throw new InvalidOperationException(failures.First());
+        }
+
+        return updates.OfType<ExtensionUpdate>().ToList();
     }
 
     public async Task<ExtensionInstallResult> UpdateAsync(string extensionId, CancellationToken cancellationToken = default)
     {
-        var updates = await CheckForUpdatesAsync(cancellationToken);
-        var update = updates.FirstOrDefault(u => u.Extension.Id == extensionId);
-
-        if (update == null)
+        if (Find(extensionId) is not { } extension)
         {
-            return new ExtensionInstallResult { Success = false, Error = "No update available" };
+            return new ExtensionInstallResult { Success = false, Error = "It is not installed" };
         }
 
-        // Would download and install update
-        return new ExtensionInstallResult { Success = false, Error = "Update not implemented" };
+        try
+        {
+            return await _vsixInstaller.FindUpdateAsync(extension.Id, extension.Version, cancellationToken) is { } update
+                ? await InstallFromUrlAsync(update.DownloadUrl, cancellationToken)
+                : new ExtensionInstallResult { Success = false, Error = "No update available" };
+        }
+        catch (Exception ex)
+        {
+            return new ExtensionInstallResult { Success = false, Error = ex.Message };
+        }
     }
 
     #endregion
 
     #region Private Methods
 
-    private async Task ActivateStartupExtensionsAsync(CancellationToken cancellationToken)
+    /// <summary>Starts every enabled extension whose moment has already come.</summary>
+    private async Task ActivateDueExtensionsAsync()
     {
-        foreach (var ext in _extensions.Where(e => e.IsEnabled && !e.IsActive).ToList())
+        try
         {
-            if (ext.ActivationEvents.Contains("*") ||
-                ext.ActivationEvents.Count == 0) // No activation events = activate on startup
+            var due = new List<Extension>();
+            foreach (var ext in _extensions.Where(e => e.IsEnabled && !e.IsActive && HasCode(e)).ToList())
             {
-                try
-                {
-                    await ActivateAsync(ext.Id);
-                }
-                catch (Exception ex)
-                {
-                    _outputService.WriteError($"[Extensions] Failed to auto-activate {ext.Id}: {ex.Message}", OutputCategory.General);
-                }
+                if (!_activations.ContainsKey(ext) && await IsDueAsync(ext)) due.Add(ext);
+            }
+            await StartTogetherAsync(due);
+        }
+        catch (Exception ex)
+        {
+            _outputService.WriteError($"[Extensions] Could not start the extensions that are due: {ex.Message}", OutputCategory.General);
+        }
+    }
+
+    /// <summary>Starts extensions side by side: one that waits for the user in activate(), or never comes back, holds up
+    /// neither the others nor, for more than ten seconds, the caller.</summary>
+    private async Task StartTogetherAsync(IReadOnlyList<Extension> extensions)
+    {
+        if (extensions.Count == 0) return;
+        await Task.WhenAny(Task.WhenAll(extensions.Select(Start)), Task.Delay(TimeSpan.FromSeconds(10)));
+
+        async Task Start(Extension extension)
+        {
+            try
+            {
+                await ActivateAsync(extension.Id);
+            }
+            catch (Exception ex)
+            {
+                _outputService.WriteError($"[Extensions] Failed to activate {extension.Id}: {ex.Message}", OutputCategory.General);
             }
         }
+    }
+
+    private async Task<bool> IsDueAsync(Extension extension)
+    {
+        var events = extension.ActivationEvents;
+        if (events.Count == 0) return _extensionHost?.IsRunning == true;
+        if (events.Contains("*") && _firedEvents.Count > 0 || events.Any(_firedEvents.Contains)) return true;
+
+        const string prefix = "workspaceContains:";
+        var globs = events.Where(e => e.StartsWith(prefix, StringComparison.Ordinal)).Select(e => e[prefix.Length..]).ToList();
+        var folders = _workspaceFolders;
+        return globs.Count > 0 && folders.Count > 0
+               && await Task.Run(() => folders.Any(folder => globs.Any(glob => ExtensionWorkspace.Contains(folder, glob))));
     }
 
     private void OnCommandRegistered(object? sender, ExtensionCommandRegisteredArgs args)
@@ -1057,8 +1199,8 @@ public class ExtensionService : IExtensionService
 
     private async void OnHostCrashed(object? sender, EventArgs e)
     {
-        // Mark all extensions as inactive
-        foreach (var ext in _extensions.Where(e => e.IsActive))
+        // Mark everything that ran in the host as inactive
+        foreach (var ext in _extensions.Where(e => e.IsActive && HasCode(e)).ToList())
         {
             ext.IsActive = false;
             ext.Status = ExtensionStatus.Installed;
@@ -1086,6 +1228,31 @@ public class ExtensionService : IExtensionService
         }
     }
 
+    /// <summary>Puts in the texts a manifest keeps in package.nls.json, where "%displayName%" stands for one.</summary>
+    private static string Localize(string manifest, string directory)
+    {
+        var path = Path.Combine(directory, "package.nls.json");
+        if (!File.Exists(path)) return manifest;
+
+        try
+        {
+            using var texts = JsonDocument.Parse(File.ReadAllText(path),
+                new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+            if (texts.RootElement.ValueKind != JsonValueKind.Object) return manifest;
+
+            return System.Text.RegularExpressions.Regex.Replace(manifest, "\"%([^%\"\\\\]+)%\"", m =>
+            {
+                if (!texts.RootElement.TryGetProperty(m.Groups[1].Value, out var text)) return m.Value;
+                if (text.ValueKind == JsonValueKind.Object && text.TryGetProperty("message", out var message)) text = message;
+                return text.ValueKind == JsonValueKind.String ? text.GetRawText() : m.Value;
+            });
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            return manifest;
+        }
+    }
+
     private async Task<Extension?> LoadExtensionFromDirectoryAsync(string directory)
     {
         var manifestPath = Path.Combine(directory, "package.json");
@@ -1094,7 +1261,7 @@ public class ExtensionService : IExtensionService
             return null;
         }
 
-        var json = await File.ReadAllTextAsync(manifestPath);
+        var json = Localize(await File.ReadAllTextAsync(manifestPath), directory);
         var manifest = JsonSerializer.Deserialize<ExtensionManifest>(json, JsonOptions);
 
         if (manifest == null)
@@ -1162,14 +1329,6 @@ public class ExtensionService : IExtensionService
             }
         }
 
-        // Index activation events for fast lookup
-        IndexActivationEvents(extension);
-
-        // Parse and register contributed commands, keybindings, and menus
-        ParseContributedCommands(extension);
-        ParseContributedKeybindings(extension);
-        ParseContributedMenus(extension);
-
         return extension;
     }
 
@@ -1183,6 +1342,9 @@ public class ExtensionService : IExtensionService
     {
         if (string.IsNullOrEmpty(extension.InstallPath) || !Directory.Exists(extension.InstallPath))
             return;
+
+        // Startup, activation and enabling all come through here; a second pass would double every keybinding.
+        if (!_loadedContributions.Add(extension.Id)) return;
 
         var stats = new ExtensionContributionsLoadedEventArgs(extension);
 
@@ -1225,8 +1387,22 @@ public class ExtensionService : IExtensionService
 
     private void UnloadContributions(Extension extension)
     {
+        if (!_loadedContributions.Remove(extension.Id)) return;
+
         // Unregister grammars loaded from this extension
         _textMateRegistrar?.UnregisterExtension(extension.Id);
+
+        if (_extensionSnippets.Remove(extension.Id, out var snippets))
+        {
+            // The snippet store is the user's own: only what is still this extension's goes.
+            foreach (var (language, name) in snippets)
+            {
+                if (_snippetService!.GetSnippets(language).Any(s => s.Name == name && s.Source == SnippetSource(extension)))
+                {
+                    _snippetService.RemoveUserSnippet(language, name);
+                }
+            }
+        }
 
         // Unregister commands contributed by this extension
         if (_commandService != null)
@@ -1411,6 +1587,8 @@ public class ExtensionService : IExtensionService
         }
     }
 
+    private static string SnippetSource(Extension extension) => $"extension:{extension.Id}";
+
     private int LoadSnippetsFromExtension(Extension extension)
     {
         if (_snippetService == null) return 0;
@@ -1446,9 +1624,14 @@ public class ExtensionService : IExtensionService
                 {
                     var snippetJson = File.ReadAllText(fullPath);
                     var parsedSnippets = ParseVSCodeSnippets(snippetJson, language ?? "");
+                    if (!_extensionSnippets.TryGetValue(extension.Id, out var added))
+                    {
+                        _extensionSnippets[extension.Id] = added = new();
+                    }
                     foreach (var snippet in parsedSnippets)
                     {
-                        snippet.Source = $"extension:{extension.Id}";
+                        snippet.Source = SnippetSource(extension);
+                        added.Add((snippet.Scope, snippet.Name));
                         _snippetService.AddUserSnippet(snippet.Scope, snippet);
                     }
                     if (parsedSnippets.Count > 0) count++;
@@ -1644,19 +1827,21 @@ public class ExtensionService : IExtensionService
 
     public IReadOnlyList<ContributedCommand> GetContributedCommands()
     {
-        return _contributedCommands.Values.ToList();
+        return _contributedCommands.Values.Where(c => IsEnabled(c.ExtensionId)).ToList();
     }
+
+    private bool IsEnabled(string extensionId) => Find(extensionId)?.IsEnabled == true;
 
     public IReadOnlyList<ContributedKeybinding> GetContributedKeybindings()
     {
-        return _contributedKeybindings.ToList();
+        return _contributedKeybindings.Where(k => IsEnabled(k.ExtensionId)).ToList();
     }
 
     public IReadOnlyList<ContributedMenuItem> GetContributedMenuItems(string menuId)
     {
         if (_contributedMenuItems.TryGetValue(menuId, out var items))
         {
-            return items.ToList();
+            return items.Where(m => IsEnabled(m.ExtensionId)).ToList();
         }
         return Array.Empty<ContributedMenuItem>();
     }
@@ -1709,35 +1894,20 @@ public class ExtensionService : IExtensionService
         var activationEvent = $"onLanguage:{languageId}";
 
         // Avoid redundant activations for the same language
-        if (!_activatedLanguages.Add(languageId)) return;
+        if (!_firedEvents.Add(activationEvent)) return;
 
         _outputService.WriteLine($"[Extensions] Language opened: {languageId}", OutputCategory.General);
         await TriggerActivationEventAsync(activationEvent);
     }
 
-    public async Task NotifyWorkspaceOpenedAsync(string workspacePath)
+    public async Task SetWorkspaceFoldersAsync(IReadOnlyList<string> folders)
     {
-        if (string.IsNullOrEmpty(workspacePath) || !Directory.Exists(workspacePath)) return;
+        var open = folders.Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (open.SequenceEqual(_workspaceFolders)) return;
 
-        _outputService.WriteLine($"[Extensions] Checking workspaceContains activation events for: {workspacePath}", OutputCategory.General);
-
-        // Find all extensions with workspaceContains events
-        foreach (var ext in _extensions.Where(e => e.IsEnabled && !e.IsActive).ToList())
-        {
-            foreach (var evt in ext.ActivationEvents)
-            {
-                if (evt.StartsWith("workspaceContains:"))
-                {
-                    var glob = evt.Substring("workspaceContains:".Length);
-                    if (WorkspaceContainsMatch(workspacePath, glob))
-                    {
-                        _outputService.WriteLine($"[Extensions] Workspace match for {ext.Name}: {glob}", OutputCategory.General);
-                        await ActivateAsync(ext.Id);
-                        break; // Only need one match per extension
-                    }
-                }
-            }
-        }
+        _workspaceFolders = open;
+        if (_extensionHost != null) await _extensionHost.SetWorkspaceFoldersAsync(open);
+        await ActivateDueExtensionsAsync();
     }
 
     #endregion
@@ -1866,42 +2036,6 @@ public class ExtensionService : IExtensionService
         catch (Exception ex)
         {
             _outputService.WriteError($"[Extensions] Failed to parse menus from {extension.Name}: {ex.Message}", OutputCategory.General);
-        }
-    }
-
-    /// <summary>
-    /// Simple glob matching for workspaceContains patterns.
-    /// Supports ** and * patterns.
-    /// </summary>
-    private static bool WorkspaceContainsMatch(string workspacePath, string glob)
-    {
-        try
-        {
-            // Convert glob to a search pattern for Directory.EnumerateFiles
-            // Handle common patterns like "**/*.py", "*.json", ".eslintrc"
-            var searchPattern = glob;
-
-            // Strip leading **/ for recursive search
-            var searchOption = SearchOption.TopDirectoryOnly;
-            if (searchPattern.StartsWith("**/"))
-            {
-                searchPattern = searchPattern.Substring(3);
-                searchOption = SearchOption.AllDirectories;
-            }
-            else if (searchPattern.Contains("**"))
-            {
-                searchOption = SearchOption.AllDirectories;
-                searchPattern = searchPattern.Replace("**/", "");
-            }
-
-            // Use Directory.EnumerateFiles with the simplified pattern
-            // Only check for existence (take 1)
-            var files = Directory.EnumerateFiles(workspacePath, searchPattern, searchOption);
-            return files.Any();
-        }
-        catch
-        {
-            return false;
         }
     }
 

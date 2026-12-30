@@ -120,4 +120,40 @@ public class LspTextEditApplierTests
         Assert.That(doc.Text, Is.EqualTo("int myField = 1;\nreturn myField + myField;\n"));
         Assert.That(doc.GetLineByOffset(newCaret).LineNumber, Is.EqualTo(2), "caret stayed on line 2, not the document end");
     }
+
+    private static TextEditInfo Edit(int line, int col, int endLine, int endCol, string text) =>
+        new() { StartLine = line, StartColumn = col, EndLine = endLine, EndColumn = endCol, NewText = text };
+
+    [Test]
+    public void Apply_InsertsAtOnePosition_KeepTheirOrder_AndComeBeforeAReplacementThere()
+    {
+        var doc = new TextDocument("x");
+        LspTextEditApplier.Apply(doc, new[] { Edit(1, 1, 1, 2, "3"), Edit(1, 1, 1, 1, "1"), Edit(1, 1, 1, 1, "2") });
+        Assert.That(doc.Text, Is.EqualTo("123"));
+    }
+
+    [Test]
+    public void Apply_AnEndPastTheLastLine_MeansTheEnd()
+    {
+        var doc = new TextDocument("a\nb");
+        LspTextEditApplier.Apply(doc, new[] { Edit(1, 1, 3, 1, "all") });
+        Assert.That(doc.Text, Is.EqualTo("all"));
+    }
+
+    [Test]
+    public void Apply_NewLines_BecomeTheDocuments()
+    {
+        var doc = new TextDocument("a\r\nb");
+        LspTextEditApplier.Apply(doc, new[] { Edit(1, 2, 1, 2, "\n1\r\n2") });
+        Assert.That(doc.Text, Is.EqualTo("a\r\n1\r\n2\r\nb"));
+    }
+
+    [Test]
+    public void CanApply_RefusesOverlapsAndBackwardsEdits_ButNotNeighbours()
+    {
+        var doc = new TextDocument("abcdef");
+        Assert.That(LspTextEditApplier.CanApply(doc, new[] { Edit(1, 1, 1, 3, ""), Edit(1, 3, 1, 5, "") }), Is.True);
+        Assert.That(LspTextEditApplier.CanApply(doc, new[] { Edit(1, 1, 1, 4, ""), Edit(1, 3, 1, 5, "") }), Is.False);
+        Assert.That(LspTextEditApplier.CanApply(doc, new[] { Edit(1, 4, 1, 2, "") }), Is.False);
+    }
 }

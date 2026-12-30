@@ -44,7 +44,7 @@ public class OpenVsxClient : IDisposable
     /// </summary>
     /// <param name="query">Search query string.</param>
     /// <param name="category">Optional category filter (e.g., "Themes", "Programming Languages").</param>
-    /// <param name="sortBy">Sort criteria: "relevance", "downloadCount", "averageRating", "timestamp".</param>
+    /// <param name="sortBy">Sort criteria: "relevance", "downloadCount", "rating", "timestamp". Anything else is a 400.</param>
     /// <param name="sortOrder">Sort direction: "asc" or "desc".</param>
     /// <param name="limit">Maximum number of results (default 20, max 100).</param>
     /// <param name="offset">Offset for pagination.</param>
@@ -88,24 +88,27 @@ public class OpenVsxClient : IDisposable
     /// <param name="publisher">Publisher namespace (e.g., "redhat").</param>
     /// <param name="name">Extension name (e.g., "java").</param>
     /// <param name="ct">Cancellation token.</param>
-    public async Task<OpenVsxExtensionDetail?> GetExtensionAsync(
-        string publisher,
-        string name,
-        CancellationToken ct = default)
-    {
-        try
-        {
-            var response = await _httpClient.GetAsync($"/api/{Uri.EscapeDataString(publisher)}/{Uri.EscapeDataString(name)}", ct);
-            if (!response.IsSuccessStatusCode)
-                return null;
+    /// <returns>Null when the registry has no such extension. Any other failure throws: "not there" and "could not
+    /// ask" are different answers.</returns>
+    public Task<OpenVsxExtensionDetail?> GetExtensionAsync(string publisher, string name, CancellationToken ct = default) =>
+        GetDetailAsync($"/api/{Uri.EscapeDataString(publisher)}/{Uri.EscapeDataString(name)}", ct);
 
-            return await response.Content.ReadFromJsonAsync<OpenVsxExtensionDetail>(JsonOptions, ct);
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"OpenVSX get extension failed: {ex.Message}");
-            return null;
-        }
+    private async Task<OpenVsxExtensionDetail?> GetDetailAsync(string url, CancellationToken ct)
+    {
+        using var response = await _httpClient.GetAsync(url, ct);
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<OpenVsxExtensionDetail>(JsonOptions, ct);
+    }
+
+    /// <summary>Downloads a text file the registry lists for an extension, such as its readme.</summary>
+    public async Task<string> GetTextAsync(string url, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.Accept.ParseAdd("*/*");
+        using var response = await _httpClient.SendAsync(request, ct);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadAsStringAsync(ct);
     }
 
     /// <summary>
@@ -115,27 +118,13 @@ public class OpenVsxClient : IDisposable
     /// <param name="name">Extension name.</param>
     /// <param name="version">Specific version string (e.g., "1.2.3").</param>
     /// <param name="ct">Cancellation token.</param>
-    public async Task<OpenVsxExtensionDetail?> GetExtensionVersionAsync(
+    public Task<OpenVsxExtensionDetail?> GetExtensionVersionAsync(
         string publisher,
         string name,
         string version,
-        CancellationToken ct = default)
-    {
-        try
-        {
-            var response = await _httpClient.GetAsync(
-                $"/api/{Uri.EscapeDataString(publisher)}/{Uri.EscapeDataString(name)}/{Uri.EscapeDataString(version)}", ct);
-            if (!response.IsSuccessStatusCode)
-                return null;
-
-            return await response.Content.ReadFromJsonAsync<OpenVsxExtensionDetail>(JsonOptions, ct);
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"OpenVSX get version failed: {ex.Message}");
-            return null;
-        }
-    }
+        CancellationToken ct = default) =>
+        GetDetailAsync(
+            $"/api/{Uri.EscapeDataString(publisher)}/{Uri.EscapeDataString(name)}/{Uri.EscapeDataString(version)}", ct);
 
     /// <summary>
     /// Gets popular extensions from the registry.
@@ -164,7 +153,7 @@ public class OpenVsxClient : IDisposable
     /// <param name="ct">Cancellation token.</param>
     public async Task<OpenVsxSearchResult> GetTopRatedAsync(int limit = 20, CancellationToken ct = default)
     {
-        return await SearchAsync("", sortBy: "averageRating", sortOrder: "desc", limit: limit, ct: ct);
+        return await SearchAsync("", sortBy: "rating", sortOrder: "desc", limit: limit, ct: ct);
     }
 
     /// <summary>
@@ -231,7 +220,7 @@ public class OpenVsxClient : IDisposable
     /// <param name="name">Extension name.</param>
     /// <param name="version">Specific version or null for latest.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>The download URL, or null if the extension was not found.</returns>
+    /// <returns>The download URL, or null if the extension was not found or has no build for this computer.</returns>
     public async Task<string?> ResolveDownloadUrlAsync(
         string publisher,
         string name,
@@ -249,14 +238,7 @@ public class OpenVsxClient : IDisposable
             detail = await GetExtensionVersionAsync(publisher, name, version, ct);
         }
 
-        if (detail?.Files == null)
-            return null;
-
-        // The "download" key contains the VSIX download URL
-        if (detail.Files.TryGetValue("download", out var downloadUrl))
-            return downloadUrl;
-
-        return null;
+        return detail?.DownloadUrlFor(OpenVsxExtensionDetail.CurrentPlatform);
     }
 
     public void Dispose()
@@ -454,6 +436,45 @@ public class OpenVsxExtensionDetail
     /// </summary>
     [JsonPropertyName("files")]
     public Dictionary<string, string>? Files { get; set; }
+
+    /// <summary>The .vsix of each build, keyed by platform ("win32-x64", ..., or "universal").</summary>
+    [JsonPropertyName("downloads")]
+    public Dictionary<string, string>? Downloads { get; set; }
+
+    /// <summary>The platform <see cref="Files"/> belongs to.</summary>
+    [JsonPropertyName("targetPlatform")]
+    public string? TargetPlatform { get; set; }
+
+    /// <summary>The publisher has marked the extension as no longer maintained.</summary>
+    [JsonPropertyName("deprecated")]
+    public bool Deprecated { get; set; }
+
+    /// <summary>This computer, as VS Code names it.</summary>
+    public static string CurrentPlatform { get; } =
+        (OperatingSystem.IsWindows() ? "win32" : OperatingSystem.IsMacOS() ? "darwin" : "linux") + "-" +
+        System.Runtime.InteropServices.RuntimeInformation.OSArchitecture switch
+        {
+            System.Runtime.InteropServices.Architecture.Arm64 => "arm64",
+            System.Runtime.InteropServices.Architecture.Arm => "armhf",
+            _ => "x64"
+        };
+
+    /// <summary>
+    /// The .vsix that runs on <paramref name="platform"/>, or null when there is none.
+    /// ⛔ Not <c>files["download"]</c>: for an extension with native parts that is whichever build the registry lists
+    /// first, Alpine Linux on ARM for some, and it installs without complaint and then never starts.
+    /// </summary>
+    public string? DownloadUrlFor(string platform)
+    {
+        if (Downloads is { Count: > 0 })
+        {
+            return Downloads.GetValueOrDefault(platform) ?? Downloads.GetValueOrDefault("universal");
+        }
+
+        return TargetPlatform is null or "universal" || TargetPlatform == platform
+            ? Files?.GetValueOrDefault("download")
+            : null;
+    }
 
     /// <summary>
     /// Categories (e.g., "Themes", "Programming Languages").

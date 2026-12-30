@@ -31,13 +31,11 @@ function _encodeURIComponent(value, allowSlash, allowColon) {
       result += value[i];
     } else if (code < 0x80) {
       result += '%' + code.toString(16).toUpperCase().padStart(2, '0');
-    } else if (code < 0x800) {
-      result += '%' + ((0xC0 | ((code >> 6) & 0x1F)).toString(16).toUpperCase());
-      result += '%' + ((0x80 | (code & 0x3F)).toString(16).toUpperCase());
     } else {
-      result += '%' + ((0xE0 | ((code >> 12) & 0x0F)).toString(16).toUpperCase());
-      result += '%' + ((0x80 | ((code >> 6) & 0x3F)).toString(16).toUpperCase());
-      result += '%' + ((0x80 | (code & 0x3F)).toString(16).toUpperCase());
+      // A whole code point: an emoji is two UTF-16 units, and half of one cannot be encoded.
+      const ch = String.fromCodePoint(value.codePointAt(i));
+      result += encodeURIComponent(/^[\uD800-\uDFFF]$/.test(ch) ? '\uFFFD' : ch);
+      i += ch.length - 1;
     }
   }
   return result;
@@ -168,20 +166,11 @@ class Uri {
   }
 
   /**
-   * Returns JSON representation compatible with VS Code.
-   * @returns {object}
+   * A string, because the IDE reads one wherever a provider's result holds a Uri. `revive` takes it back.
+   * @returns {string}
    */
   toJSON() {
-    return {
-      $mid: 1,
-      scheme: this._scheme,
-      authority: this._authority,
-      path: this._path,
-      query: this._query,
-      fragment: this._fragment,
-      fsPath: this.fsPath,
-      _formatted: this.toString(),
-    };
+    return this.toString();
   }
 
   // --- Static factory methods ---
@@ -240,6 +229,14 @@ class Uri {
    * @returns {Uri}
    */
   static parse(value, strict) {
+    if (typeof value !== 'string') {
+      return value;
+    }
+    // A plain path, as extensions sometimes pass: the "C" of "C:\a.js" is not a scheme.
+    if (!strict && value && (/^[a-zA-Z]:[\\/]/.test(value) || !/^[a-zA-Z][\w+.-]*:/.test(value))) {
+      return Uri.file(value);
+    }
+
     const match = _uriRegex.exec(value);
     if (!match) {
       return new Uri('', '', '', '', '');

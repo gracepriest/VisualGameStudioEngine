@@ -230,111 +230,7 @@ const ExtensionKind = Object.freeze({
 // Uri — minimal implementation matching VS Code's Uri shape
 // ────────────────────────────────────────────────────────────────
 
-class Uri {
-    /**
-     * @param {string} scheme
-     * @param {string} authority
-     * @param {string} path
-     * @param {string} query
-     * @param {string} fragment
-     */
-    constructor(scheme, authority, path, query, fragment) {
-        this.scheme = scheme || '';
-        this.authority = authority || '';
-        this.path = path || '';
-        this.query = query || '';
-        this.fragment = fragment || '';
-    }
-
-    get fsPath() {
-        if (this.scheme === 'file') {
-            let p = this.path;
-            const isWindows = process.platform === 'win32';
-            if (isWindows) {
-                // Handle Windows paths: /C:/foo -> C:\foo
-                if (p.length >= 3 && p[0] === '/' && p[2] === ':') {
-                    p = p.substring(1);
-                }
-                return p.replace(/\//g, '\\');
-            }
-            return p;
-        }
-        return this.path;
-    }
-
-    toString() {
-        let result = '';
-        if (this.scheme) result += this.scheme + '://';
-        if (this.authority) result += this.authority;
-        result += this.path;
-        if (this.query) result += '?' + this.query;
-        if (this.fragment) result += '#' + this.fragment;
-        return result;
-    }
-
-    toJSON() { return this.toString(); }
-
-    with(change) {
-        return new Uri(
-            change.scheme !== undefined ? change.scheme : this.scheme,
-            change.authority !== undefined ? change.authority : this.authority,
-            change.path !== undefined ? change.path : this.path,
-            change.query !== undefined ? change.query : this.query,
-            change.fragment !== undefined ? change.fragment : this.fragment
-        );
-    }
-
-    /**
-     * @param {string} str
-     * @returns {Uri}
-     */
-    static parse(str) {
-        const m = /^([a-zA-Z][a-zA-Z0-9+.-]*):\/\/([^/?#]*)([^?#]*)(\?[^#]*)?(#.*)?$/.exec(str);
-        if (m) {
-            return new Uri(
-                m[1],
-                m[2],
-                m[3],
-                (m[4] || '').replace(/^\?/, ''),
-                (m[5] || '').replace(/^#/, '')
-            );
-        }
-        // Fallback: treat as file path.
-        return Uri.file(str);
-    }
-
-    /**
-     * @param {string} fsPath
-     * @returns {Uri}
-     */
-    static file(fsPath) {
-        let p = fsPath.replace(/\\/g, '/');
-        if (p[0] !== '/') p = '/' + p;
-        return new Uri('file', '', p, '', '');
-    }
-
-    static from(components) {
-        return new Uri(
-            components.scheme,
-            components.authority,
-            components.path,
-            components.query,
-            components.fragment
-        );
-    }
-
-    static joinPath(base, ...pathSegments) {
-        let p = base.path;
-        for (const seg of pathSegments) {
-            if (p.endsWith('/')) {
-                p += seg;
-            } else {
-                p += '/' + seg;
-            }
-        }
-        return base.with({ path: p });
-    }
-}
+const Uri = require('../utils/uri');
 
 // ────────────────────────────────────────────────────────────────
 // Core types
@@ -596,53 +492,137 @@ class SnippetTextEdit {
 
 class WorkspaceEdit {
     constructor() {
-        /** @type {Map<string, TextEdit[]>} */
-        this._edits = new Map();
-        /** @type {Array<{type: string, args: any[]}>} */
-        this._fileOps = [];
+        /**
+         * Text edits and file operations in the ORDER they were added: "create a file, then insert into it" only works
+         * in that order. A text entry is { type: 'text', uri, edit }.
+         * @type {Array<object>}
+         */
+        this._ops = [];
     }
+
+    /** @param {Uri} uri @param {Range} range @param {string} newText */
+    replace(uri, range, newText) { this._ops.push({ type: 'text', uri, edit: new TextEdit(range, newText) }); }
+
+    /** @param {Uri} uri @param {Position} position @param {string} newText */
+    insert(uri, position, newText) { this.replace(uri, new Range(position, position), newText); }
+
+    /** @param {Uri} uri @param {Range} range */
+    delete(uri, range) { this.replace(uri, range, ''); }
 
     /**
      * @param {Uri} uri
      * @returns {boolean}
      */
-    has(uri) { return this._edits.has(uri.toString()); }
+    has(uri) { return this._ops.some(o => o.type === 'text' && String(o.uri) === String(uri)); }
 
     /**
+     * Replaces the text edits for one file. An entry is an edit, or an [edit, metadata] pair.
      * @param {Uri} uri
-     * @param {TextEdit[]} edits
+     * @param {Array<TextEdit|SnippetTextEdit|Array>} edits
      */
-    set(uri, edits) { this._edits.set(uri.toString(), edits); }
+    set(uri, edits) {
+        this._ops = this._ops.filter(o => o.type !== 'text' || String(o.uri) !== String(uri));
+        for (const entry of edits || []) {
+            const edit = Array.isArray(entry) ? entry[0] : entry;
+            if (edit) this._ops.push({ type: 'text', uri, edit });
+        }
+    }
 
     /**
      * @param {Uri} uri
      * @returns {TextEdit[]}
      */
-    get(uri) { return this._edits.get(uri.toString()) || []; }
+    get(uri) {
+        return this._ops.filter(o => o.type === 'text' && String(o.uri) === String(uri)).map(o => o.edit);
+    }
 
     /**
      * @returns {Array<[Uri, TextEdit[]]>}
      */
     entries() {
-        const result = [];
-        for (const [key, value] of this._edits) {
-            result.push([Uri.parse(key), value]);
+        const byUri = new Map();
+        for (const op of this._ops) {
+            if (op.type !== 'text') continue;
+            const key = String(op.uri);
+            if (!byUri.has(key)) byUri.set(key, [op.uri, []]);
+            byUri.get(key)[1].push(op.edit);
         }
-        return result;
+        return [...byUri.values()];
     }
 
-    get size() { return this._edits.size; }
+    get size() { return this.entries().length; }
 
     createFile(uri, options) {
-        this._fileOps.push({ type: 'create', uri, options });
+        this._ops.push({ type: 'create', uri, options });
     }
 
     deleteFile(uri, options) {
-        this._fileOps.push({ type: 'delete', uri, options });
+        this._ops.push({ type: 'delete', uri, options });
     }
 
     renameFile(oldUri, newUri, options) {
-        this._fileOps.push({ type: 'rename', oldUri, newUri, options });
+        this._ops.push({ type: 'rename', oldUri, newUri, options });
+    }
+
+    /**
+     * The shape ExtensionWorkspaceEdit.cs reads. A file's text edits are grouped, because their ranges all refer to the
+     * text before any of them; a file operation ends the groups, because it can change what the later ones refer to.
+     * @internal
+     */
+    _toWire() {
+        const operations = [];
+        let groups = new Map();
+
+        for (const op of this._ops) {
+            const options = op.options || {};
+            switch (op.type) {
+                case 'text': {
+                    const key = String(op.uri);
+                    if (!groups.has(key)) {
+                        const group = { kind: 'text', uri: key, edits: [] };
+                        groups.set(key, group);
+                        operations.push(group);
+                    }
+                    const edit = op.edit;
+                    if (edit.snippet !== undefined || edit.newEol !== undefined) {
+                        // Named, not sent as an empty edit: the IDE refuses the whole edit instead of claiming it.
+                        operations.push({ kind: edit.snippet !== undefined ? 'snippet edit' : 'line-ending edit' });
+                        break;
+                    }
+                    const { start, end } = edit.range;
+                    groups.get(key).edits.push({
+                        startLine: start.line, startCharacter: start.character,
+                        endLine: end.line, endCharacter: end.character,
+                        newText: edit.newText,
+                    });
+                    break;
+                }
+                case 'create':
+                    groups = new Map();
+                    operations.push({
+                        kind: 'create', uri: String(op.uri),
+                        overwrite: !!options.overwrite, ignoreIfExists: !!options.ignoreIfExists,
+                        contents: options.contents ? Buffer.from(options.contents).toString('base64') : '',
+                    });
+                    break;
+                case 'delete':
+                    groups = new Map();
+                    operations.push({
+                        kind: 'delete', uri: String(op.uri),
+                        recursive: !!options.recursive, ignoreIfNotExists: !!options.ignoreIfNotExists,
+                    });
+                    break;
+                case 'rename':
+                    groups = new Map();
+                    operations.push({
+                        kind: 'rename', uri: String(op.oldUri), newUri: String(op.newUri),
+                        overwrite: !!options.overwrite, ignoreIfExists: !!options.ignoreIfExists,
+                    });
+                    break;
+            }
+        }
+
+        return { operations };
     }
 }
 

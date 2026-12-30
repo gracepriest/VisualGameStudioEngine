@@ -14,6 +14,11 @@
   </UserControl.Resources>
 
   <UserControl.Styles>
+    <!-- Install and Update -->
+    <Style Selector="Button.get">
+      <Setter Property="Background" Value="#388A34"/>
+      <Setter Property="Foreground" Value="White"/>
+    </Style>
     <Style Selector="Button.filterButton">
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="Foreground" Value="{DynamicResource IdeFgMuted}"/>
@@ -131,13 +136,13 @@
           </StackPanel>
         </Border>
 
-        <!-- Installing Overlay -->
-        <Border IsVisible="{Binding IsInstalling}"
+        <!-- Installing, updating, ... Overlay -->
+        <Border IsVisible="{Binding IsWorking}"
                 Background="{DynamicResource IdeOverlayBg}"
                 ZIndex="10">
           <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
             <ProgressBar IsIndeterminate="True" Width="120"/>
-            <TextBlock Text="Installing..." Foreground="{DynamicResource IdeFg}" FontSize="12"
+            <TextBlock Text="{Binding StatusMessage}" Foreground="{DynamicResource IdeFg}" FontSize="12" TextWrapping="Wrap"
                        HorizontalAlignment="Center"/>
           </StackPanel>
         </Border>
@@ -198,15 +203,27 @@
                              TextWrapping="Wrap"
                              MaxLines="2"
                              Margin="0,4,0,0"/>
+                  <TextBlock Text="{Binding SelectedExtension.Status}"
+                             IsVisible="{Binding SelectedExtension.Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}"
+                             Foreground="{DynamicResource IdeWarningFg}"
+                             FontSize="12"/>
 
                   <!-- Action Buttons -->
                   <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+                    <Button Content="{Binding SelectedExtension.AvailableVersion, StringFormat='Update to {0}'}"
+                            Command="{Binding UpdateCommand}"
+                            CommandParameter="{Binding SelectedExtension}"
+                            IsVisible="{Binding SelectedExtension.HasUpdate, FallbackValue=False}"
+                            Classes="get"
+                            FontWeight="SemiBold"
+                            Padding="12,6"
+                            CornerRadius="3"
+                            FontSize="12"/>
                     <Button Content="Install"
                             Command="{Binding InstallCommand}"
                             CommandParameter="{Binding SelectedExtension}"
                             IsVisible="{Binding SelectedExtension.IsInstalled, Converter={x:Static BoolConverters.Not}}"
-                            Background="#388A34"
-                            Foreground="White"
+                            Classes="get"
                             FontWeight="SemiBold"
                             Padding="16,6"
                             CornerRadius="3"
@@ -225,7 +242,7 @@
                     <Button Content="Disable"
                             Command="{Binding DisableCommand}"
                             CommandParameter="{Binding SelectedExtension}"
-                            IsVisible="{Binding SelectedExtension.IsEnabled}"
+                            IsVisible="{Binding SelectedExtension.CanDisable, FallbackValue=False}"
                             Background="Transparent"
                             Foreground="{DynamicResource IdeFgMuted}"
                             BorderBrush="{DynamicResource IdeInputBorder}"
@@ -236,7 +253,7 @@
                     <Button Content="Enable"
                             Command="{Binding EnableCommand}"
                             CommandParameter="{Binding SelectedExtension}"
-                            IsVisible="{Binding SelectedExtension.IsEnabled, Converter={x:Static BoolConverters.Not}}"
+                            IsVisible="{Binding SelectedExtension.CanEnable, FallbackValue=False}"
                             Background="Transparent"
                             Foreground="{DynamicResource IdeAccent}"
                             BorderBrush="{DynamicResource IdeAccent}"
@@ -250,13 +267,36 @@
             </Border>
 
             <!-- Detail content -->
-            <ScrollViewer Padding="12,8">
-              <TextBlock Text="{Binding SelectedExtension.DetailMarkdown}"
-                         Foreground="{DynamicResource IdeFg}"
-                         FontSize="13"
-                         TextWrapping="Wrap"
-                         LineHeight="20"/>
-            </ScrollViewer>
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="4" Margin="8,6,8,0">
+              <Button Content="Details"
+                      Command="{Binding SetDetailPageCommand}"
+                      CommandParameter="Details"
+                      Classes="filterButton"
+                      Classes.active="{Binding DetailPage, Converter={StaticResource StringEqualConverter}, ConverterParameter=Details}"/>
+              <Button Content="Changelog"
+                      Command="{Binding SetDetailPageCommand}"
+                      CommandParameter="Changelog"
+                      Classes="filterButton"
+                      Classes.active="{Binding DetailPage, Converter={StaticResource StringEqualConverter}, ConverterParameter=Changelog}"/>
+            </StackPanel>
+            <Panel>
+              <ScrollViewer Padding="12,8"
+                            IsVisible="{Binding DetailPage, Converter={StaticResource StringEqualConverter}, ConverterParameter=Details}">
+                <SelectableTextBlock Text="{Binding SelectedExtension.Readme}"
+                                     Foreground="{DynamicResource IdeFg}"
+                                     FontSize="13"
+                                     TextWrapping="Wrap"
+                                     LineHeight="20"/>
+              </ScrollViewer>
+              <ScrollViewer Padding="12,8"
+                            IsVisible="{Binding DetailPage, Converter={StaticResource StringEqualConverter}, ConverterParameter=Changelog}">
+                <SelectableTextBlock Text="{Binding SelectedExtension.Changelog}"
+                                     Foreground="{DynamicResource IdeFg}"
+                                     FontSize="13"
+                                     TextWrapping="Wrap"
+                                     LineHeight="20"/>
+              </ScrollViewer>
+            </Panel>
           </DockPanel>
         </Border>
 
@@ -264,7 +304,7 @@
         <DockPanel IsVisible="{Binding !ShowDetail}">
 
           <!-- "No extensions found" message -->
-          <Border IsVisible="{Binding !HasSearchResults}"
+          <Border IsVisible="{Binding FoundNothing}"
                   DockPanel.Dock="Top"
                   Padding="16">
             <TextBlock Text="No extensions found."
@@ -318,8 +358,7 @@
                               Command="{Binding $parent[ListBox].DataContext.InstallCommand}"
                               CommandParameter="{Binding}"
                               IsVisible="{Binding !IsInstalled}"
-                              Background="#388A34"
-                              Foreground="White"
+                              Classes="get"
                               FontSize="11"
                               Padding="10,3"
                               CornerRadius="3"
@@ -403,6 +442,16 @@
                     <!-- Enable/Disable + Uninstall -->
                     <StackPanel Grid.Column="2" Grid.Row="0" Orientation="Horizontal" Spacing="4"
                                 VerticalAlignment="Center">
+                      <Button Content="Update"
+                              ToolTip.Tip="{Binding AvailableVersion, StringFormat='Update to {0}'}"
+                              Command="{Binding $parent[ListBox].DataContext.UpdateCommand}"
+                              CommandParameter="{Binding}"
+                              IsVisible="{Binding HasUpdate}"
+                              Classes="get"
+                              FontSize="11"
+                              Padding="8,2"
+                              CornerRadius="3"
+                              MinHeight="0"/>
                       <Button ToolTip.Tip="Disable"
                               Command="{Binding $parent[ListBox].DataContext.DisableCommand}"
                               CommandParameter="{Binding}"

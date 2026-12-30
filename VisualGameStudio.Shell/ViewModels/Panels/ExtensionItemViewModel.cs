@@ -34,13 +34,23 @@ public partial class ExtensionItemViewModel : ObservableObject
     private double _rating;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanEnable), nameof(CanDisable))]
     private bool _isInstalled;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanEnable), nameof(CanDisable))]
     private bool _isEnabled = true;
 
+    public bool CanEnable => IsInstalled && !IsEnabled;
+
+    public bool CanDisable => IsInstalled && IsEnabled;
+
+    /// <summary>The newer version on Open VSX, or null when none is known.</summary>
     [ObservableProperty]
-    private bool _isActive;
+    [NotifyPropertyChangedFor(nameof(HasUpdate))]
+    private string? _availableVersion;
+
+    public bool HasUpdate => AvailableVersion != null;
 
     [ObservableProperty]
     private ObservableCollection<string> _categories = new();
@@ -48,20 +58,22 @@ public partial class ExtensionItemViewModel : ObservableObject
     [ObservableProperty]
     private string _status = "";
 
+    /// <summary>The readme, as text to read.</summary>
     [ObservableProperty]
-    private string _detailMarkdown = "";
+    private string _readme = "";
+
+    /// <summary>The changelog, as text to read.</summary>
+    [ObservableProperty]
+    private string _changelog = "";
+
+    /// <summary>The version whose readme and changelog these are; null until they have loaded.</summary>
+    internal string? DetailsVersion { get; set; }
 
     /// <summary>
     /// The namespace (publisher.name) used to identify the extension in the registry.
     /// </summary>
     [ObservableProperty]
     private string _namespace = "";
-
-    /// <summary>
-    /// URL to download the VSIX package.
-    /// </summary>
-    [ObservableProperty]
-    private string? _downloadUrl;
 
     /// <summary>
     /// Local install path (for installed extensions).
