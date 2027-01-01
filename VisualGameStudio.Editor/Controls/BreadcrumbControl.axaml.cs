@@ -190,7 +190,6 @@ public partial class BreadcrumbControl : UserControl
     private void ShowDropdown(Button anchor, BreadcrumbItem item)
     {
         var menu = new ContextMenu();
-        menu.Background = new SolidColorBrush(Color.Parse("#2D2D30"));
 
         foreach (var sibling in item.Siblings)
         {
@@ -198,7 +197,6 @@ public partial class BreadcrumbControl : UserControl
             {
                 Header = FormatSiblingHeader(sibling),
                 Tag = sibling,
-                Foreground = new SolidColorBrush(Color.Parse("#CCCCCC")),
                 FontSize = 12,
             };
 

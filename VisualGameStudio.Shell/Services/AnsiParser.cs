@@ -44,6 +44,22 @@ public class AnsiParser
         new SolidColorBrush(Color.Parse("#FFFFFF")), // 7 Bright White
     };
 
+    // The same colours to be read on white, where the ones above are nearly invisible.
+    private static readonly IBrush[] DarkColorsOnLight =
+        Brushes("#000000", "#CD3131", "#107C10", "#7A6400", "#0451A5", "#BC05BC", "#00708A", "#555555");
+
+    private static readonly IBrush[] BrightColorsOnLight =
+        Brushes("#666666", "#C42B2B", "#0F7A2E", "#806600", "#0060C0", "#B000B0", "#00708F", "#5A5A5A");
+
+    private static IBrush[] Brushes(params string[] colors) =>
+        colors.Select(c => (IBrush)new SolidColorBrush(Color.Parse(c))).ToArray();
+
+    /// <summary>Whether the text is shown on a light background. Takes effect for what is parsed after <see cref="Reset"/>.</summary>
+    public bool OnLightBackground { get; set; }
+
+    private IBrush[] Normal => OnLightBackground ? DarkColorsOnLight : DarkColors;
+    private IBrush[] Bright => OnLightBackground ? BrightColorsOnLight : BrightColors;
+
     // Current state (persists across Parse calls)
     private IBrush? _foreground;
     private IBrush? _background;
@@ -129,11 +145,11 @@ public class AnsiParser
                     // If a dark foreground is already set, upgrade to bright variant
                     if (_foreground != null)
                     {
-                        for (int i = 0; i < DarkColors.Length; i++)
+                        for (int i = 0; i < Normal.Length; i++)
                         {
-                            if (ReferenceEquals(_foreground, DarkColors[i]))
+                            if (ReferenceEquals(_foreground, Normal[i]))
                             {
-                                _foreground = BrightColors[i];
+                                _foreground = Bright[i];
                                 break;
                             }
                         }
@@ -154,22 +170,22 @@ public class AnsiParser
 
                 // Foreground colors 30-37
                 case >= 30 and <= 37:
-                    _foreground = _bold ? BrightColors[code - 30] : DarkColors[code - 30];
+                    _foreground = _bold ? Bright[code - 30] : Normal[code - 30];
                     break;
 
                 // Background colors 40-47
                 case >= 40 and <= 47:
-                    _background = DarkColors[code - 40];
+                    _background = Normal[code - 40];
                     break;
 
                 // Bright foreground colors 90-97
                 case >= 90 and <= 97:
-                    _foreground = BrightColors[code - 90];
+                    _foreground = Bright[code - 90];
                     break;
 
                 // Bright background colors 100-107
                 case >= 100 and <= 107:
-                    _background = BrightColors[code - 100];
+                    _background = Bright[code - 100];
                     break;
             }
         }

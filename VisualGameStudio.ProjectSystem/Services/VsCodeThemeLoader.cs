@@ -333,6 +333,7 @@ public class VsCodeThemeLoader
 
         // Map VS Code color keys to Ide* AXAML resource keys
         TryMap(theme.Colors, "editor.background", "IdeBg", mapped);
+        TryMap(theme.Colors, "editor.background", "IdeEditorBg", mapped);
         TryMap(theme.Colors, "editor.foreground", "IdeFg", mapped);
         TryMap(theme.Colors, "sideBar.background", "IdePanelBg", mapped);
         TryMap(theme.Colors, "menu.background", "IdeMenuBg", mapped);

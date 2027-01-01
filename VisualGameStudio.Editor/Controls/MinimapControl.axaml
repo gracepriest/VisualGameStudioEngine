@@ -7,12 +7,6 @@
              Width="100"
              ClipToBounds="True">
 
-  <Panel>
-    <!-- Custom-rendered code overview (drawn in OnRender) -->
-    <Border x:Name="RenderSurface"
-            Background="#191919"
-            ClipToBounds="True"/>
-    <!-- Viewport indicator and hover highlight are drawn in Render() to avoid layout invalidation -->
-  </Panel>
+  <!-- Everything is drawn in Render(). A child with a background would be drawn on top of it and hide it. -->
 
 </UserControl>

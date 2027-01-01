@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using System.Collections.Specialized;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -54,24 +55,53 @@ public partial class TerminalView : UserControl
     /// </summary>
     private record struct SearchMatch(int InlineIndex, int StartInInline, int Length);
 
-    // Highlight colors
-    private static readonly IBrush MatchHighlightBrush = new SolidColorBrush(Color.Parse("#5A4A00"));
-    private static readonly IBrush CurrentMatchHighlightBrush = new SolidColorBrush(Color.Parse("#806B00"));
-    private static readonly IBrush MatchBorderBrush = new SolidColorBrush(Color.Parse("#E8AB00"));
-
-    // File link colors
-    private static readonly IBrush LinkBrush = new SolidColorBrush(Color.Parse("#3794FF"));
-    private static readonly IBrush LinkHoverBrush = new SolidColorBrush(Color.Parse("#56AAFF"));
+    private IBrush LinkBrush => ThemeBrush("IdeAccent");
+    private IBrush LinkHoverBrush => ThemeBrush("IdeFg");
 
     public TerminalView()
     {
         InitializeComponent();
 
         Loaded += OnLoaded;
+        Unloaded += (_, _) => Unhook();
+    }
+
+    /// <summary>What <see cref="OnLoaded"/> hooked up. A docked panel is loaded again every time it is moved or
+    /// shown, and a second hook printed each new line twice.</summary>
+    private readonly List<Action> _hooks = new();
+
+    private void Unhook()
+    {
+        foreach (var undo in _hooks) undo();
+        _hooks.Clear();
+    }
+
+    /// <summary>The theme's brush as it is now. What uses it is made again by <see cref="ApplyTheme"/>.</summary>
+    private IBrush ThemeBrush(string key) =>
+        this.TryFindResource(key, ActualThemeVariant, out var found) && found is IBrush brush ? brush : Brushes.Gray;
+
+    private void OnThemeChanged(object? sender, bool isDark) => ApplyTheme();
+
+    private void ApplyTheme()
+    {
+        var light = ThemeBrush("IdeEditorBg") is ISolidColorBrush paper && SkinPalette.BlackOrWhiteOn(paper.Color) == Colors.Black;
+        _ansiParser.OnLightBackground = _splitAnsiParser.OnLightBackground = light;
+
+        if (_isSearchActive && _searchMatches.Count > 0)
+            NavigateMatch(0);
+        else
+            RebuildInlines();
+        if (DataContext is TerminalViewModel { IsSplit: true }) RebuildSplitInlines();
+
+        UpdateMatchCountDisplay();
+        UpdateTabHighlights();
+        UpdatePaneFocusBorders();
     }
 
     private void OnLoaded(object? sender, RoutedEventArgs e)
     {
+        Unhook();
+
         _outputScroller = this.FindControl<ScrollViewer>("OutputScroller");
         _outputTextBlock = this.FindControl<SelectableTextBlock>("OutputTextBlock");
         _tabsItemsControl = this.FindControl<ItemsControl>("TabsItemsControl");
@@ -100,16 +130,19 @@ public partial class TerminalView : UserControl
         if (inputBox != null)
         {
             inputBox.KeyDown += OnInputKeyDown;
+            _hooks.Add(() => inputBox.KeyDown -= OnInputKeyDown);
         }
 
-        if (_searchTextBox != null)
+        if (_searchTextBox is { } searchBox)
         {
-            _searchTextBox.KeyDown += OnSearchTextBoxKeyDown;
-            _searchTextBox.GetObservable(TextBox.TextProperty).Subscribe(OnSearchTextChanged);
+            searchBox.KeyDown += OnSearchTextBoxKeyDown;
+            _hooks.Add(() => searchBox.KeyDown -= OnSearchTextBoxKeyDown);
+            _hooks.Add(searchBox.GetObservable(TextBox.TextProperty).Subscribe(OnSearchTextChanged).Dispose);
         }
 
         // Handle Ctrl+F and Ctrl+Shift+5 on the entire control
         KeyDown += OnTerminalKeyDown;
+        _hooks.Add(() => KeyDown -= OnTerminalKeyDown);
 
         if (DataContext is TerminalViewModel vm)
         {
@@ -120,8 +153,25 @@ public partial class TerminalView : UserControl
             vm.SplitOutputCleared += OnSplitOutputCleared;
             vm.SplitStateChanged += OnSplitStateChanged;
             vm.CurrentDirectoryChanged += OnCurrentDirectoryChanged;
-            vm.Sessions.CollectionChanged += (_, _) => UpdateTabHighlights();
+            NotifyCollectionChangedEventHandler onSessions = (_, _) => UpdateTabHighlights();
+            vm.Sessions.CollectionChanged += onSessions;
+            _hooks.Add(() =>
+            {
+                vm.OutputAppended -= OnOutputAppended;
+                vm.OutputCleared -= OnOutputCleared;
+                vm.ActiveSessionSwitched -= OnActiveSessionSwitched;
+                vm.SplitOutputAppended -= OnSplitOutputAppended;
+                vm.SplitOutputCleared -= OnSplitOutputCleared;
+                vm.SplitStateChanged -= OnSplitStateChanged;
+                vm.CurrentDirectoryChanged -= OnCurrentDirectoryChanged;
+                vm.Sessions.CollectionChanged -= onSessions;
+            });
         }
+
+        ThemeManager.ThemeChanged += OnThemeChanged;
+        _hooks.Add(() => ThemeManager.ThemeChanged -= OnThemeChanged);
+        ApplyTheme();
+        _outputScroller?.ScrollToEnd();
     }
 
     private void OnTerminalKeyDown(object? sender, KeyEventArgs e)
@@ -458,14 +508,13 @@ public partial class TerminalView : UserControl
                 {
                     if (isCurrent)
                     {
-                        // Current match: brighter highlight + border-like effect via distinct foreground
-                        run.Background = CurrentMatchHighlightBrush;
-                        // Make text more visible on current match
-                        run.Foreground = new SolidColorBrush(Color.Parse("#FFFFFF"));
+                        run.Background = ThemeBrush("IdeAccent");
+                        run.Foreground = ThemeBrush("IdeOnAccent");
                     }
                     else
                     {
-                        run.Background = MatchHighlightBrush;
+                        run.Background = ThemeBrush("IdeSelectionBg");
+                        run.Foreground = ThemeBrush("IdeFg");
                     }
                 }
 
@@ -512,12 +561,12 @@ public partial class TerminalView : UserControl
         if (_searchMatches.Count == 0)
         {
             _searchMatchCount.Text = string.IsNullOrEmpty(_lastSearchQuery) ? "" : "No results";
-            _searchMatchCount.Foreground = new SolidColorBrush(Color.Parse("#808080"));
+            _searchMatchCount.Foreground = ThemeBrush("IdeFgMuted");
         }
         else
         {
             _searchMatchCount.Text = $"{_currentMatchIndex + 1} of {_searchMatches.Count}";
-            _searchMatchCount.Foreground = new SolidColorBrush(Color.Parse("#CCCCCC"));
+            _searchMatchCount.Foreground = ThemeBrush("IdeFg");
         }
     }
 
@@ -641,8 +690,8 @@ public partial class TerminalView : UserControl
                 && border.DataContext is TerminalSession session)
             {
                 border.Background = session == vm.ActiveSession
-                    ? new SolidColorBrush(Color.Parse("#3C3C3C"))
-                    : new SolidColorBrush(Color.Parse("#2D2D2D"));
+                    ? ThemeBrush("IdeHeaderBg")
+                    : ThemeBrush("IdeMenuBg");
 
                 // Add a bottom accent line for the active tab
                 border.BorderThickness = session == vm.ActiveSession
@@ -650,7 +699,7 @@ public partial class TerminalView : UserControl
                     : new Thickness(0);
 
                 border.BorderBrush = session == vm.ActiveSession
-                    ? new SolidColorBrush(Color.Parse("#569CD6"))
+                    ? ThemeBrush("IdeAccent")
                     : null;
             }
         }
@@ -965,7 +1014,7 @@ public partial class TerminalView : UserControl
     {
         if (DataContext is not TerminalViewModel vm) return;
 
-        var activeBorder = new SolidColorBrush(Color.Parse("#569CD6"));
+        var activeBorder = ThemeBrush("IdeAccent");
         var inactiveBorder = Brushes.Transparent;
 
         if (vm.IsSplit)
