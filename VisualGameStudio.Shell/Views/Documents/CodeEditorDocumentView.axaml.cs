@@ -145,6 +145,7 @@ public partial class CodeEditorDocumentView : UserControl
     private void UnsubscribeFromViewModel(CodeEditorDocumentViewModel vm)
     {
         vm.NavigationRequested -= OnNavigationRequested;
+        vm.PropertyChanged -= OnLanguageExtensionChanged;
         vm.FindRequested -= OnFindRequested;
         vm.ReplaceRequested -= OnReplaceRequested;
         vm.ToggleCommentRequested -= OnToggleCommentRequestedHandler;
@@ -398,6 +399,7 @@ public partial class CodeEditorDocumentView : UserControl
             _subscribedVm = vm;
 
             vm.NavigationRequested += OnNavigationRequested;
+            vm.PropertyChanged += OnLanguageExtensionChanged;
             if (vm.TakePendingNavigation() is { } pending)
             {
                 // A move asked for before this view existed (Back into a file that was not on screen, say): after layout,
@@ -409,7 +411,7 @@ public partial class CodeEditorDocumentView : UserControl
                         _pendingNavigationInFlight = false;
                         if (ReferenceEquals(DataContext, vm))
                         {
-                            OnNavigationRequested(vm, new NavigationRequestedEventArgs(pending.Line, pending.Column));
+                            OnNavigationRequested(vm, new NavigationRequestedEventArgs(pending.Line, pending.Column, vm.PendingAnchor));
                         }
                     },
                     Avalonia.Threading.DispatcherPriority.Loaded);
@@ -456,6 +458,7 @@ public partial class CodeEditorDocumentView : UserControl
             if (MainEditor != null)
             {
                 MainEditor.SetLanguageService(vm.LanguageService, vm.FilePath);
+                if (vm.LanguageExtension is { } other) MainEditor.SetHighlightingForFile("x" + other);
             }
 
             // Inline color-swatch language gate for the split panes. Split view HIDES
@@ -1009,9 +1012,19 @@ public partial class CodeEditorDocumentView : UserControl
 
     private bool _pendingNavigationInFlight;
 
+    private void OnLanguageExtensionChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(CodeEditorDocumentViewModel.LanguageExtension) &&
+            sender is CodeEditorDocumentViewModel { LanguageExtension: { } extension })
+        {
+            MainEditor?.SetHighlightingForFile("x" + extension);
+        }
+    }
+
     private void OnNavigationRequested(object? sender, NavigationRequestedEventArgs e)
     {
         MainEditor?.SetCaretPosition(e.Line, e.Column);
+        if (e.Anchor is { } anchor && anchor != (e.Line, e.Column)) MainEditor?.SelectToCaret(anchor.Line, anchor.Column);
         MainEditor?.Focus();
     }
 

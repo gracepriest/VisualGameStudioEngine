@@ -67,7 +67,6 @@ public class LiteralColourCountTests
         // The "Definition" badge, blue with white text.
         ["VisualGameStudio.Shell/Views/Dialogs/RenameDialog.axaml"] = 2,
         // The "WebView" badge, blue with white text.
-        ["VisualGameStudio.Shell/Views/Documents/WebViewDocumentView.axaml"] = 2,
         // The "New Project +" tile, blue with a white glyph.
         ["VisualGameStudio.Shell/Views/Documents/WelcomeDocumentView.axaml"] = 2,
         // The error and notification badges, red with white text.

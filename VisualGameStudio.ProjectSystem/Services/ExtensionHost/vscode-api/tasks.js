@@ -2,6 +2,8 @@
 
 const { Disposable, EventEmitter, CancellationToken } = require('./event');
 
+let _nextExecutionId = 1;
+
 /**
  * Creates the vscode.tasks namespace API.
  *
@@ -13,8 +15,8 @@ function createTasksApi(rpc, extensionId) {
     /** @type {Map<string, object>} type -> provider */
     const taskProviders = new Map();
 
-    /** @type {object[]} Currently active task executions. */
-    let _taskExecutions = [];
+    /** Map<executionId, TaskExecution>: the tasks that are running */
+    const _running = new Map();
 
     // Event emitters
     const _onDidStartTask = new EventEmitter();
@@ -74,26 +76,38 @@ function createTasksApi(rpc, extensionId) {
          * @param {object} task - The task to execute.
          * @returns {Promise<object>} A TaskExecution.
          */
-        executeTask(task) {
-            const serialised = {
-                name: task.name,
-                type: task.definition ? task.definition.type : undefined,
-                definition: task.definition,
-                source: task.source,
-                scope: task.scope,
-                detail: task.detail,
-                group: task.group,
-                presentationOptions: task.presentationOptions,
-                problemMatchers: task.problemMatchers,
-                isBackground: task.isBackground,
-                execution: task.execution ? {
-                    commandLine: task.execution.commandLine,
-                    process: task.execution.process,
-                    args: task.execution.args,
-                    options: task.execution.options,
-                } : undefined,
+        async executeTask(task) {
+            const run = task.execution;
+            if (!run || (run.process === undefined && run.command === undefined && run.commandLine === undefined)) {
+                throw new Error(`The task '${task.name}' has nothing the IDE can run`);
+            }
+            const executionId = `${extensionId}-task-${_nextExecutionId++}`;
+            const options = run.options || {};
+            const text = value => typeof value === 'object' ? value.value : String(value);
+            const execution = {
+                task,
+                terminate() { rpc.sendNotification('tasks/terminate', { executionId }); },
             };
-            return rpc.sendRequest('tasks/executeTask', { task: serialised });
+            // Before the request: a short task can end before its answer arrives.
+            _running.set(executionId, execution);
+            try {
+                await rpc.sendRequest('tasks/executeTask', {
+                    executionId,
+                    task: {
+                        name: String(task.name),
+                        isShell: run.process === undefined,
+                        command: text(run.process !== undefined ? run.process : run.command || run.commandLine),
+                        args: (run.args || []).map(text),
+                        cwd: options.cwd || null,
+                        env: options.env || null,
+                    },
+                });
+            } catch (err) {
+                _running.delete(executionId);
+                throw err;
+            }
+            _onDidStartTask.fire({ execution });
+            return execution;
         },
 
         // -----------------------------------------------------------------
@@ -102,7 +116,7 @@ function createTasksApi(rpc, extensionId) {
 
         /** @returns {object[]} Currently active task executions. */
         get taskExecutions() {
-            return [..._taskExecutions];
+            return [..._running.values()];
         },
 
         // -----------------------------------------------------------------
@@ -118,34 +132,13 @@ function createTasksApi(rpc, extensionId) {
         // Internal — called by the extension host on IDE notifications.
         // -----------------------------------------------------------------
 
-        /**
-         * @param {object} execution - { task, ... }
-         */
-        _onTaskStarted(execution) {
-            _taskExecutions.push(execution);
-            _onDidStartTask.fire({ execution });
-        },
-
-        /**
-         * @param {object} execution
-         */
-        _onTaskEnded(execution) {
-            _taskExecutions = _taskExecutions.filter(e => e !== execution);
+        /** A task this extension started has ended. */
+        _onTaskEnded(executionId, exitCode) {
+            const execution = _running.get(executionId);
+            if (!execution) return;
+            _running.delete(executionId);
+            _onDidEndTaskProcess.fire({ execution, exitCode });
             _onDidEndTask.fire({ execution });
-        },
-
-        /**
-         * @param {object} event - { execution, processId }
-         */
-        _onTaskProcessStarted(event) {
-            _onDidStartTaskProcess.fire(event);
-        },
-
-        /**
-         * @param {object} event - { execution, exitCode }
-         */
-        _onTaskProcessEnded(event) {
-            _onDidEndTaskProcess.fire(event);
         },
 
         /**

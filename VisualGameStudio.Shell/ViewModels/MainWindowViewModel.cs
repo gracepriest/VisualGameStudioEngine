@@ -102,26 +102,6 @@ public partial class MainWindowViewModel : ViewModelBase
     private IdeStyle _arrangedStyle = StyleManager.Current;
 
     /// <summary>
-    /// Tracks extension-contributed tree view panels by viewId.
-    /// </summary>
-    private readonly Dictionary<string, TreeViewPanelViewModel> _extensionTreeViews = new();
-
-    /// <summary>
-    /// Raised when an extension creates a tree view panel so the shell can add it to the UI.
-    /// </summary>
-    public event EventHandler<TreeViewPanelViewModel>? ExtensionTreeViewPanelCreated;
-
-    /// <summary>
-    /// Gets all currently active extension tree view panels.
-    /// </summary>
-    public IReadOnlyDictionary<string, TreeViewPanelViewModel> ExtensionTreeViews => _extensionTreeViews;
-
-    /// <summary>
-    /// Tracks extension-contributed webview panels by panelId.
-    /// </summary>
-    private readonly Dictionary<string, WebViewDocumentViewModel> _extensionWebViews = new();
-
-    /// <summary>
     /// Tracks cursor position history for Back/Forward navigation (Alt+Left/Right).
     /// </summary>
     private readonly Services.NavigationHistoryService _navigationHistory = new();
@@ -727,14 +707,6 @@ public partial class MainWindowViewModel : ViewModelBase
         ConnectExtensionHost();
         _ = LoadExtensionContributionsAsync();
 
-        // Subscribe to extension tree view creation and refresh
-        _extensionService.TreeViewCreated += OnExtensionTreeViewCreated;
-        _extensionService.TreeViewRefreshRequested += OnExtensionTreeViewRefreshRequested;
-
-        // Subscribe to extension webview panel creation and HTML updates
-        _extensionService.WebViewCreated += OnExtensionWebViewCreated;
-        _extensionService.WebViewHtmlChanged += OnExtensionWebViewHtmlChanged;
-
         // Register extension-contributed themes with the Shell's theme registry. The extension
         // service parses themes but cannot register them (ThemeManager lives here, not in
         // ProjectSystem), so before this an installed theme was counted in the Output log and
@@ -842,49 +814,6 @@ public partial class MainWindowViewModel : ViewModelBase
         OnUiThread(Extensions.OnExtensionsLoaded);
     }
 
-    private void OnExtensionTreeViewCreated(object? sender, ExtensionTreeViewEventArgs e)
-    {
-        // Raised from the extension host's JSON-RPC handler on a threadpool
-        // thread. Marshal to the UI thread (like the webview sibling) so the
-        // non-concurrent _extensionTreeViews dictionary and any panel creation
-        // are only touched on the UI thread.
-        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-        {
-            if (_extensionTreeViews.ContainsKey(e.ViewId)) return;
-
-            var panelVm = new TreeViewPanelViewModel(
-                e.ViewId,
-                e.Title ?? e.ViewId,
-                e.ExtensionId,
-                getChildrenFunc: (viewId, element, ct) => _extensionService.RequestTreeChildrenAsync(viewId, element, ct),
-                getTreeItemFunc: (viewId, element, ct) => _extensionService.RequestTreeItemAsync(viewId, element, ct),
-                executeCommandFunc: (commandId, args) => _extensionService.ExecuteExtensionCommandAsync(commandId, args));
-
-            _extensionTreeViews[e.ViewId] = panelVm;
-            ExtensionTreeViewPanelCreated?.Invoke(this, panelVm);
-        });
-    }
-
-    private async void OnExtensionTreeViewRefreshRequested(object? sender, ExtensionTreeViewEventArgs e)
-    {
-        // Raised on a threadpool JSON-RPC thread; the dictionary and the tree
-        // panel's bound collections must only be touched on the UI thread.
-        try
-        {
-            await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(async () =>
-            {
-                if (_extensionTreeViews.TryGetValue(e.ViewId, out var panelVm))
-                {
-                    await panelVm.RefreshElementAsync(e.Element);
-                }
-            });
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"[TreeView] Refresh failed for {e.ViewId}: {ex.Message}");
-        }
-    }
-
     /// <summary>
     /// Fires <c>onLanguage:&lt;id&gt;</c> for a newly opened document and then hands the document
     /// to the extension host.
@@ -901,8 +830,9 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         try
         {
+            // As in VS Code, a file of no known language is plain text, and extensions see it too.
             var langId = LanguageFileTypes.GetEditorLanguageId(filePath);
-            if (string.IsNullOrEmpty(langId)) return;
+            if (string.IsNullOrEmpty(langId)) langId = "plaintext";
 
             // May start the extension host as a side effect of activating an extension.
             await _extensionService.NotifyLanguageOpenedAsync(langId);
@@ -913,6 +843,8 @@ public partial class MainWindowViewModel : ViewModelBase
                 // Starting the host takes seconds, and the user may have typed meanwhile.
                 var text = _openDocuments.TryGetValue(filePath, out var open) ? open.TextDocument.Text : content;
                 await _extensionService.NotifyDocumentOpenedAsync(filePath, langId, 1, text);
+                // Its tab came to the front before extensions knew the document, so they could make nothing of that.
+                if ((_dockFactory.GetActiveDocument() as CodeEditorDocumentViewModel)?.FilePath == filePath) SendActiveEditor(again: true);
             }
         }
         catch (Exception ex)
@@ -989,31 +921,6 @@ public partial class MainWindowViewModel : ViewModelBase
                 }
             }
         });
-    }
-
-    private void OnExtensionWebViewCreated(object? sender, WebViewCreatedEventArgs e)
-    {
-        if (_extensionWebViews.ContainsKey(e.PanelId)) return;
-
-        var viewModel = new WebViewDocumentViewModel(e.PanelId, e.ViewType, e.ExtensionId, e.Title);
-        _extensionWebViews[e.PanelId] = viewModel;
-
-        // Add as a document tab in the dock
-        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-        {
-            _dockFactory.AddWebViewDocument(viewModel);
-        });
-    }
-
-    private void OnExtensionWebViewHtmlChanged(object? sender, WebViewHtmlChangedEventArgs e)
-    {
-        if (_extensionWebViews.TryGetValue(e.PanelId, out var viewModel))
-        {
-            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-            {
-                viewModel.SetHtmlContent(e.Html);
-            });
-        }
     }
 
     private async Task LoadRecentProjectsAsync()
@@ -1968,6 +1875,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 Layout = _dockFactory.CreateLayout();
                 _dockFactory.InitLayout(Layout);
             }
+            _extensionUi.RestoreIntoNewLayout();
 
             foreach (var doc in documents)
             {
@@ -2754,6 +2662,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 CaretLine = document.CaretLine;
                 CaretColumn = document.CaretColumn;
                 _ = UpdateBlameForCurrentLineAsync(document);
+                QueueSelection();
             };
             document.CaretPositionChanged += onCaretChanged;
 
@@ -4242,7 +4151,7 @@ public partial class MainWindowViewModel : ViewModelBase
         OutputPanel.AppendOutput($"\n========== Debugging: {_debugTargetName} ==========\n");
 
         // Load the active launch configuration for args/env/cwd
-        var launchEntry = await _launchConfigurationService.GetActiveConfigurationAsync(
+        var launchEntry = _launchEntryForNextStart ?? await _launchConfigurationService.GetActiveConfigurationAsync(
             _projectService.CurrentProject.ProjectDirectory);
 
         var projectDir = _projectService.CurrentProject.ProjectDirectory;
@@ -4391,10 +4300,14 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private async Task StartWithoutDebuggingAsync()
+    private Task StartWithoutDebuggingAsync() => RunWithoutDebuggingAsync(null);
+
+    /// <param name="entry">The arguments, folder and environment to run with, or null for none.</param>
+    /// <returns>Whether the program was started.</returns>
+    private async Task<bool> RunWithoutDebuggingAsync(LaunchConfigurationEntry? entry)
     {
-        if (_projectService.CurrentProject == null) return;
-        if (IsDebugging) return;
+        if (_projectService.CurrentProject == null) return false;
+        if (IsDebugging) return false;
 
         // Ctrl+F5 needs the same branch as F5. Without it a JavaScript project builds fine
         // and then dead-ends on "No executable found after build" — a JS build has no exe by
@@ -4402,7 +4315,7 @@ public partial class MainWindowViewModel : ViewModelBase
         if (_projectService.CurrentProject.TargetBackend == TargetBackend.JavaScript)
         {
             await StartJavaScriptPreviewAsync();
-            return;
+            return true;
         }
 
         await SaveBeforeBuildAsync();
@@ -4410,20 +4323,26 @@ public partial class MainWindowViewModel : ViewModelBase
         StatusBar.SetBuildStarted();
         StatusText = "Building...";
         var buildResult = await _buildService.BuildProjectAsync(_projectService.CurrentProject);
-        if (!buildResult.Success) return;
+        if (!buildResult.Success) return false;
 
         // Use the executable path from build result
         if (string.IsNullOrEmpty(buildResult.ExecutablePath) || !File.Exists(buildResult.ExecutablePath))
         {
             OutputPanel.AppendOutput("Error: No executable found after build.\n");
-            return;
+            return false;
         }
 
+        var projectDir = _projectService.CurrentProject.ProjectDirectory;
         var config = new DebugConfiguration
         {
             Program = buildResult.ExecutablePath,
-            WorkingDirectory = _projectService.CurrentProject.ProjectDirectory
+            WorkingDirectory = string.IsNullOrWhiteSpace(entry?.Cwd) ? projectDir : entry.Cwd.Replace("${ProjectDir}", projectDir)
         };
+        if (entry != null)
+        {
+            config.Arguments = entry.Args;
+            config.Environment = entry.Env;
+        }
 
         OutputPanel.SelectedCategory = OutputCategory.General;  // Switch to General output to see program output
         OutputPanel.AppendOutput($"\n========== Running: {Path.GetFileName(buildResult.ExecutablePath)} ==========\n");
@@ -4433,6 +4352,7 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             OutputPanel.AppendOutput("Failed to start program.\n");
         }
+        return success;
     }
 
     /// <summary>

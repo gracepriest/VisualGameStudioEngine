@@ -15,10 +15,15 @@ public partial class MainWindowViewModel
 
     private void ConnectExtensionHost()
     {
+        ConnectExtensionUi();
         _workspaceService.WorkspaceChanged += (_, _) => _ = SendWorkspaceFoldersAsync();
         _extensionService.ExtensionHostStateChanged += (_, running) =>
         {
-            if (running) OnUiThread(SendOpenDocuments);
+            if (running) OnUiThread(() =>
+            {
+                SendOpenDocuments();
+                SendActiveEditor(again: true); // after the documents: it names one of them
+            });
         };
         _extensionService.ExtensionDisabled += (_, e) => OnUiThread(() => RemoveThemesOf(e.Extension.Id));
         _extensionService.ExtensionUninstalled += (_, e) => OnUiThread(() => RemoveThemesOf(e.Extension.Id));
@@ -52,7 +57,7 @@ public partial class MainWindowViewModel
     {
         foreach (var (path, document) in _openDocuments.ToList())
         {
-            var language = LanguageFileTypes.GetEditorLanguageId(path);
+            var language = _documentLanguages.GetValueOrDefault(path) ?? LanguageFileTypes.GetEditorLanguageId(path);
             if (!string.IsNullOrEmpty(language))
             {
                 _ = _extensionService.NotifyDocumentOpenedAsync(path, language, 1, document.TextDocument.Text);

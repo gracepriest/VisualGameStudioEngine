@@ -111,6 +111,18 @@ public class OpenVsxClient : IDisposable
         return await response.Content.ReadAsStringAsync(ct);
     }
 
+    /// <summary>Downloads a small file the registry lists for an extension, such as its icon. Throws when it is larger
+    /// than <paramref name="maxBytes"/>.</summary>
+    public async Task<byte[]> GetBytesAsync(string url, int maxBytes, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.Accept.ParseAdd("*/*");
+        using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+        response.EnsureSuccessStatusCode();
+        await response.Content.LoadIntoBufferAsync(maxBytes);
+        return await response.Content.ReadAsByteArrayAsync(ct);
+    }
+
     /// <summary>
     /// Gets information about a specific version of an extension.
     /// </summary>

@@ -92,6 +92,38 @@ public class TaskRunnerService : ITaskRunnerService
         _cachedProjectPath = projectPath;
     }
 
+    /// <summary>Writes one argument so that the program gets exactly this text.</summary>
+    /// <param name="shell">Whether the system shell reads it first, and would take a character such as &amp; for its own.</param>
+    public static string QuoteArgument(string argument, bool shell)
+    {
+        if (shell && !OperatingSystem.IsWindows())
+        {
+            return argument.Length > 0 && argument.All(c => char.IsLetterOrDigit(c) || "-_./=:,+@%".Contains(c))
+                ? argument
+                : "'" + argument.Replace("'", "'\\''") + "'";
+        }
+
+        const string forCmd = "&|<>^()%!;,=";
+        var plain = argument.Length > 0 && !argument.Contains('"') && !argument.Any(char.IsWhiteSpace) &&
+                    !argument.Contains("${") && !(shell && argument.Any(forCmd.Contains));
+        if (plain) return argument;
+
+        // How Windows programs read their command line: backslashes count only before a quote, and are doubled there.
+        var quoted = new System.Text.StringBuilder("\"");
+        var backslashes = 0;
+        foreach (var c in argument)
+        {
+            if (c == '"') quoted.Append('\\', backslashes + 1);
+            backslashes = c == '\\' ? backslashes + 1 : 0;
+            quoted.Append(c);
+        }
+        quoted.Append('\\', backslashes).Append('"');
+        if (!shell || !argument.Contains('"')) return quoted.ToString();
+
+        // cmd does not know \" and would see the text end there, so it is shown no quotes at all: ^ takes the meaning of each.
+        return string.Concat(quoted.ToString().Select(c => c == '"' || forCmd.Contains(c) ? $"^{c}" : c.ToString()));
+    }
+
     public async Task<int> RunTaskAsync(TaskDefinition task, string workspaceFolder, CancellationToken ct = default)
     {
         var stopwatch = Stopwatch.StartNew();
@@ -125,7 +157,8 @@ public class TaskRunnerService : ITaskRunnerService
                     var fullCmd = taskArgs != null && taskArgs.Length > 0
                         ? $"{command} {string.Join(" ", taskArgs)}"
                         : command;
-                    startInfo.Arguments = $"/c {fullCmd}";
+                    // /s with the outer quotes: cmd takes exactly those away, whatever quotes the command has itself.
+                    startInfo.Arguments = $"/s /c \"{fullCmd}\"";
                 }
                 else
                 {
@@ -133,7 +166,8 @@ public class TaskRunnerService : ITaskRunnerService
                     var fullCmd = taskArgs != null && taskArgs.Length > 0
                         ? $"{command} {string.Join(" ", taskArgs)}"
                         : command;
-                    startInfo.Arguments = $"-c \"{fullCmd.Replace("\"", "\\\"")}\"";
+                    startInfo.ArgumentList.Add("-c");
+                    startInfo.ArgumentList.Add(fullCmd);
                 }
             }
             else

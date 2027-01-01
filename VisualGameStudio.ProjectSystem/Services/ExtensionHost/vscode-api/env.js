@@ -90,7 +90,7 @@ function createEnvApi(rpc) {
              * @returns {Promise<void>}
              */
             writeText(text) {
-                return rpc.sendRequest('env/clipboardWrite', { text });
+                return rpc.sendRequest('env/clipboardWrite', { text: String(text) });
             },
         },
 

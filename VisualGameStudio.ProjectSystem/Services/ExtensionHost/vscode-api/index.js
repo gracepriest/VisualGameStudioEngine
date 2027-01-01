@@ -7,6 +7,7 @@
 // and configuration are scoped to that extension.
 // ---------------------------------------------------------------------------
 
+const fs = require('fs');
 const path = require('path');
 const { EventEmitter, Disposable, CancellationTokenSource, CancellationToken } = require('./event');
 const { createCommandsApi } = require('./commands');
@@ -15,6 +16,8 @@ const { createWorkspaceApi } = require('./workspace');
 const { createDebugApi } = require('./debug');
 const { createTasksApi } = require('./tasks');
 const { createEnvApi } = require('./env');
+const { contributedDefaults } = require('./configuration');
+const Uri = require('../utils/uri');
 
 // Optional modules — may not exist yet; provide safe fallbacks
 let types = {};
@@ -60,6 +63,8 @@ const SymbolKind = Object.freeze({
     Null: 20, EnumMember: 21, Struct: 22, Event: 23, Operator: 24,
     TypeParameter: 25,
 });
+
+const QuickPickItemKind = Object.freeze({ Separator: -1, Default: 0 });
 
 const TreeItemCollapsibleState = Object.freeze({
     None: 0,
@@ -145,6 +150,7 @@ const builtinEnums = {
     CompletionItemKind,
     CompletionItemTag,
     SymbolKind,
+    QuickPickItemKind,
     TreeItemCollapsibleState,
     ViewColumn,
     TextEditorRevealType,
@@ -171,15 +177,24 @@ const builtinEnums = {
  * @param {object} documentManager DocumentManager instance
  * @param {object|null} providerRegistry ProviderRegistry instance (may be null)
  * @param {object|null} config     Initial workspace configuration snapshot
+ * @param {object} pkg            The extension's package.json
  * @returns {object} A VS Code-compatible API object
  */
-function createVscodeApi(extensionId, extensionPath, rpc, documentManager, providerRegistry, config) {
-    const commands = createCommandsApi(rpc, extensionId);
-    const window = createWindowApi(rpc, extensionId);
-    const workspace = createWorkspaceApi(rpc, documentManager);
+function createVscodeApi(extensionId, extensionPath, rpc, documentManager, providerRegistry, config, pkg) {
+    const forCommands = { parseUri: Uri.parse };
+    const commands = createCommandsApi(rpc, extensionId, forCommands);
+    const workspace = createWorkspaceApi(rpc, documentManager, contributedDefaults(pkg));
+    const views = Object.values((pkg && pkg.contributes && pkg.contributes.views) || {}).flat();
+    const window = createWindowApi(rpc, extensionId, {
+        extensionPath,
+        viewNames: Object.fromEntries(views.map(view => [view.id, view.name])),
+        commands,
+        workspace,
+    });
     const debug = createDebugApi(rpc, extensionId);
     const tasks = createTasksApi(rpc, extensionId);
     const env = createEnvApi(rpc);
+    Object.assign(forCommands, { window, workspace, env });
 
     // Languages API is optional — depends on languages.js + provider-registry.js
     let languages = null;
@@ -307,11 +322,24 @@ function createVscodeApi(extensionId, extensionPath, rpc, documentManager, provi
 }
 
 // ---------------------------------------------------------------------------
-// Memento — simple in-memory key/value store for ExtensionContext state
+// Memento — the key/value store behind an ExtensionContext's state
 // ---------------------------------------------------------------------------
 
-function createMemento() {
+/** @param {string} [file]  Where to keep it. Without one it lasts until the host stops. */
+function createMemento(file) {
     const store = new Map();
+    try {
+        if (file) Object.entries(JSON.parse(fs.readFileSync(file, 'utf8'))).forEach(([k, v]) => store.set(k, v));
+    } catch (_) { /* nothing saved yet, or not readable: start empty */ }
+
+    function save() {
+        if (!file) return;
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        // Written beside it first, so that a crash half way leaves the old state.
+        fs.writeFileSync(`${file}.new`, JSON.stringify(Object.fromEntries(store)));
+        fs.renameSync(`${file}.new`, file);
+    }
+
     return {
         keys() {
             return [...store.keys()];
@@ -325,8 +353,10 @@ function createMemento() {
             } else {
                 store.set(key, value);
             }
+            try { save(); } catch (err) { return Promise.reject(err); }
             return Promise.resolve();
         },
+        setKeysForSync() { },
     };
 }
 

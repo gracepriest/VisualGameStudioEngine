@@ -1,17 +1,36 @@
 'use strict';
 
 const { Disposable } = require('./event');
+const { EditBuilder } = require('./text-editor');
+
+/** Map<command, { callback, extensionId }>: of every extension, because any of them may run another's command */
+const registered = new Map();
+
+/** Runs a command an extension registered. Rejects with 'Command not found:' when none did. */
+async function runRegistered(command, args) {
+    const found = registered.get(command);
+    if (!found) throw new Error(`Command not found: ${command}`);
+    return found.callback(...(args || []));
+}
 
 /**
  * Creates the vscode.commands namespace API.
  *
  * @param {object} rpc   - JSON-RPC module with sendRequest / sendNotification.
  * @param {string} extensionId - The owning extension identifier.
+ * @param {{ window: object, workspace: object, env: object, parseUri: Function }} api - The extension's other namespaces, filled in once they exist.
  * @returns {object} commands namespace
  */
-function createCommandsApi(rpc, extensionId) {
-    /** @type {Map<string, Function>} */
-    const localCommands = new Map();
+function createCommandsApi(rpc, extensionId, api) {
+    /** VS Code's own commands that need something only this side has. */
+    const builtIn = {
+        // It switches menu items on and off by a condition the IDE's menus do not have.
+        setContext: () => undefined,
+        'vscode.open': (target, options) => {
+            const uri = api.parseUri(target);
+            return uri.scheme === 'file' ? api.window.showTextDocument(uri, options) : api.env.openExternal(uri);
+        },
+    };
 
     return {
         /**
@@ -22,11 +41,13 @@ function createCommandsApi(rpc, extensionId) {
          * @returns {Disposable}
          */
         registerCommand(command, callback, thisArg) {
-            const wrapped = thisArg ? callback.bind(thisArg) : callback;
-            localCommands.set(command, wrapped);
+            const entry = { callback: thisArg ? callback.bind(thisArg) : callback, extensionId };
+            registered.set(command, entry);
             rpc.sendNotification('registerCommand', { command, extensionId });
             return new Disposable(() => {
-                localCommands.delete(command);
+                // Only its own: a newer version of the extension may have taken the name by now.
+                if (registered.get(command) !== entry) return;
+                registered.delete(command);
                 rpc.sendNotification('unregisterCommand', { command, extensionId });
             });
         },
@@ -40,18 +61,12 @@ function createCommandsApi(rpc, extensionId) {
          * @returns {Disposable}
          */
         registerTextEditorCommand(command, callback, thisArg) {
-            return this.registerCommand(command, (...args) => {
-                // Lazy require to avoid circular dependency with window.js
-                let editor;
-                try {
-                    const { _getActiveTextEditor } = require('./window');
-                    editor = _getActiveTextEditor();
-                } catch (_e) {
-                    // window module may not exist yet
-                }
-                if (editor) {
-                    return callback.call(thisArg, editor, editor._edit, ...args);
-                }
+            return this.registerCommand(command, async (...args) => {
+                const editor = api.window.activeTextEditor;
+                if (!editor) return;
+                const builder = new EditBuilder(editor.document.uri);
+                await callback.call(thisArg, editor, builder, ...args);
+                if (!builder.isEmpty) await api.workspace.applyEdit(builder.workspaceEdit);
             });
         },
 
@@ -63,10 +78,8 @@ function createCommandsApi(rpc, extensionId) {
          * @returns {Promise<any>}
          */
         async executeCommand(command, ...args) {
-            const local = localCommands.get(command);
-            if (local) {
-                return Promise.resolve(local(...args));
-            }
+            if (registered.has(command)) return runRegistered(command, args);
+            if (Object.prototype.hasOwnProperty.call(builtIn, command)) return builtIn[command](...args);
             return rpc.sendRequest('executeCommand', { command, args });
         },
 
@@ -76,34 +89,12 @@ function createCommandsApi(rpc, extensionId) {
          * @returns {Promise<string[]>}
          */
         async getCommands(filterInternal) {
-            const local = [...localCommands.keys()];
-            try {
-                const remote = await rpc.sendRequest('getCommands', { filterInternal });
-                if (Array.isArray(remote)) {
-                    const merged = [...new Set([...local, ...remote])];
-                    return filterInternal ? merged.filter(c => !c.startsWith('_')) : merged;
-                }
-            } catch (_e) {
-                // IDE may not support this request yet
-            }
-            return filterInternal ? local.filter(c => !c.startsWith('_')) : local;
-        },
-
-        /**
-         * Internal: execute a locally-registered command (called by the IDE
-         * host when it needs an extension-side command to run).
-         * @param {string} command
-         * @param {any[]} [args]
-         * @returns {Promise<any>}
-         */
-        _executeLocal(command, args) {
-            const local = localCommands.get(command);
-            if (local) {
-                return Promise.resolve(local(...(args || [])));
-            }
-            return Promise.reject(new Error(`Command not found: ${command}`));
+            const own = [...registered.keys(), ...Object.keys(builtIn)];
+            const ide = await rpc.sendRequest('getCommands', { filterInternal: !!filterInternal });
+            const all = [...new Set([...own, ...(ide || [])])];
+            return filterInternal ? all.filter(c => !c.startsWith('_')) : all;
         },
     };
 }
 
-module.exports = { createCommandsApi };
+module.exports = { createCommandsApi, runRegistered };

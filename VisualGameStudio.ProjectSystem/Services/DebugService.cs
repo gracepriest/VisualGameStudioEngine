@@ -384,7 +384,6 @@ public class DebugService : IDebugService
             var startInfo = new ProcessStartInfo
             {
                 FileName = config.Program,  // The executable path
-                Arguments = config.Arguments != null ? string.Join(" ", config.Arguments) : "",
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
@@ -392,6 +391,8 @@ public class DebugService : IDebugService
                 CreateNoWindow = true,
                 WorkingDirectory = config.WorkingDirectory
             };
+            foreach (var argument in config.Arguments ?? Array.Empty<string>()) startInfo.ArgumentList.Add(argument);
+            foreach (var (name, value) in config.Environment) startInfo.Environment[name] = value;
 
             _targetProcess = new Process { StartInfo = startInfo };
             _targetProcess.OutputDataReceived += (s, e) =>

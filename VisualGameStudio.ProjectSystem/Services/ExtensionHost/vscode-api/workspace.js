@@ -1,6 +1,7 @@
 'use strict';
 
 const path = require('path');
+const { createConfiguration } = require('./configuration');
 const { Disposable, EventEmitter } = require('./event');
 const Uri = require('../utils/uri');
 
@@ -9,14 +10,14 @@ const Uri = require('../utils/uri');
  *
  * @param {object} rpc             - JSON-RPC module with sendRequest / sendNotification.
  * @param {object} documentManager - Manages open TextDocument instances.
+ * @param {object} defaults        - The extension's own settings with their defaults.
  * @returns {object} workspace namespace
  */
-function createWorkspaceApi(rpc, documentManager) {
+function createWorkspaceApi(rpc, documentManager, defaults) {
+    const _configuration = createConfiguration(rpc, defaults || {});
+
     /** @type {Array<{uri: object, name: string, index: number}>} */
     let _workspaceFolders = [];
-
-    /** @type {object} Flat settings object pushed from IDE */
-    let _settings = {};
 
     /** @type {Map<string, object>} scheme -> provider */
     const _contentProviders = new Map();
@@ -30,87 +31,7 @@ function createWorkspaceApi(rpc, documentManager) {
 
     // Event emitters
     const _onDidChangeWorkspaceFolders = new EventEmitter();
-    const _onDidChangeConfiguration = new EventEmitter();
-
-    // -----------------------------------------------------------------------
-    // Configuration proxy
-    // -----------------------------------------------------------------------
-
-    /**
-     * Navigate a nested object by dot-separated key path.
-     * @param {object} obj
-     * @param {string} keyPath
-     * @returns {{ found: boolean, value: any }}
-     */
-    function _resolve(obj, keyPath) {
-        if (!keyPath) return { found: true, value: obj };
-        const parts = keyPath.split('.');
-        let current = obj;
-        for (const part of parts) {
-            if (current == null || typeof current !== 'object') {
-                return { found: false, value: undefined };
-            }
-            if (!(part in current)) {
-                return { found: false, value: undefined };
-            }
-            current = current[part];
-        }
-        return { found: true, value: current };
-    }
-
-    /**
-     * Build a Configuration proxy for a given section.
-     * @param {string|undefined} section
-     * @param {object|undefined} _scope - unused for now, kept for API compat
-     * @returns {object}
-     */
-    function _makeConfiguration(section, _scope) {
-        // The "root" for this configuration is _settings[section] (or _settings if no section).
-        function _getRoot() {
-            if (!section) return _settings;
-            const r = _resolve(_settings, section);
-            return r.found ? r.value : {};
-        }
-
-        const config = {
-            get(key, defaultValue) {
-                const root = _getRoot();
-                if (key === undefined) return root;
-                const r = _resolve(root, key);
-                return r.found && r.value !== undefined ? r.value : defaultValue;
-            },
-
-            has(key) {
-                const root = _getRoot();
-                return _resolve(root, key).found;
-            },
-
-            update(key, value, configTarget, overrideInLanguage) {
-                const fullKey = section ? `${section}.${key}` : key;
-                return rpc.sendRequest('configuration/update', {
-                    key: fullKey,
-                    value,
-                    configTarget,
-                    overrideInLanguage,
-                });
-            },
-
-            inspect(key) {
-                const root = _getRoot();
-                const r = _resolve(root, key);
-                const fullKey = section ? `${section}.${key}` : key;
-                return {
-                    key: fullKey,
-                    defaultValue: undefined,
-                    globalValue: r.found ? r.value : undefined,
-                    workspaceValue: undefined,
-                    workspaceFolderValue: undefined,
-                };
-            },
-        };
-
-        return config;
-    }
+    const _onNotebook = new EventEmitter(); // never fires: there are no notebooks
 
     // -----------------------------------------------------------------------
     // File system proxy
@@ -216,10 +137,10 @@ function createWorkspaceApi(rpc, documentManager) {
         },
 
         /** Notebook events — stubs */
-        onDidOpenNotebookDocument: _onDidChangeConfiguration.event,
-        onDidCloseNotebookDocument: _onDidChangeConfiguration.event,
-        onDidChangeNotebookDocument: _onDidChangeConfiguration.event,
-        onDidSaveNotebookDocument: _onDidChangeConfiguration.event,
+        onDidOpenNotebookDocument: _onNotebook.event,
+        onDidCloseNotebookDocument: _onNotebook.event,
+        onDidChangeNotebookDocument: _onNotebook.event,
+        onDidSaveNotebookDocument: _onNotebook.event,
 
         /**
          * Open a text document.
@@ -330,26 +251,12 @@ function createWorkspaceApi(rpc, documentManager) {
         // Configuration
         // -------------------------------------------------------------------
 
-        /**
-         * Get a configuration object.
-         * @param {string} [section]
-         * @param {object} [scope]
-         * @returns {object} Configuration proxy
-         */
-        getConfiguration(section, scope) {
-            return _makeConfiguration(section, scope);
-        },
+        getConfiguration: section => _configuration.getConfiguration(section),
 
-        onDidChangeConfiguration: _onDidChangeConfiguration.event,
+        onDidChangeConfiguration: _configuration.onDidChange,
 
-        /**
-         * Internal: push settings from IDE.
-         * @param {object} settings
-         */
-        _pushConfiguration(settings) {
-            _settings = settings || {};
-            _onDidChangeConfiguration.fire({ affectsConfiguration: () => true });
-        },
+        /** Internal: the settings as the IDE has them now. */
+        _pushConfiguration: settings => _configuration.push(settings),
 
         // -------------------------------------------------------------------
         // File operations

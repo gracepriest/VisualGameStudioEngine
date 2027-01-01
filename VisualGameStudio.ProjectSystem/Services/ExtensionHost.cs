@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.VisualStudio.Threading;
 using StreamJsonRpc;
 using VisualGameStudio.Core.Abstractions.Services;
 
@@ -11,7 +12,7 @@ namespace VisualGameStudio.ProjectSystem.Services;
 /// Manages the Node.js extension host subprocess that runs VS Code extensions.
 /// Communication uses JSON-RPC over stdin/stdout via StreamJsonRpc.
 /// </summary>
-public class ExtensionHost : IDisposable
+public partial class ExtensionHost : IDisposable
 {
     private Process? _hostProcess;
     private JsonRpc? _rpc;
@@ -85,11 +86,6 @@ public class ExtensionHost : IDisposable
     public event EventHandler<OutputChannelMessageArgs>? OutputChannelMessage;
 
     /// <summary>
-    /// Raised when an extension sets a status bar item.
-    /// </summary>
-    public event EventHandler<StatusBarItemArgs>? StatusBarItemChanged;
-
-    /// <summary>
     /// Raised when an extension registers a completion provider.
     /// </summary>
     public event EventHandler<CompletionProviderRegisteredArgs>? CompletionProviderRegistered;
@@ -108,26 +104,6 @@ public class ExtensionHost : IDisposable
     /// Raised when an extension registers a language provider.
     /// </summary>
     public event EventHandler<ProviderRegisteredEventArgs>? ProviderRegistered;
-
-    /// <summary>
-    /// Raised when an extension creates a tree view.
-    /// </summary>
-    public event EventHandler<TreeViewEventArgs>? TreeViewCreated;
-
-    /// <summary>
-    /// Raised when an extension requests a tree view refresh.
-    /// </summary>
-    public event EventHandler<TreeViewEventArgs>? TreeViewRefreshRequested;
-
-    /// <summary>
-    /// Raised when an extension creates a webview panel.
-    /// </summary>
-    public event EventHandler<WebViewEventArgs>? WebViewCreated;
-
-    /// <summary>
-    /// Raised when an extension updates webview HTML content.
-    /// </summary>
-    public event EventHandler<WebViewHtmlEventArgs>? WebViewHtmlChanged;
 
     public ExtensionHost(IOutputService outputService, string extensionHostScriptPath)
     {
@@ -175,6 +151,7 @@ public class ExtensionHost : IDisposable
             StandardInputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
             StandardOutputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)
         };
+        if (StorageFolder != null) startInfo.Environment["VGS_EXTENSION_STORAGE"] = StorageFolder;
 
         _hostProcess = new Process { StartInfo = startInfo };
         _hostProcess.EnableRaisingEvents = true;
@@ -204,7 +181,9 @@ public class ExtensionHost : IDisposable
                 _hostProcess.StandardOutput.BaseStream,
                 new SystemTextJsonFormatter());
 
-            _rpc = new JsonRpc(handler);
+            // Handlers start in the order their messages came. Without this they start together on the thread pool, and a
+            // page's HTML could arrive before the page.
+            _rpc = new JsonRpc(handler) { SynchronizationContext = new NonConcurrentSynchronizationContext(sticky: false) };
 
             // Register methods the extension host can call back into the IDE
             _rpc.AddLocalRpcMethod("registerCommand", new Action<string, string>(OnRegisterCommand));
@@ -217,8 +196,45 @@ public class ExtensionHost : IDisposable
             _rpc.AddLocalRpcMethod("languages/publishDiagnostics", new Action<string, JsonElement, string?>(OnPublishDiagnostics));
             _rpc.AddLocalRpcMethod("treeView/create", new Action<string, string, string?>(OnTreeViewCreate));
             _rpc.AddLocalRpcMethod("treeView/refresh", new Action<string, string?>(OnTreeViewRefresh));
-            _rpc.AddLocalRpcMethod("webview/create", new Action<string, string, string, string?>(OnWebviewCreate));
-            _rpc.AddLocalRpcMethod("webview/setHtml", new Action<string, string>(OnWebviewSetHtml));
+            _rpc.AddLocalRpcMethod("treeView/update", new Action<string, string, string, string>(OnTreeViewUpdate));
+            _rpc.AddLocalRpcMethod("treeView/dispose", new Action<string>(OnTreeViewDispose));
+            _rpc.AddLocalRpcMethod("treeView/reveal", new Func<string, string[], bool, bool, bool, Task>(OnTreeViewRevealAsync));
+            _rpc.AddLocalRpcMethod("statusBar/dispose", new Action<string, string>(OnStatusBarDispose));
+            _rpc.AddLocalRpcMethod("outputChannel/show", new Action<string, bool>(OnOutputChannelShow));
+
+            _rpc.AddLocalRpcMethod("webview/create", new Action<string, string, string, string, bool>(OnWebviewCreate));
+            _rpc.AddLocalRpcMethod("webview/setHtml", new Action<string, string, string>(OnWebviewSetHtml));
+            _rpc.AddLocalRpcMethod("webview/setTitle", new Action<string, string>(OnWebviewSetTitle));
+            _rpc.AddLocalRpcMethod("webview/reveal", new Action<string, bool>(OnWebviewReveal));
+            _rpc.AddLocalRpcMethod("webview/dispose", new Action<string>(OnWebviewDispose));
+            _rpc.AddLocalRpcMethod("webview/postMessage", new Func<string, string, Task<bool>>(OnWebviewPostMessageAsync));
+
+            _rpc.AddLocalRpcMethod("window/showQuickPick",
+                new Func<string, JsonElement, string, bool, Task<IReadOnlyList<int>?>>(OnShowQuickPickAsync));
+            _rpc.AddLocalRpcMethod("window/showInputBox",
+                new Func<string, JsonElement, string, bool, Task<string?>>(OnShowInputBoxAsync));
+            _rpc.AddLocalRpcMethod("window/withdrawQuestion", new Action<string>(OnWithdrawQuestion));
+            _rpc.AddLocalRpcMethod("window/showOpenDialog",
+                new Func<JsonElement, string, Task<IReadOnlyList<string>?>>(OnShowOpenDialogAsync));
+            _rpc.AddLocalRpcMethod("window/showSaveDialog", new Func<JsonElement, string, Task<string?>>(OnShowSaveDialogAsync));
+            _rpc.AddLocalRpcMethod("window/showTextDocument",
+                new Func<string, JsonElement, string, Task<bool>>(OnShowTextDocumentAsync));
+            _rpc.AddLocalRpcMethod("languages/getLanguages", new Func<Task<IReadOnlyList<string>>>(OnGetLanguagesAsync));
+            _rpc.AddLocalRpcMethod("languages/setLanguage", new Func<string, string, Task<bool>>(OnSetLanguageAsync));
+            _rpc.AddLocalRpcMethod("configuration/update", new Func<string, string?, bool, Task>(OnConfigurationUpdateAsync));
+            _rpc.AddLocalRpcMethod("env/clipboardRead", new Func<Task<string>>(OnClipboardReadAsync));
+            _rpc.AddLocalRpcMethod("env/clipboardWrite", new Func<string, Task>(OnClipboardWriteAsync));
+            _rpc.AddLocalRpcMethod("env/openExternal", new Func<string, Task<bool>>(OnOpenExternalAsync));
+            _rpc.AddLocalRpcMethod("executeCommand", new Func<string, JsonElement, Task>(OnExecuteCommandAsync));
+            _rpc.AddLocalRpcMethod("getCommands", new Func<bool, Task<IReadOnlyList<string>>>(OnGetCommandsAsync));
+            _rpc.AddLocalRpcMethod("secrets/get", new Func<string, string, string?>(OnSecretsGet));
+            _rpc.AddLocalRpcMethod("secrets/store", new Action<string, string, string>(OnSecretsStore));
+            _rpc.AddLocalRpcMethod("secrets/delete", new Action<string, string>(OnSecretsDelete));
+            _rpc.AddLocalRpcMethod("debug/startDebugging",
+                new Func<string?, string?, string?, bool, Task<bool>>(OnStartDebuggingAsync));
+            _rpc.AddLocalRpcMethod("debug/stopDebugging", new Func<string?, Task>(OnStopDebuggingAsync));
+            _rpc.AddLocalRpcMethod("tasks/executeTask", new Action<string, JsonElement>(OnExecuteTask));
+            _rpc.AddLocalRpcMethod("tasks/terminate", new Action<string>(OnTerminateTask));
             _rpc.AddLocalRpcMethod("workspace/applyEdit", new Func<JsonElement, Task<bool>>(OnApplyEditAsync));
 
             // workspace.fs — REQUESTS, so an unregistered one is not a silent no-op like the
@@ -248,6 +264,7 @@ public class ExtensionHost : IDisposable
 
             // Before any extension activates: most read workspaceFolders in activate().
             await SendWorkspaceFoldersAsync(_workspaceFolders, Array.Empty<string>());
+            await SendSettingsAsync();
 
             IsRunning = true;
             StateChanged?.Invoke(this, true);
@@ -512,26 +529,6 @@ public class ExtensionHost : IDisposable
     {
         if (!IsRunning || _rpc == null) return;
         try { await _rpc.NotifyWithParameterObjectAsync("textDocument/didSave", new { uri = ToDocumentUri(uri),text }); }
-        catch { }
-    }
-
-    /// <summary>
-    /// Notifies the extension host that configuration changed.
-    /// </summary>
-    public async Task NotifyConfigurationChangedAsync(object settings, CancellationToken ct = default)
-    {
-        if (!IsRunning || _rpc == null) return;
-        try { await _rpc.NotifyWithParameterObjectAsync("workspace/didChangeConfiguration", new { settings }); }
-        catch { }
-    }
-
-    /// <summary>
-    /// Notifies the extension host that the active editor changed.
-    /// </summary>
-    public async Task NotifyActiveEditorChangedAsync(string? uri, string? languageId, CancellationToken ct = default)
-    {
-        if (!IsRunning || _rpc == null) return;
-        try { await _rpc.NotifyWithParameterObjectAsync("activeEditor/didChange", new { uri = ToDocumentUri(uri),languageId }); }
         catch { }
     }
 
@@ -1003,12 +1000,19 @@ public class ExtensionHost : IDisposable
         int alignment = 0, int priority = 0, string? name = null,
         string? accessibilityInformation = null, bool visible = true)
     {
-        StatusBarItemChanged?.Invoke(this, new StatusBarItemArgs
+        if (!visible)
         {
-            ExtensionId = extensionId,
+            Ui?.RemoveStatusBarItem(id);
+            return;
+        }
+        Ui?.UpdateStatusBarItem(new ExtensionStatusBarItem
+        {
+            Id = id,
             Text = text ?? "",
             Tooltip = tooltip,
-            Command = command
+            HasCommand = !string.IsNullOrEmpty(command),
+            OnRight = alignment == 2,
+            Priority = priority
         });
     }
 
@@ -1092,42 +1096,7 @@ public class ExtensionHost : IDisposable
     private void OnTreeViewCreate(string extensionId, string viewId, string? title = null)
     {
         _outputService.WriteLine($"[ExtensionHost] Tree view created: {viewId} (by {extensionId})", OutputCategory.General);
-        TreeViewCreated?.Invoke(this, new TreeViewEventArgs
-        {
-            ExtensionId = extensionId,
-            ViewId = viewId,
-            Title = title
-        });
-    }
-
-    private void OnTreeViewRefresh(string viewId, string? element)
-    {
-        TreeViewRefreshRequested?.Invoke(this, new TreeViewEventArgs
-        {
-            ViewId = viewId,
-            Element = element
-        });
-    }
-
-    private void OnWebviewCreate(string extensionId, string panelId, string viewType, string? title)
-    {
-        _outputService.WriteLine($"[ExtensionHost] Webview created: {panelId} ({viewType}) (by {extensionId})", OutputCategory.General);
-        WebViewCreated?.Invoke(this, new WebViewEventArgs
-        {
-            ExtensionId = extensionId,
-            PanelId = panelId,
-            ViewType = viewType,
-            Title = title
-        });
-    }
-
-    private void OnWebviewSetHtml(string panelId, string html)
-    {
-        WebViewHtmlChanged?.Invoke(this, new WebViewHtmlEventArgs
-        {
-            PanelId = panelId,
-            Html = html
-        });
+        Ui?.CreateTreeView(viewId, extensionId, title ?? viewId);
     }
 
     /// <summary>
@@ -1195,6 +1164,7 @@ public class ExtensionHost : IDisposable
         _outputService.WriteError($"[ExtensionHost] Process exited unexpectedly with code {exitCode}.", OutputCategory.General);
 
         IsRunning = false;
+        EndWhatExtensionsStarted();
         StateChanged?.Invoke(this, false);
         HostCrashed?.Invoke(this, EventArgs.Empty);
     }
@@ -1237,6 +1207,7 @@ public class ExtensionHost : IDisposable
 
     private void CleanupProcess()
     {
+        EndWhatExtensionsStarted();
         _rpc?.Dispose();
         _rpc = null;
 
@@ -1301,17 +1272,6 @@ public class OutputChannelMessageArgs : EventArgs
 }
 
 /// <summary>
-/// Event args for status bar item changes.
-/// </summary>
-public class StatusBarItemArgs : EventArgs
-{
-    public string ExtensionId { get; set; } = "";
-    public string Text { get; set; } = "";
-    public string? Tooltip { get; set; }
-    public string? Command { get; set; }
-}
-
-/// <summary>
 /// Event args for completion provider registration.
 /// </summary>
 public class CompletionProviderRegisteredArgs : EventArgs
@@ -1341,39 +1301,8 @@ public class ProviderRegisteredEventArgs : EventArgs
     public string? MetadataJson { get; set; }
 }
 
-/// <summary>
-/// Event args for tree view operations.
-/// </summary>
-public class TreeViewEventArgs : EventArgs
-{
-    public string ExtensionId { get; set; } = "";
-    public string ViewId { get; set; } = "";
-    public string? Title { get; set; }
-    public string? Element { get; set; }
-}
-
 // SaveAllRequestedEventArgs lives in VisualGameStudio.Core.Abstractions.Services alongside the other
 // extension event args, because IExtensionService forwards this event and Core cannot see this
 // assembly.
-
-/// <summary>
-/// Event args for webview creation.
-/// </summary>
-public class WebViewEventArgs : EventArgs
-{
-    public string ExtensionId { get; set; } = "";
-    public string PanelId { get; set; } = "";
-    public string ViewType { get; set; } = "";
-    public string? Title { get; set; }
-}
-
-/// <summary>
-/// Event args for webview HTML content changes.
-/// </summary>
-public class WebViewHtmlEventArgs : EventArgs
-{
-    public string PanelId { get; set; } = "";
-    public string Html { get; set; } = "";
-}
 
 #endregion

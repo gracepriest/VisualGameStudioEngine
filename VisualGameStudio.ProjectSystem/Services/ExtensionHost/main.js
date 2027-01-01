@@ -66,6 +66,9 @@ const rpc = require('./rpc');
 const { DocumentManager } = require('./document-manager');
 const { createVscodeApi, createMemento } = require('./vscode-api/index');
 const { EventEmitter, CancellationTokenSource } = require('./vscode-api/event');
+const { runRegistered } = require('./vscode-api/commands');
+const { validateInput } = require('./vscode-api/dialogs');
+const webviewServer = require('./webview-server').server;
 const Uri = require('./utils/uri');
 
 // Optional: provider-registry may not exist yet
@@ -108,6 +111,23 @@ function facadeOfFile(file) {
     }
     return null;
 }
+
+/** The APIs of every extension, the ones still starting included: activate() may already need the IDE's answers */
+function* allFacades() {
+    for (const facade of extensionFacades.values()) yield facade.api;
+}
+
+/** What a view or page id leads to, in whichever extension made it */
+function findInWindows(list, id) {
+    for (const api of allFacades()) {
+        const found = api.window[list].get(id);
+        if (found) return found;
+    }
+    return undefined;
+}
+
+/** { document, selection } of the editor in front, or null */
+let activeEditor = null;
 
 /** Workspace folders received from IDE */
 let workspaceFolders = [];
@@ -248,8 +268,10 @@ async function activateExtension(extensionPath, extensionId) {
             rpc,
             documentManager,
             providerRegistry,
-            globalConfig
+            globalConfig,
+            pkg
         );
+        if (activeEditor) facade.window._setActiveEditor(activeEditor.document, activeEditor.selection);
 
         // 4. Set workspace folders on the facade
         if (workspaceFolders.length > 0) {
@@ -287,6 +309,7 @@ async function activateExtension(extensionPath, extensionId) {
         if (pending.cancelled) {
             await callDeactivate(extensionModule);
             disposeAll(subscriptions);
+            facade.window._disposeAll();
             return { activated: false, error: 'It was stopped while it was starting' };
         }
         pendingActivations.delete(extensionId);
@@ -307,12 +330,14 @@ async function activateExtension(extensionPath, extensionId) {
 
         return { activated: true, hasMain: true };
     } catch (err) {
+        disposeAll(pending.subscriptions);
         // Not when it was stopped: a newer version may have these places by now.
         if (!pending.cancelled) {
+            const facade = extensionFacades.get(extensionId);
+            if (facade) facade.api.window._disposeAll();
             pendingActivations.delete(extensionId);
             extensionFacades.delete(extensionId);
         }
-        disposeAll(pending.subscriptions);
         rpc.sendNotification('log', {
             level: 'error',
             message: `Failed to activate ${extensionId}: ${err.message}\n${err.stack || ''}`,
@@ -362,8 +387,10 @@ async function deactivateExtension(extensionId) {
     if (pending) {
         pending.cancelled = true;
         pendingActivations.delete(extensionId);
+        const { api } = extensionFacades.get(extensionId);
         extensionFacades.delete(extensionId);
         disposeAll(pending.subscriptions);
+        api.window._disposeAll();
         forgetFiles(pending.path);
         return { deactivated: true };
     }
@@ -378,6 +405,7 @@ async function deactivateExtension(extensionId) {
 
     const error = await callDeactivate(ext.module);
     if (ext.context) disposeAll(ext.context.subscriptions);
+    if (ext.facade) ext.facade.window._disposeAll();
     extensionFacades.delete(extensionId);
     forgetFiles(ext.path);
 
@@ -396,11 +424,28 @@ async function deactivateAll() {
 // ExtensionContext factory
 // ---------------------------------------------------------------------------
 
+/** Where an extension keeps its data: outside its own folder, which an update replaces. */
+function storageFolders(extensionId, extensionPath) {
+    const root = process.env.VGS_EXTENSION_STORAGE;
+    if (!root) {
+        return { storage: path.join(extensionPath, '.storage'), global: path.join(extensionPath, '.global-storage'), saved: false };
+    }
+    const own = path.join(root, extensionId);
+    const workspace = workspaceFolders.length
+        ? require('crypto').createHash('sha256').update(String(workspaceFolders[0].uri)).digest('hex').slice(0, 16)
+        : null;
+    return {
+        storage: path.join(own, 'workspaces', workspace || 'none'), global: path.join(own, 'global'), saved: true, workspace,
+    };
+}
+
 function createExtensionContext(extensionId, extensionPath, subscriptions, facade, pkg) {
     const extensionUri = Uri.file(extensionPath);
-    const storagePath = path.join(extensionPath, '.storage');
-    const globalStoragePath = path.join(extensionPath, '.global-storage');
-    const logPath = path.join(extensionPath, '.logs');
+    const folders = storageFolders(extensionId, extensionPath);
+    const storagePath = folders.storage;
+    const globalStoragePath = folders.global;
+    const logPath = path.join(path.dirname(globalStoragePath), '.logs');
+    const secretsChanged = new EventEmitter();
 
     return {
         subscriptions,
@@ -413,8 +458,8 @@ function createExtensionContext(extensionId, extensionPath, subscriptions, facad
         logPath,
         logUri: Uri.file(logPath),
         extensionMode: 1, // Production
-        workspaceState: createMemento(),
-        globalState: createMemento(),
+        workspaceState: createMemento(folders.saved && folders.workspace ? path.join(storagePath, 'state.json') : undefined),
+        globalState: createMemento(folders.saved ? path.join(globalStoragePath, 'state.json') : undefined),
 
         asAbsolutePath(relativePath) {
             return path.join(extensionPath, relativePath);
@@ -436,16 +481,19 @@ function createExtensionContext(extensionId, extensionPath, subscriptions, facad
 
         // Secrets — proxy to IDE via RPC
         secrets: {
-            get(key) {
-                return rpc.sendRequest('secrets/get', { extensionId, key });
+            async get(key) {
+                const value = await rpc.sendRequest('secrets/get', { extensionId, key });
+                return value === null ? undefined : value;
             },
-            store(key, value) {
-                return rpc.sendRequest('secrets/store', { extensionId, key, value });
+            async store(key, value) {
+                await rpc.sendRequest('secrets/store', { extensionId, key, value: String(value) });
+                secretsChanged.fire({ key });
             },
-            delete(key) {
-                return rpc.sendRequest('secrets/delete', { extensionId, key });
+            async delete(key) {
+                await rpc.sendRequest('secrets/delete', { extensionId, key });
+                secretsChanged.fire({ key });
             },
-            onDidChange: new EventEmitter().event,
+            onDidChange: secretsChanged.event,
         },
 
         // Environment variables for the extension
@@ -549,16 +597,11 @@ function wireExtensionsApi(facade) {
 rpc.onRequest('initialize', (params) => {
     if (params.workspaceFolders) {
         workspaceFolders = params.workspaceFolders;
-        // Push to already-loaded extensions
-        for (const [, ext] of loadedExtensions) {
-            if (ext.facade) ext.facade.workspace._setWorkspaceFolders(workspaceFolders);
-        }
+        for (const api of allFacades()) api.workspace._setWorkspaceFolders(workspaceFolders);
     }
     if (params.configuration) {
         globalConfig = params.configuration;
-        for (const [, ext] of loadedExtensions) {
-            if (ext.facade) ext.facade.workspace._pushConfiguration(params.configuration);
-        }
+        for (const api of allFacades()) api.workspace._pushConfiguration(params.configuration);
     }
     return {
         capabilities: {
@@ -578,23 +621,7 @@ rpc.onRequest('deactivateExtension', async (params) => {
     return await deactivateExtension(params.extensionId);
 });
 
-rpc.onRequest('executeCommand', async (params) => {
-    const command = params.command;
-    const args = params.args || [];
-
-    // Try each loaded extension's local command registry
-    for (const [, ext] of loadedExtensions) {
-        if (!ext.facade) continue;
-        try {
-            const result = await ext.facade.commands._executeLocal(command, args);
-            return result;
-        } catch (err) {
-            if (err && err.message && err.message.startsWith('Command not found:')) continue;
-            throw err;
-        }
-    }
-    throw new Error(`Command not found: ${command}`);
-});
+rpc.onRequest('executeCommand', params => runRegistered(params.command, params.args));
 
 rpc.onRequest('fireActivationEvent', async (params) => {
     const event = params.event;
@@ -781,90 +808,74 @@ for (const [method, type, paramMapper] of providerRequestTypes) {
 // ---------------------------------------------------------------------------
 
 rpc.onRequest('treeView/getChildren', async (params) => {
-    const viewId = params.viewId;
-    const element = params.element; // null for root
-
-    // Search all extensions for a registered TreeView with this ID
-    for (const [, ext] of loadedExtensions) {
-        if (!ext.facade || !ext.facade.window._treeViews) continue;
-        const treeView = ext.facade.window._treeViews.get(viewId);
-        if (!treeView || !treeView._provider) continue;
-
-        const provider = treeView._provider;
-        if (typeof provider.getChildren === 'function') {
-            const children = await Promise.resolve(provider.getChildren(element || undefined));
-            if (!children) return [];
-
-            // Resolve each child to a TreeItem
-            const items = [];
-            for (const child of children) {
-                let treeItem = child;
-                if (typeof provider.getTreeItem === 'function') {
-                    treeItem = await Promise.resolve(provider.getTreeItem(child));
-                }
-                items.push({
-                    label: typeof treeItem.label === 'string' ? treeItem.label : (treeItem.label && treeItem.label.label) || '',
-                    description: treeItem.description || '',
-                    tooltip: treeItem.tooltip || '',
-                    collapsibleState: treeItem.collapsibleState || 0,
-                    command: treeItem.command || null,
-                    iconPath: treeItem.iconPath || null,
-                    contextValue: treeItem.contextValue || '',
-                    id: treeItem.id || undefined,
-                    _element: child, // keep reference for subsequent getChildren calls
-                });
-            }
-            return items;
-        }
-    }
-    return [];
+    const view = findInWindows('_treeViews', params.viewId);
+    return view ? await view.children(params.element) : [];
 });
 
 rpc.onRequest('treeView/getTreeItem', async (params) => {
-    const viewId = params.viewId;
-    const element = params.element;
+    const view = findInWindows('_treeViews', params.viewId);
+    return view ? await view.item(params.element) : null;
+});
 
-    for (const [, ext] of loadedExtensions) {
-        if (!ext.facade || !ext.facade.window._treeViews) continue;
-        const treeView = ext.facade.window._treeViews.get(viewId);
-        if (!treeView || !treeView._provider) continue;
-
-        const provider = treeView._provider;
-        if (typeof provider.getTreeItem === 'function') {
-            const item = await Promise.resolve(provider.getTreeItem(element));
-            if (!item) return null;
-            return {
-                label: typeof item.label === 'string' ? item.label : (item.label && item.label.label) || '',
-                description: item.description || '',
-                tooltip: item.tooltip || '',
-                collapsibleState: item.collapsibleState || 0,
-                command: item.command || null,
-                iconPath: item.iconPath || null,
-                contextValue: item.contextValue || '',
-                id: item.id || undefined,
-            };
-        }
+/** Runs something the user started by clicking, and reports what goes wrong: nobody waits for it. */
+async function runClicked(what, action) {
+    try {
+        await action();
+    } catch (err) {
+        rpc.sendNotification('log', { level: 'error', message: `${what}: ${(err && err.message) || err}` });
     }
-    return null;
+}
+
+rpc.onNotification('treeView/run', (params) => {
+    const view = findInWindows('_treeViews', params.viewId);
+    if (view) runClicked(params.viewId, () => view.run(params.element));
+});
+
+rpc.onNotification('treeView/didChange', (params) => {
+    const view = findInWindows('_treeViews', params.viewId);
+    if (view) view.changed(params.kind, params.element, params.visible);
+});
+
+rpc.onNotification('statusBar/run', (params) => {
+    const item = findInWindows('_statusBarItems', params.id);
+    if (item) runClicked(params.id, item.run);
 });
 
 // ---------------------------------------------------------------------------
-// WebView message forwarding
+// Web pages
 // ---------------------------------------------------------------------------
 
-rpc.onRequest('webview/postMessage', (params) => {
-    const panelId = params.panelId;
-    const message = params.message;
+rpc.onNotification('webview/didReceiveMessage', (params) => {
+    const panel = findInWindows('_webviewPanels', params.webviewId);
+    if (panel) panel.receive(params.body);
+});
 
-    for (const [, ext] of loadedExtensions) {
-        if (!ext.facade || !ext.facade.window._webviewPanels) continue;
-        const panel = ext.facade.window._webviewPanels.get(panelId);
-        if (panel && panel.webview && panel.webview._onDidReceiveMessage) {
-            panel.webview._onDidReceiveMessage.fire(message);
-            return true;
-        }
-    }
-    return false;
+rpc.onNotification('webview/didChangeViewState', (params) => {
+    const panel = findInWindows('_webviewPanels', params.webviewId);
+    if (panel) panel.viewStateChanged(params.active, params.visible);
+});
+
+rpc.onNotification('webview/didClose', (params) => {
+    const panel = findInWindows('_webviewPanels', params.webviewId);
+    if (panel) panel.closed();
+});
+
+// ---------------------------------------------------------------------------
+// Questions, tasks and debugging
+// ---------------------------------------------------------------------------
+
+rpc.onRequest('window/validateInput', params => validateInput(params.questionId, params.value));
+
+rpc.onNotification('tasks/didEnd', (params) => {
+    for (const api of allFacades()) api.tasks._onTaskEnded(params.executionId, params.exitCode);
+});
+
+rpc.onNotification('debug/didStart', (params) => {
+    for (const api of allFacades()) api.debug._onSessionStarted(params.session);
+});
+
+rpc.onNotification('debug/didStop', (params) => {
+    for (const api of allFacades()) api.debug._onSessionTerminated(params.session);
 });
 
 // ---------------------------------------------------------------------------
@@ -894,11 +905,7 @@ rpc.onNotification('textDocument/didSave', (params) => {
 
 rpc.onNotification('workspace/didChangeConfiguration', (params) => {
     globalConfig = params.settings;
-    for (const [, ext] of loadedExtensions) {
-        if (ext.facade) {
-            ext.facade.workspace._pushConfiguration(params.settings);
-        }
-    }
+    for (const api of allFacades()) api.workspace._pushConfiguration(params.settings);
 });
 
 rpc.onNotification('workspace/didChangeWorkspaceFolders', (params) => {
@@ -909,26 +916,37 @@ rpc.onNotification('workspace/didChangeWorkspaceFolders', (params) => {
         const removedUris = new Set((params.removed || []).map(f => f.uri || f));
         workspaceFolders = workspaceFolders.filter(f => !removedUris.has(f.uri || f));
     }
-    for (const [, ext] of loadedExtensions) {
-        if (ext.facade) {
-            ext.facade.workspace._setWorkspaceFolders(workspaceFolders);
-        }
-    }
+    for (const api of allFacades()) api.workspace._setWorkspaceFolders(workspaceFolders);
 });
 
 rpc.onNotification('activeEditor/didChange', (params) => {
-    for (const [, ext] of loadedExtensions) {
-        if (ext.facade) {
-            ext.facade.window._setActiveEditor(params);
-        }
-    }
+    const document = params.uri ? documentManager.getDocument(params.uri) : undefined;
+    activeEditor = document ? { document, selection: params.selection } : null;
+    for (const api of allFacades()) api.window._setActiveEditor(document, params.selection);
+});
+
+rpc.onNotification('activeEditor/didChangeSelection', (params) => {
+    if (!activeEditor || activeEditor.document !== documentManager.getDocument(params.uri)) return;
+    activeEditor.selection = params.selection;
+    for (const api of allFacades()) api.window._setSelection(params.selection);
 });
 
 // ---------------------------------------------------------------------------
 // Start the RPC reader and announce readiness
 // ---------------------------------------------------------------------------
 
-rpc.startReading();
+// The address of the pages has to be known first: an extension may ask for it while it starts.
+webviewServer.start().then(() => {
+    // Node ends the process for an error nobody catches, and with it every other extension. It is one extension's mistake.
+    const survive = kind => error => {
+        if (error && error.code === 'EPIPE') process.exit(1); // the IDE is gone
+        console.error(`An extension has an ${kind}: ${(error && error.stack) || error}`);
+    };
+    process.on('unhandledRejection', survive('unhandled rejection'));
+    process.on('uncaughtException', survive('uncaught error'));
 
-rpc.sendNotification('log', { level: 'info', message: 'Extension host started' });
-rpc.sendNotification('ready', {});
+    rpc.startReading();
+
+    rpc.sendNotification('log', { level: 'info', message: 'Extension host started' });
+    rpc.sendNotification('ready', {});
+});

@@ -1773,21 +1773,30 @@ public partial class CodeEditorDocumentViewModel : Document, IDocumentViewModel
         CaretColumn = column;
     }
 
-    public void NavigateTo(int line, int column = 1)
+    /// <param name="anchor">Where the selection begins, when there is to be one. It ends at the caret.</param>
+    public void NavigateTo(int line, int column = 1, (int Line, int Column)? anchor = null)
     {
         if (NavigationRequested is { } handler)
         {
-            handler(this, new NavigationRequestedEventArgs(line, column));
+            handler(this, new NavigationRequestedEventArgs(line, column, anchor));
             return;
         }
 
         // No editor view yet: a tab activated a moment ago has not been laid out. The move waits for the view (it takes it
         // when it attaches) and the caret here says where it will be, rather than the move being lost (plan Task 5.4).
         _pendingNavigation = (line, column);
+        PendingAnchor = anchor;
         UpdateCaretPosition(line, column);
     }
 
     private (int Line, int Column)? _pendingNavigation;
+
+    /// <summary>The start of the selection that goes with the pending move, if any.</summary>
+    public (int Line, int Column)? PendingAnchor { get; private set; }
+
+    /// <summary>The file ending of the language an extension gave this document, or null for the file's own.</summary>
+    [ObservableProperty]
+    private string? _languageExtension;
 
     /// <summary>A <see cref="NavigateTo"/> that came before any editor view was there to take it; cleared once taken.</summary>
     public (int Line, int Column)? TakePendingNavigation()
@@ -2807,8 +2816,11 @@ public class NavigationRequestedEventArgs : EventArgs
     public int Line { get; }
     public int Column { get; }
 
-    public NavigationRequestedEventArgs(int line, int column)
+    public (int Line, int Column)? Anchor { get; }
+
+    public NavigationRequestedEventArgs(int line, int column, (int Line, int Column)? anchor = null)
     {
+        Anchor = anchor;
         Line = line;
         Column = column;
     }
