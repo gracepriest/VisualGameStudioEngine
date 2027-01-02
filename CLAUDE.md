@@ -400,7 +400,8 @@ with the `Dim` path — see `docs/superpowers/specs/2026-09-19-menus-toolbars-st
 Every `__declspec(dllexport)` in `VisualGameStudioEngine/framework.h` needs a matching
 `<DllImport>` in `RaylibWrapper/RaylibWrapper.vb` — `extern "C"`, `__cdecl`, `LPStr`
 string marshaling. The export count is in the thousands and drifts — grep to confirm,
-never trust a cached number. On a successful build the compiler auto-injects the
+never trust a cached number. `EngineWrapperSyncTests` compares every name, parameter and return
+kind, and fails on any drift. On a successful build the compiler auto-injects the
 wrapper reference and deploys the native DLL for game apps.
 
 ## Where things live (don't duplicate it here)

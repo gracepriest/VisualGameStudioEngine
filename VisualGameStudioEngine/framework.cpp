@@ -5340,6 +5340,9 @@ extern "C" {
     void Framework_Level_DestroyAll();
     void Framework_Skeleton_DestroyAll();
     void Framework_BTree_DestroyAll();
+    void Framework_Dialogue_DestroyAll();
+    void Framework_Inventory_DestroyAll();
+    void Framework_Quest_UndefineAll();
 
     void Framework_Resource_DestroyAllEntities() {
         std::vector<Entity> entitiesToDestroy(g_entities.begin(), g_entities.end());
@@ -5375,6 +5378,18 @@ extern "C" {
 
     void Framework_Resource_DestroyAllEvents() {
         Framework_Event_Clear();
+    }
+
+    void Framework_Resource_DestroyAllDialogues() {
+        Framework_Dialogue_DestroyAll();
+    }
+
+    void Framework_Resource_DestroyAllInventories() {
+        Framework_Inventory_DestroyAll();
+    }
+
+    void Framework_Resource_DestroyAllQuests() {
+        Framework_Quest_UndefineAll();
     }
 
     void Framework_Resource_DestroyAllLights() {
@@ -11733,7 +11748,8 @@ extern "C" {
         float screenWidth = (float)GetScreenWidth();
         if (screenWidth > 0 && distance > 0.01f) {
             float normalizedX = dx / fmaxf(distance, g_spatialMaxDist);
-            outPan = 0.5f + normalizedX * 0.5f;
+            // raylib 5.5 pans 1.0 = left, 0.0 = right
+            outPan = 0.5f - normalizedX * 0.5f;
             outPan = fmaxf(0.0f, fminf(1.0f, outPan));
         } else {
             outPan = 0.5f;
@@ -17673,6 +17689,11 @@ extern "C" {
         return path ? path->totalDistance : 0;
     }
 
+    void Framework_Path_Reverse(int pathId) {
+        auto* path = GetNavPath(pathId);
+        if (path) std::reverse(path->waypoints.begin(), path->waypoints.end());
+    }
+
     void Framework_Path_Smooth(int pathId) {
         auto* path = GetNavPath(pathId);
         if (!path || path->waypoints.size() < 3) return;
@@ -17920,6 +17941,10 @@ extern "C" {
             agent->currentWaypoint = 0;
             agent->reachedPathEnd = false;
         }
+    }
+
+    void Framework_Steer_ClearPath(int agentId) {
+        Framework_Steer_SetPath(agentId, -1);
     }
 
     void Framework_Steer_SetPathOffset(int agentId, float offset) {
@@ -19813,6 +19838,15 @@ extern "C" {
     }
 
     // Moving/swapping items
+    bool Framework_Inventory_IsFull(int inventoryId) {
+        auto* inv = GetInventory(inventoryId);
+        if (!inv) return false;
+        for (auto& slot : inv->slots) {
+            if (slot.itemDefId < 0) return false;
+        }
+        return true;
+    }
+
     bool Framework_Inventory_MoveItem(int inventoryId, int fromSlot, int toSlot) {
         auto* inv = GetInventory(inventoryId);
         if (!inv) return false;
@@ -20180,6 +20214,25 @@ extern "C" {
         }
     }
 
+    bool Framework_Inventory_DropItem(int inventoryId, int slotIndex, int quantity) {
+        auto* inv = GetInventory(inventoryId);
+        if (!inv || quantity <= 0) return false;
+        if (slotIndex < 0 || slotIndex >= inv->slotCount) return false;
+
+        int itemDefId = inv->slots[slotIndex].itemDefId;
+        if (itemDefId < 0 || inv->slots[slotIndex].quantity < quantity) return false;
+
+        if (inv->onDropCallback) {
+            if (!inv->onDropCallback(inventoryId, slotIndex, itemDefId, quantity, inv->dropUserData)) return false;
+
+            // The callback may have changed or destroyed the inventory
+            inv = GetInventory(inventoryId);
+            if (!inv || slotIndex >= inv->slotCount || inv->slots[slotIndex].itemDefId != itemDefId) return false;
+        }
+
+        return Framework_Inventory_RemoveItemFromSlot(inventoryId, slotIndex, quantity);
+    }
+
     // ---- Loot Tables ----
 
     int Framework_LootTable_Create(const char* name) {
@@ -20193,10 +20246,17 @@ extern "C" {
         return table.id;
     }
 
+    int Framework_LootTable_GetByName(const char* name) {
+        if (!name) return -1;
+        auto it = g_lootTableByName.find(name);
+        return (it != g_lootTableByName.end()) ? it->second : -1;
+    }
+
     void Framework_LootTable_Destroy(int tableId) {
         auto* table = GetLootTable(tableId);
         if (!table) return;
-        g_lootTableByName.erase(table->name);
+        auto named = g_lootTableByName.find(table->name);
+        if (named != g_lootTableByName.end() && named->second == tableId) g_lootTableByName.erase(named);
         g_lootTables.erase(tableId);
     }
 
@@ -20221,6 +20281,11 @@ extern "C" {
             std::remove_if(table->entries.begin(), table->entries.end(),
                 [itemDefId](const LootEntry& e) { return e.itemDefId == itemDefId; }),
             table->entries.end());
+    }
+
+    void Framework_LootTable_ClearEntries(int tableId) {
+        auto* table = GetLootTable(tableId);
+        if (table) table->entries.clear();
     }
 
     int Framework_LootTable_Roll(int tableId, int* outQuantity) {
@@ -24852,6 +24917,16 @@ extern "C" {
             Framework_Level_DrawLayer(levelId, i, tilesetHandle, tilesPerRow);
     }
 
+    void Framework_Level_DrawCollisions(int levelId, unsigned char r, unsigned char g, unsigned char b, unsigned char a) {
+        auto* level = GetLevel(levelId);
+        if (!level) return;
+        Color color = { r, g, b, a };
+        for (auto& col : level->collisions) {
+            if (col.type == 1) DrawCircleLines((int)col.x, (int)col.y, col.radius, color);
+            else DrawRectangleLinesEx({ col.x, col.y, col.w, col.h }, 1.0f, color);
+        }
+    }
+
     void Framework_Level_DrawLayer(int levelId, int layerIndex, int tilesetHandle, int tilesPerRow) {
         auto* level = GetLevel(levelId);
         if (!level || layerIndex < 0 || layerIndex >= (int)level->layers.size()) return;
@@ -25977,6 +26052,16 @@ extern "C" {
         Framework_Shader_SetVec4(shaderId, loc, x, y, z, w);
     }
 
+    void Framework_Shader_SetMat4ByName(int shaderId, const char* name, const float* matrix) {
+        int loc = Framework_Shader_GetUniformLocation(shaderId, name);
+        Framework_Shader_SetMat4(shaderId, loc, matrix);
+    }
+
+    void Framework_Shader_SetTextureByName(int shaderId, const char* name, int textureHandle) {
+        int loc = Framework_Shader_GetUniformLocation(shaderId, name);
+        Framework_Shader_SetTexture(shaderId, loc, textureHandle);
+    }
+
     void Framework_Shader_SetTime(int shaderId, float time) {
         Framework_Shader_SetFloatByName(shaderId, "time", time);
     }
@@ -26435,6 +26520,15 @@ extern "C" {
         return g_skeletons.find(skeletonId) != g_skeletons.end();
     }
 
+    int Framework_Skeleton_GetByName(const char* name) {
+        if (!name) return -1;
+        int found = -1;
+        for (auto& kv : g_skeletons) {
+            if (kv.second.name == name && (found < 0 || kv.first < found)) found = kv.first;
+        }
+        return found;
+    }
+
     int Framework_Skeleton_AddBone(int skeletonId, const char* boneName, int parentBoneId, float x, float y, float rotation, float length) {
         auto* skel = GetSkeleton(skeletonId);
         if (!skel) return -1;
@@ -26662,6 +26756,11 @@ extern "C" {
     bool Framework_Skeleton_IsAnimationPlaying(int skeletonId) {
         auto* skel = GetSkeleton(skeletonId);
         return skel && skel->playing;
+    }
+
+    int Framework_Skeleton_GetCurrentAnimation(int skeletonId) {
+        auto* skel = GetSkeleton(skeletonId);
+        return skel ? skel->currentAnim : -1;
     }
 
     void Framework_Skeleton_SetAnimationSpeed(int skeletonId, float speed) {

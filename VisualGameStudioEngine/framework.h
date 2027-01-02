@@ -1701,6 +1701,9 @@ extern "C" {
     __declspec(dllexport) int   Framework_Resource_GetTextureCount();
     __declspec(dllexport) int   Framework_Resource_GetSoundCount();
     __declspec(dllexport) int   Framework_Resource_GetFontCount();
+    __declspec(dllexport) int   Framework_Resource_GetAnimClipCount();
+    __declspec(dllexport) int   Framework_Resource_GetTilesetCount();
+    __declspec(dllexport) int   Framework_Resource_GetInventoryCount();
     __declspec(dllexport) int   Framework_Resource_GetUIElementCount();
     __declspec(dllexport) int   Framework_Resource_GetPhysicsBodyCount();
     __declspec(dllexport) int   Framework_Resource_GetTweenCount();
@@ -1741,6 +1744,9 @@ extern "C" {
     __declspec(dllexport) void  Framework_Resource_DestroyAllPools();                     // Destroy all object pools
     __declspec(dllexport) void  Framework_Resource_DestroyAllFSMs();                      // Destroy all state machines
     __declspec(dllexport) void  Framework_Resource_DestroyAllEvents();                    // Unregister all events
+    __declspec(dllexport) void  Framework_Resource_DestroyAllDialogues();                 // Destroy all dialogues
+    __declspec(dllexport) void  Framework_Resource_DestroyAllInventories();               // Destroy all inventories
+    __declspec(dllexport) void  Framework_Resource_DestroyAllQuests();                    // Undefine all quests
     __declspec(dllexport) void  Framework_Resource_DestroyAllLights();                    // Destroy all lights
     __declspec(dllexport) void  Framework_Resource_DestroyAllEmitters();                  // Destroy all particle emitters
     __declspec(dllexport) void  Framework_Resource_DestroyAllBatches();                   // Destroy all sprite batches
@@ -3183,6 +3189,7 @@ extern "C" {
     // Path smoothing
     __declspec(dllexport) void  Framework_Path_Smooth(int pathId);  // Remove unnecessary waypoints
     __declspec(dllexport) void  Framework_Path_SimplifyRDP(int pathId, float epsilon);  // Ramer-Douglas-Peucker
+    __declspec(dllexport) void  Framework_Path_Reverse(int pathId);  // Swap start and end
 
     // Pathfinding options
     __declspec(dllexport) void  Framework_Path_SetDiagonalEnabled(int gridId, bool enabled);
@@ -3221,6 +3228,7 @@ extern "C" {
     __declspec(dllexport) void  Framework_Steer_SetTargetPosition(int agentId, float x, float y);
     __declspec(dllexport) void  Framework_Steer_SetTargetEntity(int agentId, int targetEntity);
     __declspec(dllexport) void  Framework_Steer_SetPath(int agentId, int pathId);  // For path following
+    __declspec(dllexport) void  Framework_Steer_ClearPath(int agentId);  // Stop following a path
     __declspec(dllexport) void  Framework_Steer_SetPathOffset(int agentId, float offset);  // How far ahead to look
 
     // Flocking neighbors
@@ -3513,6 +3521,7 @@ extern "C" {
     __declspec(dllexport) int   Framework_Inventory_GetQuantityAt(int inventoryId, int slotIndex);
     __declspec(dllexport) int   Framework_Inventory_GetSlotQuantity(int inventoryId, int slotIndex);  // Alias for GetQuantityAt
     __declspec(dllexport) bool  Framework_Inventory_IsSlotEmpty(int inventoryId, int slotIndex);
+    __declspec(dllexport) bool  Framework_Inventory_IsFull(int inventoryId);  // True when no slot is empty
     __declspec(dllexport) int   Framework_Inventory_GetFirstEmptySlot(int inventoryId);
     __declspec(dllexport) int   Framework_Inventory_GetEmptySlotCount(int inventoryId);
     __declspec(dllexport) int   Framework_Inventory_GetUsedSlotCount(int inventoryId);
@@ -3565,12 +3574,15 @@ extern "C" {
     __declspec(dllexport) void  Framework_Inventory_SetOnRemoveCallback(int inventoryId, InventoryCallback callback, void* userData);
     __declspec(dllexport) void  Framework_Inventory_SetOnChangeCallback(int inventoryId, InventoryCallback callback, void* userData);
     __declspec(dllexport) void  Framework_Inventory_SetDropCallback(int inventoryId, ItemDropCallback callback, void* userData);
+    __declspec(dllexport) bool  Framework_Inventory_DropItem(int inventoryId, int slotIndex, int quantity);  // The drop callback may return false to refuse
 
     // ---- Loot Tables ----
     __declspec(dllexport) int   Framework_LootTable_Create(const char* name);
+    __declspec(dllexport) int   Framework_LootTable_GetByName(const char* name);  // -1 if there is none
     __declspec(dllexport) void  Framework_LootTable_Destroy(int tableId);
     __declspec(dllexport) void  Framework_LootTable_AddEntry(int tableId, int itemDefId, float weight, int minQty, int maxQty);
     __declspec(dllexport) void  Framework_LootTable_RemoveEntry(int tableId, int itemDefId);
+    __declspec(dllexport) void  Framework_LootTable_ClearEntries(int tableId);
     __declspec(dllexport) int   Framework_LootTable_Roll(int tableId, int* outQuantity);  // Returns itemDefId
     __declspec(dllexport) void  Framework_LootTable_RollMultiple(int tableId, int rolls, int* outItems, int* outQuantities, int bufferSize);
 
@@ -4301,6 +4313,7 @@ extern "C" {
     // Rendering
     __declspec(dllexport) void  Framework_Level_Draw(int levelId, int tilesetHandle, int tilesPerRow);
     __declspec(dllexport) void  Framework_Level_DrawLayer(int levelId, int layerIndex, int tilesetHandle, int tilesPerRow);
+    __declspec(dllexport) void  Framework_Level_DrawCollisions(int levelId, unsigned char r, unsigned char g, unsigned char b, unsigned char a);  // Outlines, for debugging
 
     // ECS Integration
     __declspec(dllexport) void  Framework_Level_SpawnObjects(int levelId);
@@ -4435,6 +4448,8 @@ extern "C" {
     __declspec(dllexport) void  Framework_Shader_SetVec2ByName(int shaderId, const char* name, float x, float y);
     __declspec(dllexport) void  Framework_Shader_SetVec3ByName(int shaderId, const char* name, float x, float y, float z);
     __declspec(dllexport) void  Framework_Shader_SetVec4ByName(int shaderId, const char* name, float x, float y, float z, float w);
+    __declspec(dllexport) void  Framework_Shader_SetMat4ByName(int shaderId, const char* name, const float* matrix);  // 16 floats
+    __declspec(dllexport) void  Framework_Shader_SetTextureByName(int shaderId, const char* name, int textureHandle);
 
     // Built-in shader uniforms (auto-set)
     __declspec(dllexport) void  Framework_Shader_SetTime(int shaderId, float time);
@@ -4470,6 +4485,7 @@ extern "C" {
     __declspec(dllexport) int   Framework_Skeleton_Create(const char* name);
     __declspec(dllexport) void  Framework_Skeleton_Destroy(int skeletonId);
     __declspec(dllexport) bool  Framework_Skeleton_IsValid(int skeletonId);
+    __declspec(dllexport) int   Framework_Skeleton_GetByName(const char* name);  // Oldest match, -1 if there is none
 
     // Bone management
     __declspec(dllexport) int   Framework_Skeleton_AddBone(int skeletonId, const char* boneName, int parentBoneId, float x, float y, float rotation, float length);
@@ -4511,6 +4527,7 @@ extern "C" {
     __declspec(dllexport) void  Framework_Skeleton_SetAnimationTime(int skeletonId, float time);
     __declspec(dllexport) float Framework_Skeleton_GetAnimationTime(int skeletonId);
     __declspec(dllexport) bool  Framework_Skeleton_IsAnimationPlaying(int skeletonId);
+    __declspec(dllexport) int   Framework_Skeleton_GetCurrentAnimation(int skeletonId);  // -1 if none was played
     __declspec(dllexport) void  Framework_Skeleton_SetAnimationSpeed(int skeletonId, float speed);
 
     // Animation blending

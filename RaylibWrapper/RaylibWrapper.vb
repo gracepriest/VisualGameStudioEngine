@@ -277,6 +277,11 @@ Public Module FrameworkWrapper
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Function Framework_IsCursorOnScreen() As <MarshalAs(UnmanagedType.I1)> Boolean
     End Function
+
+    ''' <summary>Draws one pixel</summary>
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_DrawPixel(posX As Integer, posY As Integer, r As Byte, g As Byte, b As Byte, a As Byte)
+    End Sub
 #End Region
 
 #Region "Collisions"
@@ -1422,7 +1427,7 @@ Public Module FrameworkWrapper
 
     ''' <summary>Gets the name of a field in a component type</summary>
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Function Framework_Component_GetFieldName(compType As Integer, fieldIndex As Integer) As <MarshalAs(UnmanagedType.LPStr)> String
+    Public Function Framework_Component_GetFieldName(compType As Integer, fieldIndex As Integer) As IntPtr
     End Function
 
     ''' <summary>Gets the type of a field (0=float, 1=int, 2=bool, 3=string)</summary>
@@ -1449,7 +1454,7 @@ Public Module FrameworkWrapper
 
     ''' <summary>Gets a string field value from a component on an entity</summary>
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Function Framework_Component_GetFieldString(entity As Integer, compType As Integer, fieldIndex As Integer) As <MarshalAs(UnmanagedType.LPStr)> String
+    Public Function Framework_Component_GetFieldString(entity As Integer, compType As Integer, fieldIndex As Integer) As IntPtr
     End Function
 
     ''' <summary>Sets a float field value on a component on an entity</summary>
@@ -2351,6 +2356,16 @@ Public Module FrameworkWrapper
 #End Region
 
 #Region "UI System"
+    ' Callbacks. Keep a reference to the delegate for as long as the engine may call it.
+    <UnmanagedFunctionPointer(CallingConvention.Cdecl)>
+    Public Delegate Sub UICallback(elementId As Integer)
+
+    <UnmanagedFunctionPointer(CallingConvention.Cdecl)>
+    Public Delegate Sub UIValueCallback(elementId As Integer, value As Single)
+
+    <UnmanagedFunctionPointer(CallingConvention.Cdecl)>
+    Public Delegate Sub UITextCallback(elementId As Integer, text As IntPtr)
+
     ' UI Element lifecycle
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl, CharSet:=CharSet.Ansi)>
     Public Function Framework_UI_CreateLabel(text As String, x As Single, y As Single) As Integer
@@ -2570,6 +2585,22 @@ Public Module FrameworkWrapper
     Public Sub Framework_UI_SetTint(elementId As Integer, r As Byte, g As Byte, b As Byte, a As Byte)
     End Sub
 
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_UI_SetClickCallback(elementId As Integer, callback As UICallback)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_UI_SetHoverCallback(elementId As Integer, callback As UICallback)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_UI_SetValueChangedCallback(elementId As Integer, callback As UIValueCallback)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_UI_SetTextChangedCallback(elementId As Integer, callback As UITextCallback)
+    End Sub
+
     ' UI System update/draw
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Sub Framework_UI_Update()
@@ -2632,6 +2663,10 @@ Public Module FrameworkWrapper
 #End Region
 
 #Region "Physics System"
+    ' Callback. Keep a reference to the delegate for as long as the engine may call it.
+    <UnmanagedFunctionPointer(CallingConvention.Cdecl)>
+    Public Delegate Sub PhysicsCollisionCallback(bodyA As Integer, bodyB As Integer, normalX As Single, normalY As Single, depth As Single)
+
     ' World settings
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Sub Framework_Physics_SetGravity(gx As Single, gy As Single)
@@ -2853,6 +2888,26 @@ Public Module FrameworkWrapper
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Function Framework_Physics_GetBodyUserData(bodyHandle As Integer) As Integer
     End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Physics_SetCollisionEnterCallback(callback As PhysicsCollisionCallback)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Physics_SetCollisionStayCallback(callback As PhysicsCollisionCallback)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Physics_SetCollisionExitCallback(callback As PhysicsCollisionCallback)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Physics_SetTriggerEnterCallback(callback As PhysicsCollisionCallback)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Physics_SetTriggerExitCallback(callback As PhysicsCollisionCallback)
+    End Sub
 
     ' Physics queries
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
@@ -4293,7 +4348,7 @@ Public Module FrameworkWrapper
     End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl, CharSet:=CharSet.Ansi)>
-    Public Function Framework_Save_ReadBool(key As String, defaultValue As Boolean) As <MarshalAs(UnmanagedType.I1)> Boolean
+    Public Function Framework_Save_ReadBool(key As String, <MarshalAs(UnmanagedType.I1)> defaultValue As Boolean) As <MarshalAs(UnmanagedType.I1)> Boolean
     End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl, CharSet:=CharSet.Ansi)>
@@ -4389,7 +4444,7 @@ Public Module FrameworkWrapper
     End Sub
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl, CharSet:=CharSet.Ansi)>
-    Public Function Framework_Settings_GetBool(key As String, defaultValue As Boolean) As <MarshalAs(UnmanagedType.I1)> Boolean
+    Public Function Framework_Settings_GetBool(key As String, <MarshalAs(UnmanagedType.I1)> defaultValue As Boolean) As <MarshalAs(UnmanagedType.I1)> Boolean
     End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl, CharSet:=CharSet.Ansi)>
@@ -5930,6 +5985,10 @@ Public Module FrameworkWrapper
     End Sub
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_NavGrid_GetOrigin(gridId As Integer, ByRef outX As Single, ByRef outY As Single)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Sub Framework_NavGrid_SetWalkable(gridId As Integer, cellX As Integer, cellY As Integer, <MarshalAs(UnmanagedType.I1)> walkable As Boolean)
     End Sub
 
@@ -5946,20 +6005,32 @@ Public Module FrameworkWrapper
     End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_NavGrid_SetAllWalkable(gridId As Integer, <MarshalAs(UnmanagedType.I1)> walkable As Boolean)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Sub Framework_NavGrid_SetDiagonalEnabled(gridId As Integer, <MarshalAs(UnmanagedType.I1)> enabled As Boolean)
     End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Function Framework_NavGrid_GetDiagonalEnabled(gridId As Integer) As <MarshalAs(UnmanagedType.I1)> Boolean
+    End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Sub Framework_NavGrid_SetDiagonalCost(gridId As Integer, cost As Single)
     End Sub
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Function Framework_NavGrid_GetDiagonalCost(gridId As Integer) As Single
+    End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Sub Framework_NavGrid_SetHeuristic(gridId As Integer, heuristic As Integer)
     End Sub
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Sub Framework_NavGrid_Clear(gridId As Integer)
-    End Sub
+    Public Function Framework_NavGrid_GetHeuristic(gridId As Integer) As Integer
+    End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Sub Framework_NavGrid_Fill(gridId As Integer, <MarshalAs(UnmanagedType.I1)> walkable As Boolean)
@@ -5970,12 +6041,20 @@ Public Module FrameworkWrapper
     End Sub
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_NavGrid_SetCircle(gridId As Integer, centerX As Integer, centerY As Integer, radius As Integer, <MarshalAs(UnmanagedType.I1)> walkable As Boolean)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Sub Framework_NavGrid_WorldToCell(gridId As Integer, worldX As Single, worldY As Single, ByRef cellX As Integer, ByRef cellY As Integer)
     End Sub
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Sub Framework_NavGrid_CellToWorld(gridId As Integer, cellX As Integer, cellY As Integer, ByRef worldX As Single, ByRef worldY As Single)
     End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Function Framework_NavGrid_IsWorldPosWalkable(gridId As Integer, worldX As Single, worldY As Single) As <MarshalAs(UnmanagedType.I1)> Boolean
+    End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Function Framework_NavGrid_GetWidth(gridId As Integer) As Integer
@@ -6019,11 +6098,27 @@ Public Module FrameworkWrapper
     End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Sub Framework_Path_Smooth(pathId As Integer, epsilon As Single)
+    Public Sub Framework_Path_Smooth(pathId As Integer)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Path_SimplifyRDP(pathId As Integer, epsilon As Single)
     End Sub
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Sub Framework_Path_Reverse(pathId As Integer)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Path_SetDiagonalEnabled(gridId As Integer, <MarshalAs(UnmanagedType.I1)> enabled As Boolean)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Path_SetDiagonalCost(gridId As Integer, cost As Single)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Path_SetHeuristic(gridId As Integer, heuristic As Integer)
     End Sub
 
     ' ---- Steering Agents ----
@@ -6041,6 +6136,10 @@ Public Module FrameworkWrapper
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Function Framework_Steer_GetAgentForEntity(entity As Integer) As Integer
+    End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Function Framework_Steer_IsAgentValid(agentId As Integer) As <MarshalAs(UnmanagedType.I1)> Boolean
     End Function
 
     ' Agent properties
@@ -6067,6 +6166,22 @@ Public Module FrameworkWrapper
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Function Framework_Steer_GetMass(agentId As Integer) As Single
     End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Steer_SetSlowingRadius(agentId As Integer, radius As Single)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Steer_SetWanderRadius(agentId As Integer, radius As Single)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Steer_SetWanderDistance(agentId As Integer, distance As Single)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Steer_SetWanderJitter(agentId As Integer, jitter As Single)
+    End Sub
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Sub Framework_Steer_GetVelocity(agentId As Integer, ByRef vx As Single, ByRef vy As Single)
@@ -6106,14 +6221,8 @@ Public Module FrameworkWrapper
     Public Function Framework_Steer_GetBehaviorWeight(agentId As Integer, behavior As Integer) As Single
     End Function
 
-    ' Arrive behavior config
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Sub Framework_Steer_SetArriveRadius(agentId As Integer, slowRadius As Single, stopRadius As Single)
-    End Sub
-
-    ' Wander behavior config
-    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Sub Framework_Steer_SetWanderParams(agentId As Integer, radius As Single, distance As Single, jitter As Single)
+    Public Sub Framework_Steer_SetTargetPosition(agentId As Integer, x As Single, y As Single)
     End Sub
 
     ' Path following
@@ -6126,11 +6235,17 @@ Public Module FrameworkWrapper
     End Sub
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Sub Framework_Steer_SetPathLooping(agentId As Integer, <MarshalAs(UnmanagedType.I1)> shouldLoop As Boolean)
+    Public Sub Framework_Steer_SetPathOffset(agentId As Integer, offset As Single)
     End Sub
 
+    ''' <summary>Stored only: the engine has no flocking or obstacle avoidance behaviour yet</summary>
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Sub Framework_Steer_SetWaypointRadius(agentId As Integer, radius As Single)
+    Public Sub Framework_Steer_SetNeighborRadius(agentId As Integer, radius As Single)
+    End Sub
+
+    ''' <summary>Stored only: the engine has no flocking or obstacle avoidance behaviour yet</summary>
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Steer_SetSeparationRadius(agentId As Integer, radius As Single)
     End Sub
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
@@ -6138,8 +6253,16 @@ Public Module FrameworkWrapper
     End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Function Framework_Steer_HasReachedEnd(agentId As Integer) As <MarshalAs(UnmanagedType.I1)> Boolean
+    Public Function Framework_Steer_HasReachedTarget(agentId As Integer) As <MarshalAs(UnmanagedType.I1)> Boolean
     End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Function Framework_Steer_HasReachedPathEnd(agentId As Integer) As <MarshalAs(UnmanagedType.I1)> Boolean
+    End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Steer_ResetPath(agentId As Integer)
+    End Sub
 
     ' Agent update
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
@@ -6150,9 +6273,18 @@ Public Module FrameworkWrapper
     Public Sub Framework_Steer_UpdateAll(dt As Single)
     End Sub
 
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Steer_GetSteeringForce(agentId As Integer, ByRef outX As Single, ByRef outY As Single)
+    End Sub
+
     ' Obstacle avoidance
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Sub Framework_Steer_SetAvoidanceRadius(agentId As Integer, radius As Single)
+    End Sub
+
+    ''' <summary>Stored only: the engine has no flocking or obstacle avoidance behaviour yet</summary>
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Steer_SetAvoidanceForce(agentId As Integer, force As Single)
     End Sub
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
@@ -6163,18 +6295,21 @@ Public Module FrameworkWrapper
     Public Sub Framework_Steer_ClearObstacles()
     End Sub
 
-    ' Flocking
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Sub Framework_Steer_SetFlockingParams(agentId As Integer, separationDist As Single, alignDist As Single, cohesionDist As Single)
-    End Sub
+    Public Function Framework_Steer_GetObstacleCount() As Integer
+    End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Sub Framework_Steer_SetFlockGroup(agentId As Integer, groupId As Integer)
+    Public Sub Framework_Steer_DestroyAllAgents()
     End Sub
 
     ' Debug visualization
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Sub Framework_NavGrid_DrawDebug(gridId As Integer, <MarshalAs(UnmanagedType.I1)> showCosts As Boolean)
+    Public Sub Framework_NavGrid_DrawDebug(gridId As Integer)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_NavGrid_DestroyAll()
     End Sub
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
@@ -6182,7 +6317,15 @@ Public Module FrameworkWrapper
     End Sub
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Path_DestroyAll()
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Sub Framework_Steer_DrawDebug(agentId As Integer)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Steer_SetDebugEnabled(agentId As Integer, <MarshalAs(UnmanagedType.I1)> enabled As Boolean)
     End Sub
 
     ' Global AI management
@@ -6610,16 +6753,21 @@ Public Module FrameworkWrapper
     <UnmanagedFunctionPointer(CallingConvention.Cdecl)>
     Public Delegate Function ItemDropCallback(inventoryId As Integer, slotIndex As Integer, itemId As Integer, quantity As Integer, userData As IntPtr) As <MarshalAs(UnmanagedType.I1)> Boolean
 
-    <UnmanagedFunctionPointer(CallingConvention.Cdecl)>
-    Public Delegate Sub EquipCallback(equipmentId As Integer, slot As Integer, itemId As Integer, userData As IntPtr)
-
     ' ---- Item Definition API ----
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl, CharSet:=CharSet.Ansi)>
     Public Function Framework_Item_Define(name As String, description As String) As Integer
     End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Sub Framework_Item_SetIcon(itemId As Integer, textureHandle As Integer, x As Single, y As Single, w As Single, h As Single)
+    Public Sub Framework_Item_SetIcon(itemDefId As Integer, textureHandle As Integer)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Function Framework_Item_GetIcon(itemDefId As Integer) As Integer
+    End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Item_SetIconRect(itemDefId As Integer, x As Single, y As Single, w As Single, h As Single)
     End Sub
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
@@ -6629,6 +6777,10 @@ Public Module FrameworkWrapper
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl, CharSet:=CharSet.Ansi)>
     Public Sub Framework_Item_SetCategory(itemId As Integer, category As String)
     End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Function Framework_Item_GetCategory(itemDefId As Integer) As IntPtr
+    End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Sub Framework_Item_SetRarity(itemId As Integer, rarity As Integer)
@@ -6670,17 +6822,25 @@ Public Module FrameworkWrapper
     Public Sub Framework_Item_SetUsable(itemId As Integer, <MarshalAs(UnmanagedType.I1)> usable As Boolean)
     End Sub
 
-    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl, CharSet:=CharSet.Ansi)>
-    Public Sub Framework_Item_SetCustomData(itemId As Integer, data As String)
-    End Sub
-
-    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl, CharSet:=CharSet.Ansi)>
-    Public Function Framework_Item_GetByName(name As String) As Integer
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Function Framework_Item_IsUsable(itemDefId As Integer) As <MarshalAs(UnmanagedType.I1)> Boolean
     End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Function Framework_Item_GetName(itemId As Integer) As IntPtr
     End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl, CharSet:=CharSet.Ansi)>
+    Public Sub Framework_Item_SetDisplayName(itemDefId As Integer, displayName As String)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Function Framework_Item_GetDisplayName(itemDefId As Integer) As IntPtr
+    End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl, CharSet:=CharSet.Ansi)>
+    Public Sub Framework_Item_SetDescription(itemDefId As Integer, description As String)
+    End Sub
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Function Framework_Item_GetDescription(itemId As Integer) As IntPtr
@@ -6707,6 +6867,10 @@ Public Module FrameworkWrapper
     End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Item_SetMaxStack(itemDefId As Integer, maxStack As Integer)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Function Framework_Item_GetMaxStack(itemId As Integer) As Integer
     End Function
 
@@ -6715,16 +6879,24 @@ Public Module FrameworkWrapper
     End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Function Framework_Item_Exists(itemId As Integer) As <MarshalAs(UnmanagedType.I1)> Boolean
+    Public Sub Framework_Item_Undefine(itemId As Integer)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl, CharSet:=CharSet.Ansi)>
+    Public Function Framework_Item_GetDefByName(itemName As String) As Integer
     End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Sub Framework_Item_Undefine(itemId As Integer)
-    End Sub
+    Public Function Framework_Item_IsDefValid(itemDefId As Integer) As <MarshalAs(UnmanagedType.I1)> Boolean
+    End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Sub Framework_Item_UndefineAll()
     End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Function Framework_Item_GetDefCount() As Integer
+    End Function
 
     ' ---- Inventory API ----
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl, CharSet:=CharSet.Ansi)>
@@ -6740,8 +6912,16 @@ Public Module FrameworkWrapper
     End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Sub Framework_Inventory_SetCapacity(inventoryId As Integer, capacity As Integer)
+    Public Function Framework_Inventory_IsValid(inventoryId As Integer) As <MarshalAs(UnmanagedType.I1)> Boolean
+    End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Inventory_SetSlotCount(inventoryId As Integer, slotCount As Integer)
     End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Function Framework_Inventory_GetSlotCount(inventoryId As Integer) As Integer
+    End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Function Framework_Inventory_GetCapacity(inventoryId As Integer) As Integer
@@ -6760,27 +6940,36 @@ Public Module FrameworkWrapper
     End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Sub Framework_Inventory_SetOwner(inventoryId As Integer, entityId As Integer)
-    End Sub
-
-    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Function Framework_Inventory_GetOwner(inventoryId As Integer) As Integer
+    Public Function Framework_Inventory_IsWeightLimited(inventoryId As Integer) As <MarshalAs(UnmanagedType.I1)> Boolean
     End Function
 
+    ''' <summary>Stored only: AddItem always stacks items defined as stackable</summary>
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Sub Framework_Inventory_SetAutoStack(inventoryId As Integer, <MarshalAs(UnmanagedType.I1)> autoStack As Boolean)
     End Sub
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Function Framework_Inventory_AddItem(inventoryId As Integer, itemId As Integer, quantity As Integer) As Integer
+    Public Function Framework_Inventory_GetAutoStack(inventoryId As Integer) As <MarshalAs(UnmanagedType.I1)> Boolean
     End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Function Framework_Inventory_RemoveItem(inventoryId As Integer, itemId As Integer, quantity As Integer) As Integer
+    Public Function Framework_Inventory_AddItem(inventoryId As Integer, itemDefId As Integer, quantity As Integer) As <MarshalAs(UnmanagedType.I1)> Boolean
     End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Function Framework_Inventory_AddToSlot(inventoryId As Integer, slotIndex As Integer, itemId As Integer, quantity As Integer) As Integer
+    Public Function Framework_Inventory_AddItemToSlot(inventoryId As Integer, slotIndex As Integer, itemDefId As Integer, quantity As Integer) As <MarshalAs(UnmanagedType.I1)> Boolean
+    End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Function Framework_Inventory_AddItemGetRemaining(inventoryId As Integer, itemDefId As Integer, quantity As Integer) As Integer
+    End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Function Framework_Inventory_RemoveItem(inventoryId As Integer, itemDefId As Integer, quantity As Integer) As <MarshalAs(UnmanagedType.I1)> Boolean
+    End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Function Framework_Inventory_RemoveItemFromSlot(inventoryId As Integer, slotIndex As Integer, quantity As Integer) As <MarshalAs(UnmanagedType.I1)> Boolean
     End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
@@ -6792,15 +6981,27 @@ Public Module FrameworkWrapper
     End Sub
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Sub Framework_Inventory_SwapSlots(inventoryId As Integer, slotA As Integer, slotB As Integer)
-    End Sub
+    Public Function Framework_Inventory_SwapSlots(inventoryId As Integer, slotA As Integer, slotB As Integer) As <MarshalAs(UnmanagedType.I1)> Boolean
+    End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Function Framework_Inventory_MoveItem(srcInvId As Integer, srcSlot As Integer, dstInvId As Integer, dstSlot As Integer, quantity As Integer) As Integer
+    Public Function Framework_Inventory_TransferItem(fromInvId As Integer, fromSlot As Integer, toInvId As Integer, toSlot As Integer, quantity As Integer) As <MarshalAs(UnmanagedType.I1)> Boolean
+    End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Function Framework_Inventory_SplitStack(inventoryId As Integer, slotIndex As Integer, quantity As Integer, targetSlot As Integer) As <MarshalAs(UnmanagedType.I1)> Boolean
+    End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Function Framework_Inventory_MoveItem(inventoryId As Integer, fromSlot As Integer, toSlot As Integer) As <MarshalAs(UnmanagedType.I1)> Boolean
     End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Function Framework_Inventory_GetSlotItem(inventoryId As Integer, slotIndex As Integer) As Integer
+    End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Function Framework_Inventory_GetQuantityAt(inventoryId As Integer, slotIndex As Integer) As Integer
     End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
@@ -6812,31 +7013,19 @@ Public Module FrameworkWrapper
     End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Sub Framework_Inventory_LockSlot(inventoryId As Integer, slotIndex As Integer, <MarshalAs(UnmanagedType.I1)> locked As Boolean)
-    End Sub
-
-    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Function Framework_Inventory_IsSlotLocked(inventoryId As Integer, slotIndex As Integer) As <MarshalAs(UnmanagedType.I1)> Boolean
-    End Function
-
-    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl, CharSet:=CharSet.Ansi)>
-    Public Sub Framework_Inventory_SetSlotCustomData(inventoryId As Integer, slotIndex As Integer, data As String)
-    End Sub
-
-    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Function Framework_Inventory_GetSlotCustomData(inventoryId As Integer, slotIndex As Integer) As IntPtr
-    End Function
-
-    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Function Framework_Inventory_CountItem(inventoryId As Integer, itemId As Integer) As Integer
     End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Function Framework_Inventory_HasItem(inventoryId As Integer, itemId As Integer, quantity As Integer) As <MarshalAs(UnmanagedType.I1)> Boolean
+    Public Function Framework_Inventory_HasItem(inventoryId As Integer, itemDefId As Integer) As <MarshalAs(UnmanagedType.I1)> Boolean
     End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Function Framework_Inventory_FindItem(inventoryId As Integer, itemId As Integer) As Integer
+    End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl, CharSet:=CharSet.Ansi)>
+    Public Function Framework_Inventory_FindItemByCategory(inventoryId As Integer, category As String) As Integer
     End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
@@ -6852,11 +7041,19 @@ Public Module FrameworkWrapper
     End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Function Framework_Inventory_GetFirstEmptySlot(inventoryId As Integer) As Integer
+    End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Sub Framework_Inventory_Sort(inventoryId As Integer, sortMode As Integer)
     End Sub
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Sub Framework_Inventory_MergeStacks(inventoryId As Integer)
+    Public Sub Framework_Inventory_SortByRarity(inventoryId As Integer)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Inventory_Compact(inventoryId As Integer)
     End Sub
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
@@ -6864,48 +7061,74 @@ Public Module FrameworkWrapper
     End Sub
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Function Framework_Inventory_GetItemAt(inventoryId As Integer, slotIndex As Integer) As Integer
+    End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Function Framework_Inventory_UseItem(inventoryId As Integer, slotIndex As Integer) As <MarshalAs(UnmanagedType.I1)> Boolean
     End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Inventory_SetUseCallback(inventoryId As Integer, callback As ItemUseCallback, userData As IntPtr)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Inventory_SetOnAddCallback(inventoryId As Integer, callback As InventoryCallback, userData As IntPtr)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Inventory_SetOnRemoveCallback(inventoryId As Integer, callback As InventoryCallback, userData As IntPtr)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Inventory_SetOnChangeCallback(inventoryId As Integer, callback As InventoryCallback, userData As IntPtr)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Inventory_SetDropCallback(inventoryId As Integer, callback As ItemDropCallback, userData As IntPtr)
+    End Sub
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Function Framework_Inventory_DropItem(inventoryId As Integer, slotIndex As Integer, quantity As Integer) As <MarshalAs(UnmanagedType.I1)> Boolean
     End Function
 
-    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Sub Framework_Inventory_SetOnItemAdded(inventoryId As Integer, callback As InventoryCallback, userData As IntPtr)
-    End Sub
+    ''' <summary>NOT IMPLEMENTED in the engine yet: returns True but saves nothing</summary>
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl, CharSet:=CharSet.Ansi)>
+    Public Function Framework_Inventory_SaveToSlot(inventoryId As Integer, saveSlot As Integer, key As String) As <MarshalAs(UnmanagedType.I1)> Boolean
+    End Function
 
-    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Sub Framework_Inventory_SetOnItemRemoved(inventoryId As Integer, callback As InventoryCallback, userData As IntPtr)
-    End Sub
-
-    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Sub Framework_Inventory_SetOnItemUsed(inventoryId As Integer, callback As ItemUseCallback, userData As IntPtr)
-    End Sub
-
-    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Sub Framework_Inventory_SetOnItemDropped(inventoryId As Integer, callback As ItemDropCallback, userData As IntPtr)
-    End Sub
+    ''' <summary>NOT IMPLEMENTED in the engine yet: returns True but loads nothing</summary>
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl, CharSet:=CharSet.Ansi)>
+    Public Function Framework_Inventory_LoadFromSlot(inventoryId As Integer, saveSlot As Integer, key As String) As <MarshalAs(UnmanagedType.I1)> Boolean
+    End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Sub Framework_Inventory_DestroyAll()
     End Sub
 
-    ' ---- Equipment API ----
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Function Framework_Equipment_Create(ownerEntity As Integer) As Integer
+    Public Function Framework_Inventory_GetCount() As Integer
+    End Function
+
+    ' ---- Equipment API ----
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl, CharSet:=CharSet.Ansi)>
+    Public Function Framework_Equipment_Create(name As String) As Integer
     End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Sub Framework_Equipment_Destroy(equipmentId As Integer)
     End Sub
 
-    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Function Framework_Equipment_Equip(equipmentId As Integer, itemId As Integer) As <MarshalAs(UnmanagedType.I1)> Boolean
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl, CharSet:=CharSet.Ansi)>
+    Public Function Framework_Equipment_GetByName(name As String) As Integer
     End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Function Framework_Equipment_EquipToSlot(equipmentId As Integer, slot As Integer, itemId As Integer) As <MarshalAs(UnmanagedType.I1)> Boolean
+    Public Function Framework_Equipment_IsValid(equipId As Integer) As <MarshalAs(UnmanagedType.I1)> Boolean
+    End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Function Framework_Equipment_Equip(equipId As Integer, itemDefId As Integer, slot As Integer) As <MarshalAs(UnmanagedType.I1)> Boolean
     End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
@@ -6913,31 +7136,7 @@ Public Module FrameworkWrapper
     End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Function Framework_Equipment_GetInSlot(equipmentId As Integer, slot As Integer) As Integer
-    End Function
-
-    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Function Framework_Equipment_IsSlotOccupied(equipmentId As Integer, slot As Integer) As <MarshalAs(UnmanagedType.I1)> Boolean
-    End Function
-
-    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl, CharSet:=CharSet.Ansi)>
-    Public Function Framework_Equipment_GetTotalStat(equipmentId As Integer, statName As String) As Single
-    End Function
-
-    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Sub Framework_Equipment_Clear(equipmentId As Integer)
-    End Sub
-
-    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Sub Framework_Equipment_SetOnEquip(equipmentId As Integer, callback As EquipCallback, userData As IntPtr)
-    End Sub
-
-    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Sub Framework_Equipment_SetOnUnequip(equipmentId As Integer, callback As EquipCallback, userData As IntPtr)
-    End Sub
-
-    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Function Framework_Equipment_EquipFromInventory(equipmentId As Integer, inventoryId As Integer, slotIndex As Integer) As <MarshalAs(UnmanagedType.I1)> Boolean
+    Public Function Framework_Equipment_EquipFromInventory(equipId As Integer, inventoryId As Integer, invSlot As Integer, equipSlot As Integer) As <MarshalAs(UnmanagedType.I1)> Boolean
     End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
@@ -6945,8 +7144,46 @@ Public Module FrameworkWrapper
     End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Equipment_UnequipAll(equipId As Integer)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Function Framework_Equipment_GetItemAt(equipId As Integer, slot As Integer) As Integer
+    End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Function Framework_Equipment_IsSlotEmpty(equipId As Integer, slot As Integer) As <MarshalAs(UnmanagedType.I1)> Boolean
+    End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Function Framework_Equipment_CanEquip(equipId As Integer, itemDefId As Integer, slot As Integer) As <MarshalAs(UnmanagedType.I1)> Boolean
+    End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl, CharSet:=CharSet.Ansi)>
+    Public Function Framework_Equipment_GetTotalStatInt(equipId As Integer, statName As String) As Integer
+    End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl, CharSet:=CharSet.Ansi)>
+    Public Function Framework_Equipment_GetTotalStatFloat(equipId As Integer, statName As String) As Single
+    End Function
+
+    ''' <summary>NOT IMPLEMENTED in the engine yet: returns True but saves nothing</summary>
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl, CharSet:=CharSet.Ansi)>
+    Public Function Framework_Equipment_SaveToSlot(equipId As Integer, saveSlot As Integer, key As String) As <MarshalAs(UnmanagedType.I1)> Boolean
+    End Function
+
+    ''' <summary>NOT IMPLEMENTED in the engine yet: returns True but loads nothing</summary>
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl, CharSet:=CharSet.Ansi)>
+    Public Function Framework_Equipment_LoadFromSlot(equipId As Integer, saveSlot As Integer, key As String) As <MarshalAs(UnmanagedType.I1)> Boolean
+    End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Sub Framework_Equipment_DestroyAll()
     End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Function Framework_Equipment_GetCount() As Integer
+    End Function
 
     ' ---- Loot Table API ----
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl, CharSet:=CharSet.Ansi)>
@@ -6962,15 +7199,11 @@ Public Module FrameworkWrapper
     End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Sub Framework_LootTable_AddEntry(tableId As Integer, itemId As Integer, minQty As Integer, maxQty As Integer, weight As Single, dropChance As Single)
+    Public Sub Framework_LootTable_AddEntry(tableId As Integer, itemDefId As Integer, weight As Single, minQty As Integer, maxQty As Integer)
     End Sub
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Sub Framework_LootTable_SetDropCount(tableId As Integer, minDrops As Integer, maxDrops As Integer)
-    End Sub
-
-    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Sub Framework_LootTable_SetAllowDuplicates(tableId As Integer, <MarshalAs(UnmanagedType.I1)> allow As Boolean)
+    Public Sub Framework_LootTable_RemoveEntry(tableId As Integer, itemDefId As Integer)
     End Sub
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
@@ -6978,20 +7211,12 @@ Public Module FrameworkWrapper
     End Sub
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Function Framework_LootTable_Roll(tableId As Integer, inventoryId As Integer) As Integer
+    Public Function Framework_LootTable_Roll(tableId As Integer, ByRef outQuantity As Integer) As Integer
     End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Function Framework_LootTable_RollDry(tableId As Integer) As Integer
-    End Function
-
-    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Function Framework_LootTable_GetRollResultItem(index As Integer) As Integer
-    End Function
-
-    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Function Framework_LootTable_GetRollResultQuantity(index As Integer) As Integer
-    End Function
+    Public Sub Framework_LootTable_RollMultiple(tableId As Integer, rolls As Integer, <Out> outItems As Integer(), <Out> outQuantities As Integer(), bufferSize As Integer)
+    End Sub
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Sub Framework_LootTable_DestroyAll()
@@ -8581,6 +8806,10 @@ Public Module FrameworkWrapper
     Public Function Framework_Atlas_AddRegion(atlasId As Integer, textureHandle As Integer, srcX As Integer, srcY As Integer, srcW As Integer, srcH As Integer) As Integer
     End Function
 
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl, CharSet:=CharSet.Ansi)>
+    Public Function Framework_Atlas_AddRegionNamed(atlasId As Integer, name As String, textureHandle As Integer, srcX As Integer, srcY As Integer, srcW As Integer, srcH As Integer) As Integer
+    End Function
+
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Function Framework_Atlas_Pack(atlasId As Integer) As <MarshalAs(UnmanagedType.I1)> Boolean
     End Function
@@ -8600,6 +8829,10 @@ Public Module FrameworkWrapper
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl, CharSet:=CharSet.Ansi)>
     Public Function Framework_Atlas_GetSpriteByName(atlasId As Integer, name As String) As Integer
+    End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Function Framework_Atlas_GetSpriteName(atlasId As Integer, spriteIndex As Integer) As IntPtr
     End Function
 
     ' ---- Drawing ----
@@ -8623,6 +8856,14 @@ Public Module FrameworkWrapper
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl, CharSet:=CharSet.Ansi)>
     Public Function Framework_Atlas_SaveToFile(atlasId As Integer, jsonPath As String, imagePath As String) As <MarshalAs(UnmanagedType.I1)> Boolean
     End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Function Framework_Atlas_GetCount() As Integer
+    End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Atlas_DestroyAll()
+    End Sub
 #End Region
 
 #Region "Level Editor System"
@@ -8641,6 +8882,10 @@ Public Module FrameworkWrapper
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Function Framework_Level_IsValid(levelId As Integer) As <MarshalAs(UnmanagedType.I1)> Boolean
+    End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Function Framework_Level_GetName(levelId As Integer) As IntPtr
     End Function
 
     ' ---- Level Properties ----
@@ -8675,6 +8920,10 @@ Public Module FrameworkWrapper
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Function Framework_Level_GetLayerCount(levelId As Integer) As Integer
+    End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Function Framework_Level_GetLayerName(levelId As Integer, layerIndex As Integer) As IntPtr
     End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
@@ -8724,6 +8973,10 @@ Public Module FrameworkWrapper
     End Sub
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Function Framework_Level_GetObjectRotation(levelId As Integer, objectId As Integer) As Single
+    End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Sub Framework_Level_SetObjectScale(levelId As Integer, objectId As Integer, scaleX As Single, scaleY As Single)
     End Sub
 
@@ -8753,6 +9006,10 @@ Public Module FrameworkWrapper
     End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Level_RemoveCollision(levelId As Integer, collisionId As Integer)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Sub Framework_Level_ClearCollisions(levelId As Integer)
     End Sub
 
@@ -8780,6 +9037,22 @@ Public Module FrameworkWrapper
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Sub Framework_Level_DrawCollisions(levelId As Integer, r As Byte, g As Byte, b As Byte, a As Byte)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Level_SpawnObjects(levelId As Integer)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Level_CreateCollisionBodies(levelId As Integer)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Function Framework_Level_GetCount() As Integer
+    End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Level_DestroyAll()
     End Sub
 
     ' ---- Coordinate conversion ----
@@ -8987,6 +9260,18 @@ Public Module FrameworkWrapper
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Function Framework_Net_GetBytesReceived(connectionId As Integer) As Integer
     End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Function Framework_Net_GetClientAddress(serverId As Integer, clientId As Integer) As IntPtr
+    End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Function Framework_Net_GetClientId(serverId As Integer, index As Integer) As Integer
+    End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Net_Shutdown()
+    End Sub
 #End Region
 
 #Region "Shader System"
@@ -9016,9 +9301,17 @@ Public Module FrameworkWrapper
     Public Sub Framework_Shader_End()
     End Sub
 
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Function Framework_Shader_GetActive() As Integer
+    End Function
+
     ' ---- Uniform Locations ----
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl, CharSet:=CharSet.Ansi)>
     Public Function Framework_Shader_GetUniformLocation(shaderId As Integer, uniformName As String) As Integer
+    End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl, CharSet:=CharSet.Ansi)>
+    Public Function Framework_Shader_GetAttributeLocation(shaderId As Integer, attribName As String) As Integer
     End Function
 
     ' ---- Set Uniforms ----
@@ -9079,11 +9372,19 @@ Public Module FrameworkWrapper
     Public Sub Framework_Shader_SetTextureByName(shaderId As Integer, uniformName As String, textureHandle As Integer)
     End Sub
 
-    ' ---- Built-in Shaders ----
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Function Framework_Shader_GetDefault() As Integer
-    End Function
+    Public Sub Framework_Shader_SetTime(shaderId As Integer, time As Single)
+    End Sub
 
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Shader_SetResolution(shaderId As Integer, width As Single, height As Single)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Shader_SetMouse(shaderId As Integer, x As Single, y As Single)
+    End Sub
+
+    ' ---- Built-in Shaders ----
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Function Framework_Shader_LoadGrayscale() As Integer
     End Function
@@ -9182,8 +9483,36 @@ Public Module FrameworkWrapper
     End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Function Framework_Skeleton_GetBoneParent(skeletonId As Integer, boneId As Integer) As Integer
+    End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Function Framework_Skeleton_GetBoneName(skeletonId As Integer, boneId As Integer) As IntPtr
+    End Function
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Skeleton_SetBonePosition(skeletonId As Integer, boneId As Integer, x As Single, y As Single)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Skeleton_SetBoneRotation(skeletonId As Integer, boneId As Integer, rotation As Single)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Skeleton_SetBoneScale(skeletonId As Integer, boneId As Integer, scaleX As Single, scaleY As Single)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Sub Framework_Skeleton_SetBoneLocalTransform(skeletonId As Integer, boneId As Integer, x As Single, y As Single, rotation As Single, scaleX As Single, scaleY As Single)
     End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Skeleton_GetBonePosition(skeletonId As Integer, boneId As Integer, ByRef x As Single, ByRef y As Single)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Function Framework_Skeleton_GetBoneRotation(skeletonId As Integer, boneId As Integer) As Single
+    End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Sub Framework_Skeleton_GetBoneWorldPosition(skeletonId As Integer, boneId As Integer, ByRef outX As Single, ByRef outY As Single)
@@ -9193,21 +9522,21 @@ Public Module FrameworkWrapper
     Public Function Framework_Skeleton_GetBoneWorldRotation(skeletonId As Integer, boneId As Integer) As Single
     End Function
 
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Skeleton_UpdateWorldTransforms(skeletonId As Integer)
+    End Sub
+
     ' ---- Sprite Attachment ----
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Sub Framework_Skeleton_AttachSprite(skeletonId As Integer, boneId As Integer, textureHandle As Integer, srcX As Single, srcY As Single, srcW As Single, srcH As Single, offsetX As Single, offsetY As Single, originX As Single, originY As Single)
+    Public Sub Framework_Skeleton_AttachSprite(skeletonId As Integer, boneId As Integer, textureHandle As Integer, offsetX As Single, offsetY As Single, width As Single, height As Single)
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Skeleton_AttachSpriteRegion(skeletonId As Integer, boneId As Integer, textureHandle As Integer, srcX As Single, srcY As Single, srcW As Single, srcH As Single, offsetX As Single, offsetY As Single)
     End Sub
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Sub Framework_Skeleton_DetachSprite(skeletonId As Integer, boneId As Integer)
-    End Sub
-
-    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Sub Framework_Skeleton_SetSpriteVisible(skeletonId As Integer, boneId As Integer, <MarshalAs(UnmanagedType.I1)> visible As Boolean)
-    End Sub
-
-    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Sub Framework_Skeleton_SetSpriteColor(skeletonId As Integer, boneId As Integer, r As Byte, g As Byte, b As Byte, a As Byte)
     End Sub
 
     ' ---- Animation Creation ----
@@ -9224,11 +9553,11 @@ Public Module FrameworkWrapper
     End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Sub Framework_Skeleton_AddKeyframe(skeletonId As Integer, animId As Integer, boneId As Integer, time As Single, x As Single, y As Single, rotation As Single, scaleX As Single, scaleY As Single)
-    End Sub
+    Public Function Framework_Skeleton_GetAnimationDuration(skeletonId As Integer, animId As Integer) As Single
+    End Function
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Sub Framework_Skeleton_SetAnimationLooping(skeletonId As Integer, animId As Integer, <MarshalAs(UnmanagedType.I1)> looping As Boolean)
+    Public Sub Framework_Skeleton_AddKeyframe(skeletonId As Integer, animId As Integer, boneId As Integer, time As Single, x As Single, y As Single, rotation As Single, scaleX As Single, scaleY As Single)
     End Sub
 
     ' ---- Animation Playback ----
@@ -9256,6 +9585,16 @@ Public Module FrameworkWrapper
     Public Sub Framework_Skeleton_SetAnimationSpeed(skeletonId As Integer, speed As Single)
     End Sub
 
+    ''' <summary>NOT IMPLEMENTED in the engine yet: the target is recorded but Update never blends to it</summary>
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Skeleton_BlendToAnimation(skeletonId As Integer, animId As Integer, blendTime As Single, <MarshalAs(UnmanagedType.I1)> shouldLoop As Boolean)
+    End Sub
+
+    ''' <summary>NOT IMPLEMENTED in the engine yet: has no visible effect</summary>
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Skeleton_SetBlendWeight(skeletonId As Integer, animId As Integer, weight As Single)
+    End Sub
+
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Function Framework_Skeleton_GetAnimationTime(skeletonId As Integer) As Single
     End Function
@@ -9267,15 +9606,6 @@ Public Module FrameworkWrapper
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Function Framework_Skeleton_GetCurrentAnimation(skeletonId As Integer) As Integer
     End Function
-
-    ' ---- Animation Blending ----
-    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Sub Framework_Skeleton_CrossFade(skeletonId As Integer, animId As Integer, duration As Single, <MarshalAs(UnmanagedType.I1)> looping As Boolean)
-    End Sub
-
-    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Sub Framework_Skeleton_BlendAnimations(skeletonId As Integer, animA As Integer, animB As Integer, blendFactor As Single)
-    End Sub
 
     ' ---- Pose ----
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
@@ -9292,21 +9622,22 @@ Public Module FrameworkWrapper
     End Sub
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Sub Framework_Skeleton_Draw(skeletonId As Integer, x As Single, y As Single, scale As Single, rotation As Single)
+    Public Sub Framework_Skeleton_Draw(skeletonId As Integer, x As Single, y As Single, scale As Single, r As Byte, g As Byte, b As Byte, a As Byte)
     End Sub
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Sub Framework_Skeleton_DrawDebug(skeletonId As Integer, x As Single, y As Single, scale As Single)
     End Sub
 
-    ' ---- IK ----
-    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Sub Framework_Skeleton_SetIKTarget(skeletonId As Integer, boneId As Integer, targetX As Single, targetY As Single)
-    End Sub
+    ''' <summary>Saves the name and bones only, not animations or sprites</summary>
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl, CharSet:=CharSet.Ansi)>
+    Public Function Framework_Skeleton_SaveToFile(skeletonId As Integer, filePath As String) As <MarshalAs(UnmanagedType.I1)> Boolean
+    End Function
 
-    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
-    Public Sub Framework_Skeleton_ClearIKTarget(skeletonId As Integer, boneId As Integer)
-    End Sub
+    ''' <summary>NOT IMPLEMENTED in the engine yet: does not read the file, returns a new skeleton with no bones</summary>
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl, CharSet:=CharSet.Ansi)>
+    Public Function Framework_Skeleton_LoadFromFile(filePath As String) As Integer
+    End Function
 
     ' ---- Global ----
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
@@ -9862,6 +10193,10 @@ Public Module FrameworkWrapper
     Public Function Framework_Resource_GetJointCount() As Integer
     End Function
 
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Function Framework_Resource_GetSpatialGridCount() As Integer
+    End Function
+
     ' ---- Validation and Leak Detection ----
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Function Framework_Resource_ValidateAll() As <MarshalAs(UnmanagedType.I1)> Boolean
@@ -9947,6 +10282,18 @@ Public Module FrameworkWrapper
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
     Public Sub Framework_Resource_DestroyAllEmitters()
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Resource_DestroyAllBatches()
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Resource_DestroyAllAtlases()
+    End Sub
+
+    <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>
+    Public Sub Framework_Resource_DestroyAllLevels()
     End Sub
 
     <DllImport(ENGINE_DLL, CallingConvention:=CallingConvention.Cdecl)>

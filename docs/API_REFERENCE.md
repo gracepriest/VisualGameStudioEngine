@@ -507,7 +507,7 @@ Framework_PauseSoundH(handle As Integer)
 Framework_ResumeSoundH(handle As Integer)
 Framework_SetSoundVolumeH(handle As Integer, volume As Single)
 Framework_SetSoundPitchH(handle As Integer, pitch As Single)   ' 1.0 = normal
-Framework_SetSoundPanH(handle As Integer, pan As Single)       ' -1.0 left … 1.0 right
+Framework_SetSoundPanH(handle As Integer, pan As Single)       ' 1.0 left, 0.5 centre, 0.0 right
 
 ' Music streams
 Framework_AcquireMusicH(fileName As String) As Integer
@@ -944,14 +944,14 @@ Framework_Entity_HasComponent(id As Integer, componentType As Integer) As Boolea
 
 ' Field discovery
 Framework_Component_GetFieldCount(id As Integer, componentType As Integer) As Integer
-Framework_Component_GetFieldName(id As Integer, componentType As Integer, index As Integer) As String
+Framework_Component_GetFieldName(componentType As Integer, index As Integer) As IntPtr
 Framework_Component_GetFieldType(id As Integer, componentType As Integer, index As Integer) As String
 
 ' Field read
 Framework_Component_GetFieldFloat(id As Integer, componentType As Integer, fieldName As String) As Single
 Framework_Component_GetFieldInt(id As Integer, componentType As Integer, fieldName As String) As Integer
 Framework_Component_GetFieldBool(id As Integer, componentType As Integer, fieldName As String) As Boolean
-Framework_Component_GetFieldString(id As Integer, componentType As Integer, fieldName As String) As String
+Framework_Component_GetFieldString(id As Integer, componentType As Integer, index As Integer) As IntPtr
 
 ' Field write
 Framework_Component_SetFieldFloat(id As Integer, componentType As Integer, fieldName As String, value As Single)
