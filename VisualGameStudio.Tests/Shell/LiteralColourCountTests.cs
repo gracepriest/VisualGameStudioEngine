@@ -35,8 +35,6 @@ public class LiteralColourCountTests
     {
         // White letter on the symbol-kind chip (the chip's colour is the kind).
         ["VisualGameStudio.Editor/Controls/BreadcrumbControl.axaml"] = 1,
-        // The minimap's own drawing surface.
-        ["VisualGameStudio.Editor/Controls/MinimapControl.axaml"] = 1,
         // White count on the badge's fill, which its owner sets (an error red, an accent blue).
         ["VisualGameStudio.Shell/Controls/BadgeControl.axaml"] = 1,
         // The High Contrast block (fixed black, white and yellow by design); Modern's blue status bar text, pinned
@@ -52,8 +50,6 @@ public class LiteralColourCountTests
         // badges, red with white text.
         ["VisualGameStudio.Shell/Views/Controls/StatusBarControl.axaml"] = 9,
         // ⚠ White on IdeAccent for the "Modified" badges and count: unreadable on High Contrast's yellow accent.
-        // Predates Phase 8; needs an on-accent text key in every palette (follow-up).
-        ["VisualGameStudio.Shell/Views/Dialogs/SettingsDialog.axaml"] = 3,
         // Button.primary's pair (fill, white text, hover); the destructive Clear button's fill and hover.
         ["VisualGameStudio.Shell/Views/Dialogs/BreakpointConditionDialog.axaml"] = 5,
         // The +/-/~ summary chip, dark in every theme so its glyphs read; the diff minimap's own drawing.
@@ -85,8 +81,6 @@ public class LiteralColourCountTests
         ["VisualGameStudio.Shell/Views/Panels/ProblemsView.axaml"] = 2,
         // The B/M/C/F/N kind letters.
         ["VisualGameStudio.Shell/Views/Panels/SolutionExplorerView.axaml"] = 5,
-        // The terminal's own default background and text, the ANSI palette's.
-        ["VisualGameStudio.Shell/Views/Panels/TerminalView.axaml"] = 4,
         // The current-thread arrow, a marker.
         ["VisualGameStudio.Shell/Views/Panels/ThreadsView.axaml"] = 1,
     };

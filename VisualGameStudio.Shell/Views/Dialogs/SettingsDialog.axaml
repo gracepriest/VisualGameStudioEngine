@@ -156,7 +156,7 @@
                         <TextBlock Text="{Binding ScopeBadge}" FontSize="10" Foreground="{DynamicResource IdeFg}"/>
                       </Border>
                       <Border Background="{DynamicResource IdeAccent}" CornerRadius="3" Padding="6,2" IsVisible="{Binding IsModified}">
-                        <TextBlock Text="Modified" FontSize="10" Foreground="White"/>
+                        <TextBlock Text="Modified" FontSize="10" Foreground="{DynamicResource IdeOnAccent}"/>
                       </Border>
                     </StackPanel>
 
@@ -232,7 +232,7 @@
                       <Border Grid.Column="2" Background="{DynamicResource IdeAccent}" CornerRadius="8" Padding="6,2" MinWidth="20"
                               HorizontalAlignment="Center" VerticalAlignment="Center"
                               IsVisible="{Binding ModifiedCount, Converter={x:Static vm:ModifiedCountVisibilityConverter.Instance}}">
-                        <TextBlock Text="{Binding ModifiedCount}" FontSize="10" Foreground="White"
+                        <TextBlock Text="{Binding ModifiedCount}" FontSize="10" Foreground="{DynamicResource IdeOnAccent}"
                                    HorizontalAlignment="Center"/>
                       </Border>
                     </Grid>
@@ -271,7 +271,7 @@
                           <TextBlock Text="{Binding ScopeBadge}" FontSize="10" Foreground="{DynamicResource IdeFg}"/>
                         </Border>
                         <Border Background="{DynamicResource IdeAccent}" CornerRadius="3" Padding="4,1" IsVisible="{Binding IsModified}">
-                          <TextBlock Text="Modified" FontSize="9" Foreground="White"/>
+                          <TextBlock Text="Modified" FontSize="9" Foreground="{DynamicResource IdeOnAccent}"/>
                         </Border>
                       </StackPanel>
 

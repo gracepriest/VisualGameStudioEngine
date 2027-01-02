@@ -42,6 +42,7 @@
                activity bar, and semantic (warning/success/error/diff) surfaces. -->
           <SolidColorBrush x:Key="IdeEditorBg" Color="#1E1E1E"/>
           <SolidColorBrush x:Key="IdeAccent" Color="#3794FF"/>
+          <SolidColorBrush x:Key="IdeOnAccent" Color="#000000"/>
           <SolidColorBrush x:Key="IdeFgMuted" Color="#808080"/>
           <SolidColorBrush x:Key="IdeFgSubtle" Color="#606060"/>
           <SolidColorBrush x:Key="IdeOverlayBg" Color="#E8252526"/>
@@ -99,6 +100,7 @@
                readable muted/subtle text, pale semantic surfaces with dark text). -->
           <SolidColorBrush x:Key="IdeEditorBg" Color="#FFFFFF"/>
           <SolidColorBrush x:Key="IdeAccent" Color="#0066BF"/>
+          <SolidColorBrush x:Key="IdeOnAccent" Color="#FFFFFF"/>
           <SolidColorBrush x:Key="IdeFgMuted" Color="#616161"/>
           <SolidColorBrush x:Key="IdeFgSubtle" Color="#8E8E8E"/>
           <SolidColorBrush x:Key="IdeOverlayBg" Color="#E8F6F6F6"/>
@@ -161,6 +163,7 @@
                not hue). Keys absent here fall back to the Dark dictionary via the variant parent. -->
           <SolidColorBrush x:Key="IdeEditorBg" Color="#000000"/>
           <SolidColorBrush x:Key="IdeAccent" Color="#FFFF00"/>
+          <SolidColorBrush x:Key="IdeOnAccent" Color="#000000"/>
           <SolidColorBrush x:Key="IdeFgMuted" Color="#FFFFFF"/>
           <SolidColorBrush x:Key="IdeFgSubtle" Color="#C0C0C0"/>
           <SolidColorBrush x:Key="IdeOverlayBg" Color="#000000"/>
@@ -216,6 +219,7 @@
           <SolidColorBrush x:Key="IdeStatusBarFg" Color="#000000"/>
           <SolidColorBrush x:Key="IdeEditorBg" Color="#FFFFFF"/>
           <SolidColorBrush x:Key="IdeAccent" Color="#0A246A"/>
+          <SolidColorBrush x:Key="IdeOnAccent" Color="#FFFFFF"/>
           <SolidColorBrush x:Key="IdeFgMuted" Color="#4A4A4A"/>
           <SolidColorBrush x:Key="IdeFgSubtle" Color="#5E5E5E"/>
           <SolidColorBrush x:Key="IdeOverlayBg" Color="#F5D4D0C8"/>
@@ -285,6 +289,7 @@
           <SolidColorBrush x:Key="IdeStatusBarFg" Color="#E4E4E4"/>
           <SolidColorBrush x:Key="IdeEditorBg" Color="#1F2023"/>
           <SolidColorBrush x:Key="IdeAccent" Color="#7AA7FF"/>
+          <SolidColorBrush x:Key="IdeOnAccent" Color="#000000"/>
           <SolidColorBrush x:Key="IdeFgMuted" Color="#B4B5B9"/>
           <SolidColorBrush x:Key="IdeFgSubtle" Color="#A3A4A8"/>
           <SolidColorBrush x:Key="IdeOverlayBg" Color="#F53B3C40"/>

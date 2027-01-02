@@ -26,7 +26,6 @@ namespace VisualGameStudio.Editor.Controls;
 public partial class MinimapControl : UserControl
 {
     private TextEditor? _editor;
-    private Border? _renderSurface;
     private bool _isDragging;
     private bool _isHovering;
 
@@ -73,15 +72,6 @@ public partial class MinimapControl : UserControl
     private double _scale = 1.0;
     private bool _showSlider = true;
 
-    // Syntax highlighting colors (minimap-friendly, slightly muted)
-    private static readonly Color KeywordColor = Color.Parse("#569CD6");
-    private static readonly Color CommentColor = Color.Parse("#608B4E");
-    private static readonly Color StringColor = Color.Parse("#CE9178");
-    private static readonly Color TypeColor = Color.Parse("#4EC9B0");
-    private static readonly Color NumberColor = Color.Parse("#B5CEA8");
-    private static readonly Color DefaultCodeColor = Color.Parse("#808080");
-    private static readonly Color PreprocessorColor = Color.Parse("#C586C0");
-
     // Marker colors
     private static readonly Color SearchHighlightColor = Color.Parse("#E8AB53");
     private static readonly Color ErrorMarkerColor = Color.Parse("#E51400");
@@ -90,22 +80,23 @@ public partial class MinimapControl : UserControl
     private static readonly Color GitModifiedColor = Color.Parse("#1B81A8");
     private static readonly Color GitDeletedColor = Color.Parse("#CA4B51");
     private static readonly Color BreakpointColor = Color.Parse("#E51400");
-    private static readonly Color CurrentLineColor = Color.Parse("#FFFFFF");
-    private static readonly Color ExecutionLineColor = Color.Parse("#FFCC00");
 
-    // Cached brushes
-    private static readonly IBrush KeywordBrush = new SolidColorBrush(KeywordColor);
-    private static readonly IBrush CommentBrush = new SolidColorBrush(CommentColor);
-    private static readonly IBrush StringBrush = new SolidColorBrush(StringColor);
-    private static readonly IBrush TypeBrush = new SolidColorBrush(TypeColor);
-    private static readonly IBrush NumberBrush = new SolidColorBrush(NumberColor);
-    private static readonly IBrush DefaultBrush = new SolidColorBrush(DefaultCodeColor);
-    private static readonly IBrush PreprocessorBrush = new SolidColorBrush(PreprocessorColor);
+    // The editor's own colours, looked up once per theme.
+    private readonly Dictionary<string, IBrush> _codeBrushes = new();
 
-    // Viewport indicator brushes
-    private static readonly IBrush ViewportFillBrush = new SolidColorBrush(Color.Parse("#66264F78"));
-    private static readonly IBrush ViewportBorderBrush = new SolidColorBrush(Color.Parse("#40FFFFFF"));
-    private static readonly IBrush HoverHighlightBrush = new SolidColorBrush(Color.Parse("#20FFFFFF"));
+    /// <summary>The brush the editor draws a kind of text with, by its name in the highlighting; "" is plain text.</summary>
+    private IBrush CodeBrush(string name)
+    {
+        if (!_codeBrushes.TryGetValue(name, out var brush))
+        {
+            brush = Highlighting.HighlightingLoader.GetBasicLangDefinition()?.GetNamedColor(name)?.Foreground?.GetBrush(null!)
+                ?? Faint(EditorTheme.Foreground, 0x90);
+            _codeBrushes[name] = brush;
+        }
+        return brush;
+    }
+
+    private static IBrush Faint(Color color, byte alpha) => new SolidColorBrush(Color.FromArgb(alpha, color.R, color.G, color.B));
 
     // Known BasicLang keywords for coloring
     private static readonly HashSet<string> Keywords = new(StringComparer.OrdinalIgnoreCase)
@@ -144,24 +135,13 @@ public partial class MinimapControl : UserControl
     protected override void OnLoaded(RoutedEventArgs e)
     {
         base.OnLoaded(e);
-        _renderSurface = this.FindControl<Border>("RenderSurface");
-
-        // Apply theme background
-        UpdateBackground();
+        _codeBrushes.Clear();
         _themeChangedHandler = (_, _) =>
         {
-            UpdateBackground();
+            _codeBrushes.Clear();
             InvalidateBitmap();
         };
         EditorTheme.ThemeChanged += _themeChangedHandler;
-    }
-
-    private void UpdateBackground()
-    {
-        if (_renderSurface != null)
-        {
-            _renderSurface.Background = new SolidColorBrush(EditorTheme.MinimapBackground);
-        }
     }
 
     /// <summary>
@@ -418,7 +398,14 @@ public partial class MinimapControl : UserControl
     {
         base.Render(context);
 
-        if (_editor?.Document == null || Bounds.Width <= 0 || Bounds.Height <= 0)
+        if (Bounds.Width <= 0 || Bounds.Height <= 0)
+            return;
+
+        context.FillRectangle(
+            new SolidColorBrush(EditorTheme.MinimapBackground),
+            new Rect(Bounds.Size));
+
+        if (_editor?.Document == null)
             return;
 
         var document = _editor.Document;
@@ -428,11 +415,6 @@ public partial class MinimapControl : UserControl
         var scaledLineHeight = TotalLineHeight * _scale;
         var controlWidth = Bounds.Width;
         var controlHeight = Bounds.Height;
-
-        // Draw background
-        context.FillRectangle(
-            new SolidColorBrush(EditorTheme.MinimapBackground),
-            new Rect(0, 0, controlWidth, controlHeight));
 
         // Calculate scroll offset for the minimap itself
         // (when document is taller than control, minimap scrolls proportionally)
@@ -477,7 +459,7 @@ public partial class MinimapControl : UserControl
             if (currentY >= 0 && currentY < controlHeight)
             {
                 context.FillRectangle(
-                    new SolidColorBrush(Color.FromArgb(40, 255, 255, 255)),
+                    Faint(EditorTheme.Foreground, 40),
                     new Rect(0, currentY, controlWidth, LineHeight * _scale));
             }
         }
@@ -513,7 +495,7 @@ public partial class MinimapControl : UserControl
         // Draw hover highlight (only drawing, no layout changes)
         if (_isHovering)
         {
-            context.FillRectangle(HoverHighlightBrush,
+            context.FillRectangle(Faint(EditorTheme.Foreground, 0x20),
                 new Rect(0, _hoverTop, controlWidth, _hoverHeight));
         }
 
@@ -521,10 +503,10 @@ public partial class MinimapControl : UserControl
         if (_viewportVisible && _showSlider)
         {
             var vpRect = new Rect(0, _viewportTop, controlWidth, _viewportHeight);
-            context.FillRectangle(ViewportFillBrush, vpRect);
+            context.FillRectangle(Faint(EditorTheme.SelectionBackground, 0x66), vpRect);
 
             // Draw top and bottom border lines
-            var pen = new Pen(ViewportBorderBrush, 1);
+            var pen = new Pen(Faint(EditorTheme.Foreground, EditorTheme.IsHighContrast ? (byte)0xFF : (byte)0x40), 1);
             context.DrawLine(pen, new Point(0, _viewportTop), new Point(controlWidth, _viewportTop));
             context.DrawLine(pen, new Point(0, _viewportTop + _viewportHeight),
                 new Point(controlWidth, _viewportTop + _viewportHeight));
@@ -554,7 +536,7 @@ public partial class MinimapControl : UserControl
         {
             var barWidth = Math.Min(trimmed.Length * scaledCharWidth, maxWidth - x + LeftPadding);
             if (barWidth > 0)
-                context.FillRectangle(CommentBrush, new Rect(x, y, barWidth, scaledLineHeight));
+                context.FillRectangle(CodeBrush("Comment"), new Rect(x, y, barWidth, scaledLineHeight));
             return;
         }
 
@@ -563,7 +545,7 @@ public partial class MinimapControl : UserControl
         {
             var barWidth = Math.Min(trimmed.Length * scaledCharWidth, maxWidth - x + LeftPadding);
             if (barWidth > 0)
-                context.FillRectangle(PreprocessorBrush, new Rect(x, y, barWidth, scaledLineHeight));
+                context.FillRectangle(CodeBrush("ControlKeyword"), new Rect(x, y, barWidth, scaledLineHeight));
             return;
         }
 
@@ -599,7 +581,7 @@ public partial class MinimapControl : UserControl
                 if (i < text.Length) i++; // skip closing quote
                 var width = Math.Min((i - start) * charWidth, maxWidth - x);
                 if (width > 0)
-                    context.FillRectangle(StringBrush, new Rect(x, y, width, lineHeight));
+                    context.FillRectangle(CodeBrush("String"), new Rect(x, y, width, lineHeight));
                 x += (i - start) * charWidth;
                 continue;
             }
@@ -611,7 +593,7 @@ public partial class MinimapControl : UserControl
                 while (i < text.Length && (char.IsDigit(text[i]) || text[i] == '.')) i++;
                 var width = Math.Min((i - start) * charWidth, maxWidth - x);
                 if (width > 0)
-                    context.FillRectangle(new SolidColorBrush(NumberColor), new Rect(x, y, width, lineHeight));
+                    context.FillRectangle(CodeBrush("Number"), new Rect(x, y, width, lineHeight));
                 x += (i - start) * charWidth;
                 continue;
             }
@@ -626,11 +608,11 @@ public partial class MinimapControl : UserControl
 
                 IBrush brush;
                 if (Keywords.Contains(word))
-                    brush = KeywordBrush;
+                    brush = CodeBrush("Keyword");
                 else if (TypeKeywords.Contains(word))
-                    brush = TypeBrush;
+                    brush = CodeBrush("Type");
                 else
-                    brush = DefaultBrush;
+                    brush = CodeBrush("");
 
                 if (width > 0)
                     context.FillRectangle(brush, new Rect(x, y, width, lineHeight));

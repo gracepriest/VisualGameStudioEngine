@@ -65,6 +65,15 @@ public class SkinPaletteTests
                 Is.GreaterThanOrEqualTo(4.5), $"{name}: {fg} on {bg}");
     }
 
+    /// <summary>The "Modified" labels were white on the accent, which is yellow in High Contrast.</summary>
+    [TestCase("Dark"), TestCase("Light"), TestCase("HighContrast"), TestCase("ClassicLight"), TestCase("ClassicDark")]
+    public void TextOnTheAccent_IsReadableInEveryPalette(string name)
+    {
+        var palette = Palette(name);
+        Assert.That(SkinPalette.Contrast(Color.Parse(palette["IdeOnAccent"]!), Color.Parse(palette["IdeAccent"]!)),
+            Is.GreaterThanOrEqualTo(4.5));
+    }
+
     private static readonly string[] CodeKeys =
     {
         "IdeCodeKeyword", "IdeCodeFunction", "IdeCodeType", "IdeCodeVariable",
