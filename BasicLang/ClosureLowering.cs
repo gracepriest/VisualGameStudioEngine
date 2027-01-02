@@ -1423,7 +1423,8 @@ namespace BasicLang.Compiler.IR
                     name != null && !OwnDecl(name)
                     && ((TryFindField(_module, cls, name, out _, out var f) && !f.IsStatic)
                         || (TryFindProperty(_module, cls, name, out _, out var p) && !p.IsStatic)
-                        || (TryFindMethod(_module, cls, name, out _, out var m) && !m.IsStatic));
+                        || (TryFindMethod(_module, cls, name, out _, out var m) && !m.IsStatic)
+                        || RaisesEventOf(cls, name));
 
                 foreach (var v in ValuesIn(lambda))
                 {
@@ -1447,6 +1448,12 @@ namespace BasicLang.Compiler.IR
                     if (inst is IRAssignment a && InstanceMember(a.Target?.Name)) return true;
                 return false;
             }
+
+            /// <summary>Whether <paramref name="callName"/> is IRBuilder's <c>raise_X</c> for an event
+            /// <paramref name="cls"/> declares.</summary>
+            private static bool RaisesEventOf(IRClass cls, string callName) =>
+                cls?.Events != null && callName != null && callName.StartsWith("raise_", StringComparison.Ordinal)
+                && cls.Events.Any(ev => NameEquals(ev?.Name, callName.Substring("raise_".Length)));
 
             private IRFunction RootOf(IRFunction f) => ClosureLowering.RootOf(f, _creatorOf);
 
@@ -2301,6 +2308,19 @@ namespace BasicLang.Compiler.IR
                             {
                                 call.CalleeValue = new IRVariable(call.FunctionName, varType);
                             }
+                            else if (varType == null && ctx.IsLambda && RaisesEventOf(ctx.Root.Class, call.FunctionName))
+                            {
+                                // RaiseEvent in a lambda: the creator's event, through the captured Me.
+                                var raise = new IRInstanceMethodCall(call.Name,
+                                    new IRVariable("Me", new TypeInfo(ctx.Root.Class.Name, TypeKind.Class)), call.FunctionName, call.Type)
+                                {
+                                    SourceLine = call.SourceLine,
+                                    ParentBlock = block,
+                                };
+                                raise.Arguments.AddRange(call.Arguments);
+                                replacedCalls[call] = raise;
+                                inst = raise;
+                            }
                             else if (varType == null && ctx.IsLambda && ctx.Root.Class != null
                                      && TryClassMethod(ctx, call.FunctionName, out var declaring, out var method))
                             {
@@ -2319,7 +2339,7 @@ namespace BasicLang.Compiler.IR
                                     };
                                     viaMe.Arguments.AddRange(call.Arguments);
                                     viaMe.ByRefArguments.AddRange(call.ByRefArguments);
-                                    viaMe.GenericArguments.AddRange(call.GenericArguments);
+                                    viaMe.GenericArguments.AddRange(call.GenericArguments); viaMe.TypeArguments = call.TypeArguments;
                                     replacedCalls[call] = viaMe;
                                     inst = viaMe;
                                 }

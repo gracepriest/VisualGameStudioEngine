@@ -463,6 +463,10 @@ namespace BasicLang.Compiler.CodeGen.CPlusPlus
             if (DeclaresExceptionClass(module))
                 SpliceRuntimeSource(CppExceptionRuntime.Source);
 
+            // ON DEMAND, in both modes (keep in sync with EmitRuntimeHeader in CppCodeGenerator.Split.cs).
+            if (DeclaresEvent(module))
+                SpliceRuntimeSource(CppEventRuntime.Source);
+
             // P2a-2 Task 7a: the boundary includes, ONLY for a surface-drawing module —
             // AFTER the splices, honoring blnet_marshal.hpp's include-order contract (the
             // P1 BCL splices above put BasicLang::DateTime et al. in scope first).
@@ -1361,8 +1365,19 @@ namespace BasicLang.Compiler.CodeGen.CPlusPlus
             if ((kind == TypeKind.Class || kind == TypeKind.Interface)
                 && (obj.Type.Name == null || !_typeMap.ContainsKey(obj.Type.Name)))
                 return "->";
+
+            // A T constrained to a class or interface of this program is only ever instantiated
+            // with a shared_ptr (`T As Animal` -> std::shared_ptr<Cat>).
+            if (kind == TypeKind.TypeParameter && IsConstrainedToReference(obj.Type))
+                return "->";
             return ".";
         }
+
+        private bool IsConstrainedToReference(TypeInfo typeParameter) =>
+            new[] { typeParameter.BaseType }.Concat(typeParameter.Interfaces ?? Enumerable.Empty<TypeInfo>())
+                .Any(c => c?.Name != null
+                          && ((_module?.Classes != null && _module.Classes.TryGetValue(c.Name, out var cls) && !cls.IsStruct)
+                              || _module?.Interfaces?.ContainsKey(c.Name) == true));
 
         private string MapTypeName(string typeName)
         {
@@ -2354,45 +2369,78 @@ namespace BasicLang.Compiler.CodeGen.CPlusPlus
             }
         }
 
+        /// <summary>
+        /// An event: a <c>BasicLang::Event</c> of its delegate type (<see cref="CppEventRuntime"/>),
+        /// and the <c>raise_X</c> member a <c>RaiseEvent X(args)</c> arrives as a call to.
+        /// </summary>
         private void GenerateEvent(IREvent evt)
         {
-            var delegateType = SanitizeName(evt.DelegateType);
             var eventName = SanitizeName(evt.Name);
-            var staticMod = evt.IsStatic ? "static " : "";
+            var delegateType = evt.Type != null ? MapType(evt.Type) : null;
+            if (delegateType == null
+                || !(delegateType.StartsWith("std::function<", StringComparison.Ordinal)
+                     || _module?.Delegates?.Values.Any(d => SanitizeName(d.Name) == delegateType) == true))
+            {
+                throw new CppCapabilityException(new List<string>
+                {
+                    $"Event '{evt.Name}' has the .NET delegate type '{evt.Type?.Name ?? evt.DelegateType}', which the C++ backend "
+                    + $"does not have. Declare its parameters instead: 'Event {evt.Name}()' or 'Event {evt.Name}(x As Integer)'."
+                });
+            }
 
-            // Events in C++ are typically implemented as vectors of callbacks
-            WriteLine($"{staticMod}std::vector<{delegateType}> {eventName}_handlers;");
+            WriteLine($"BasicLang::Event<{delegateType}> {eventName};");
+            WriteLine($"template<class... A> void raise_{eventName}(A&&... a) {{ {eventName}.Raise(std::forward<A>(a)...); }}");
             WriteLine();
+        }
 
-            // Add handler method
-            WriteLine($"{staticMod}void add_{eventName}({delegateType} handler)");
-            WriteLine("{");
-            Indent();
-            WriteLine($"{eventName}_handlers.push_back(handler);");
-            Unindent();
-            WriteLine("}");
-            WriteLine();
+        /// <summary>True when a class of the module declares an event: the trigger for splicing
+        /// <see cref="CppEventRuntime"/>.</summary>
+        private static bool DeclaresEvent(IRModule module) =>
+            module?.Classes != null && module.Classes.Values.Any(c => c?.Events is { Count: > 0 });
 
-            // Remove handler method (simplified - removes last matching)
-            WriteLine($"{staticMod}void remove_{eventName}({delegateType} handler)");
-            WriteLine("{");
-            Indent();
-            WriteLine($"// Note: Simplified removal - C++ function comparison is complex");
-            WriteLine($"if (!{eventName}_handlers.empty()) {eventName}_handlers.pop_back();");
-            Unindent();
-            WriteLine("}");
-            WriteLine();
+        /// <summary>Whether delegate values carry what RemoveHandler compares them by. Only a program
+        /// that removes a handler needs it, so every other one keeps the plain closure.</summary>
+        private bool DelegatesAreComparable
+        {
+            get
+            {
+                if (!ReferenceEquals(_comparableFor, _module))
+                {
+                    _comparableFor = _module;
+                    _delegatesAreComparable = DeclaresEvent(_module) && _module.Functions.SelectMany(f => f.Blocks)
+                        .SelectMany(b => b.Instructions).Any(i => i is IRCall { FunctionName: "Delegate.Remove" });
+                }
+                return _delegatesAreComparable;
+            }
+        }
+        private IRModule _comparableFor;
+        private bool _delegatesAreComparable;
 
-            // Raise event method
-            var paramList = "";
-            // For simplicity, events with no params
-            WriteLine($"{staticMod}void raise_{eventName}()");
-            WriteLine("{");
-            Indent();
-            WriteLine($"for (auto& handler : {eventName}_handlers) {{ handler(); }}");
-            Unindent();
-            WriteLine("}");
-            WriteLine();
+        /// <summary>A read of a class's EVENT, which is no value: only AddHandler / RemoveHandler name
+        /// one, and they use it in place.</summary>
+        private bool IsEventRead(IRValue value)
+        {
+            if (value is not IRFieldAccess access || _module?.Classes == null) return false;
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (var type = access.Object?.Type?.Name;
+                 type != null && seen.Add(type) && _module.Classes.TryGetValue(type, out var cls) && cls != null;
+                 type = cls.BaseClass)
+            {
+                if (cls.Events?.Any(ev => string.Equals(ev?.Name, access.FieldName, StringComparison.OrdinalIgnoreCase)) == true)
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>AddHandler / RemoveHandler on a class's event.</summary>
+        private bool TryEmitHandlerChange(IRCall call)
+        {
+            var verb = call.FunctionName switch { "Delegate.Combine" => "Add", "Delegate.Remove" => "Remove", _ => null };
+            if (verb == null || call.Arguments.Count != 2 || !IsEventRead(call.Arguments[0])) return false;
+            var access = (IRFieldAccess)call.Arguments[0];
+            WriteLine($"{GetValueName(access.Object)}{MemberAccessOp(access.Object)}{SanitizeName(access.FieldName)}"
+                      + $".{verb}({GetValueName(call.Arguments[1])});");
+            return true;
         }
 
         private void GenerateMethod(IRClass irClass, IRMethod method)
@@ -2854,6 +2902,7 @@ namespace BasicLang.Compiler.CodeGen.CPlusPlus
                 // temp would leave a never-written variable typed as the ELEMENT rather than a
                 // pointer — dead, and misleading to anyone reading the generated source.
                 .Where(t => t is not IRGetElementPtr)
+                .Where(t => !IsEventRead(t) && t is not IRCall { FunctionName: "Delegate.Combine" or "Delegate.Remove" })
                 // §8.4 / D-P12: an AddressOf result is declared at its assignment
                 // (`auto t = Fn;`) because the IR carries only pointer-to-RETURN-type — the
                 // parameter list is discarded at the analyzer — so no spelling here could name
@@ -3617,6 +3666,11 @@ namespace BasicLang.Compiler.CodeGen.CPlusPlus
 
         protected override string EmitConstant(IRConstant constant)
         {
+            // An enum member with a value of its own (`Dark = 3`) arrives folded to that number.
+            if (constant.Type?.Kind == TypeKind.Enum && constant.Value is (sbyte or byte or short or ushort or int or uint or long or ulong)
+                && _module?.Enums.ContainsKey(constant.Type.Name) == true)
+                return $"static_cast<{MapType(constant.Type)}>({Convert.ToString(constant.Value, CultureInfo.InvariantCulture)})";
+
             if (constant.Value == null)
                 return NothingOf(constant.Type);
 

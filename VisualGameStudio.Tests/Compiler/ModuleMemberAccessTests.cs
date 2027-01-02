@@ -508,13 +508,11 @@ public class ModuleMemberAccessTests
     }
 
     /// <summary>
-    /// Two FILES each declaring the name meet only in <c>CombineIRModules</c>, after each
-    /// unit's IR is built, so the single-unit qualification above cannot see them and their IR
-    /// names stay bare. MSIL used to keep the LAST one silently; it refuses now, naming both
-    /// modules. (C# still groups by module and is fine; C++ and JavaScript were already loud.)
+    /// Two FILES each declaring the name: each global gets an IR name of its own, so no backend
+    /// merges them. <c>LanguageGapRunTests</c> runs the shape.
     /// </summary>
     [Test]
-    public void ACrossFileCollision_IsRefusedByMsil_NotSilentlyMerged()
+    public void ACrossFileCollision_GivesEachGlobalItsOwnName()
     {
         var dir = TempDir();
         try
@@ -526,11 +524,12 @@ public class ModuleMemberAccessTests
 
             var result = new BasicCompiler().CompileProjectFiles(new[] { a, b });
             Assert.That(result.HasErrors, Is.False, string.Join(" | ", result.AllErrors.Select(e => e.Message)));
-            Assert.That(result.CombinedIR!.GlobalVariables.Values.Count(v => v.Name == "Scale"), Is.EqualTo(2),
-                "both survive in the IR (the key is qualified on collision, the names are not)");
-
-            var ex = Assert.Throws<ForeignFeatureException>(() => new MSILCodeGenerator().Generate(result.CombinedIR!));
-            Assert.That(ex!.Message, Does.Contain("'Scale'").And.Contain("Alpha").And.Contain("Beta"));
+            var scales = result.CombinedIR!.GlobalVariables.Values
+                .Where(v => v.Name.EndsWith("Scale", StringComparison.Ordinal)).ToList();
+            Assert.That(scales, Has.Count.EqualTo(2), "both survive in the IR");
+            Assert.That(scales.Select(v => v.Name), Is.Unique);
+            Assert.That(scales.Select(v => v.ModuleName), Is.EquivalentTo(new[] { "Alpha", "Beta" }));
+            Assert.DoesNotThrow(() => new MSILCodeGenerator().Generate(result.CombinedIR!));
         }
         finally { try { Directory.Delete(dir, true); } catch { } }
     }

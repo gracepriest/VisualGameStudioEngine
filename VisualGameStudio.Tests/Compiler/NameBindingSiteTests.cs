@@ -155,12 +155,14 @@ internal static class BindingSiteIr
 
     /// <summary>Every variable name an instruction prints — an operand (<c>%n</c>, <c>@G</c>, a
     /// version suffix stripped) or a named result (<c>Total = add …</c>) — plus every function's
-    /// declared locals: what the IR CALLS its storage, compared as exact strings.</summary>
+    /// declared locals and the member a field or event read names (<c>Me.Clicked</c>): what the IR
+    /// CALLS its storage, compared as exact strings.</summary>
     internal static HashSet<string> Names(IRModule module)
     {
         var names = new HashSet<string>(StringComparer.Ordinal);
         foreach (var function in module.Functions)
             foreach (var local in function.LocalVariables) names.Add(local.Name);
+        foreach (var read in Instructions(module).OfType<IRFieldAccess>()) names.Add(read.FieldName);
         foreach (Match m in VariableToken.Matches(Text(module)))
             names.Add(m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value);
         return names;

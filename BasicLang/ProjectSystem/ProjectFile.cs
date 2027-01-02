@@ -362,6 +362,74 @@ namespace BasicLang.Compiler.ProjectSystem
         }
 
         /// <summary>
+        /// Writes <see cref="PackageReferences"/> into the project file on disk and touches nothing else in it.
+        /// </summary>
+        /// <remarks>
+        /// <c>basiclang add package</c> used <see cref="Save"/>, which writes a new file from what this class
+        /// models: a WinForms project lost its UseWindowsForms, and every project its comments and any item
+        /// or property not modelled here.
+        /// </remarks>
+        public void SavePackageReferences()
+        {
+            var original = File.ReadAllText(FilePath);
+            var doc = XDocument.Parse(original, LoadOptions.PreserveWhitespace);
+            var root = doc.Root;
+            var written = root.Elements("ItemGroup").Elements("PackageReference").ToList();
+
+            static bool Named(XElement e, string name) =>
+                string.Equals(e.Attribute("Include")?.Value, name, StringComparison.OrdinalIgnoreCase);
+
+            static void RemoveWithItsLine(XElement e)
+            {
+                if (e.PreviousNode is XText { Value: var lead } text && string.IsNullOrWhiteSpace(lead)) text.Remove();
+                e.Remove();
+            }
+
+            foreach (var element in written.Where(e => !PackageReferences.Any(p => Named(e, p.Name))).ToList())
+            {
+                var group = element.Parent;
+                RemoveWithItsLine(element);
+                if (!group.Elements().Any() && !group.Nodes().OfType<XComment>().Any()) RemoveWithItsLine(group);
+            }
+
+            foreach (var package in PackageReferences)
+            {
+                var element = written.FirstOrDefault(e => e.Parent != null && Named(e, package.Name));
+                if (element == null)
+                {
+                    var group = root.Elements("ItemGroup").FirstOrDefault(g => g.Elements("PackageReference").Any());
+                    if (group == null)
+                    {
+                        group = new XElement("ItemGroup", new XText("\n  "));
+                        AppendOnItsOwnLine(root, group, "  ");
+                    }
+                    AppendOnItsOwnLine(group, new XElement("PackageReference",
+                        new XAttribute("Include", package.Name), new XAttribute("Version", package.Version)), "    ");
+                }
+                else if (element.Element("Version") is { } version && element.Attribute("Version") == null)
+                {
+                    version.Value = package.Version;
+                }
+                else if (element.Attribute("Version") != null || package.Version != "*")
+                {
+                    element.SetAttributeValue("Version", package.Version);
+                }
+            }
+
+            BasicLang.Forms.Serialization.XmlTextIO.SaveIfChanged(
+                FilePath, BasicLang.Forms.Serialization.XmlTextIO.Serialize(doc, original));
+        }
+
+        /// <summary>Adds a child after the last one, keeping the whitespace before the closing tag.</summary>
+        private static void AppendOnItsOwnLine(XElement parent, XElement child, string indent)
+        {
+            if (parent.LastNode is XText { Value: var tail } last && string.IsNullOrWhiteSpace(tail))
+                last.AddBeforeSelf(new XText("\n" + indent), child);
+            else
+                parent.Add(new XText("\n" + indent), child, new XText("\n"));
+        }
+
+        /// <summary>
         /// Save the project file to disk
         /// </summary>
         public void Save(string path = null)
@@ -381,6 +449,12 @@ namespace BasicLang.Compiler.ProjectSystem
                         new XElement("OutputType", OutputType),
                         string.IsNullOrEmpty(RootNamespace) ? null : new XElement("RootNamespace", RootNamespace),
                         new XElement("TargetBackend", Backend),
+                        string.IsNullOrEmpty(NewComKind) ? null : new XElement("NewComKind", NewComKind),
+                        string.IsNullOrEmpty(AssemblyName) ? null : new XElement("AssemblyName", AssemblyName),
+                        TargetFramework == "net8.0" ? null : new XElement("TargetFramework", TargetFramework),
+                        UseWindowsForms ? new XElement("UseWindowsForms", "true") : null,
+                        UseWpf ? new XElement("UseWPF", "true") : null,
+                        string.IsNullOrEmpty(ApplicationHighDpiMode) ? null : new XElement("ApplicationHighDpiMode", ApplicationHighDpiMode),
                         IsCppProject ? new XElement("Language", Language) : null,
                         IsCppProject ? new XElement("CppStandard", CppStandard) : null,
                         string.IsNullOrEmpty(CppToolchain) ? null : new XElement("CppToolchain", CppToolchain),

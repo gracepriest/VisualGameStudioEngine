@@ -296,7 +296,7 @@ namespace BasicLang.Compiler.ProjectSystem
 
             // Add to project
             project.AddPackage(packageId, version);
-            project.Save();
+            project.SavePackageReferences();
 
             Console.WriteLine($"Added {packageId} {version} to {Path.GetFileName(project.FilePath)}");
 
@@ -313,7 +313,7 @@ namespace BasicLang.Compiler.ProjectSystem
         {
             if (project.RemovePackage(packageId))
             {
-                project.Save();
+                project.SavePackageReferences();
                 Console.WriteLine($"Removed {packageId} from {Path.GetFileName(project.FilePath)}");
                 return true;
             }

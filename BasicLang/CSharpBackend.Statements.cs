@@ -467,7 +467,7 @@ namespace BasicLang.Compiler.CodeGen.CSharp
             // Format arguments, adding the by-reference modifier for ByRef parameters — the one
             // rule, WithRefModifier, that the inlined form in EmitExpression writes too (#232).
             var argExprs = call.Arguments.Select((arg, i) =>
-                WithRefModifier(EmitExpression(arg), call.ByRefArguments, i, call.NetArgumentRefKinds)).ToArray();
+                CallArgument(arg, call.ByRefArguments, i, EmitExpression, call.NetArgumentRefKinds)).ToArray();
 
             var hasReturn = call.Type != null && !call.Type.Name.Equals("Void", StringComparison.OrdinalIgnoreCase);
 
@@ -883,9 +883,10 @@ namespace BasicLang.Compiler.CodeGen.CSharp
         }
 
         /// <summary>
-        /// A constructor argument, with <c>ref</c> where the constructor takes it ByRef (#144) —
+        /// A call argument, with <c>ref</c> where the callee takes it ByRef (#144) —
         /// without it csc refuses the call (CS1620) once the declaration says <c>ref</c>. Shared by
-        /// <c>New</c> (statement and inlined forms) and <c>: base(...)</c>.
+        /// every call form: <c>New</c>, <c>: base(...)</c>, and ordinary, instance and base calls,
+        /// statement and inlined alike.
         ///
         /// <para>VB's COPY-IN TEMPORARY (<see cref="IRVariable.IsByRefCopyIn"/>, a literal or
         /// expression given to a ByRef parameter) is rendered IN PLACE as a one-element array —
@@ -898,12 +899,13 @@ namespace BasicLang.Compiler.CodeGen.CSharp
         /// one reads, which is VB's semantics; it is also the only form <c>: base(...)</c>, which
         /// runs no statement before the base constructor, can take.</para>
         /// </summary>
-        private string ConstructorArgument(IRValue argument, IReadOnlyList<bool> byRefFlags, int index,
-                                           Func<IRValue, string> emit)
+        private string CallArgument(IRValue argument, IReadOnlyList<bool> byRefFlags, int index,
+                                    Func<IRValue, string> emit,
+                                    IReadOnlyList<BasicLang.Net.NetRefKind> netRefKinds = null)
         {
             if (TryCopyIn(argument, out var copied))
                 return $"ref (new {MapType(argument.Type)}[] {{ {emit(copied)} }})[0]";
-            return WithRefModifier(emit(argument), byRefFlags, index);
+            return WithRefModifier(emit(argument), byRefFlags, index, netRefKinds);
         }
 
         /// <summary>Every copy-in carrier of the module and the value its one assignment gives it
@@ -933,7 +935,7 @@ namespace BasicLang.Compiler.CodeGen.CSharp
         public void Visit(IRNewObject newObj)
         {
             var args = string.Join(", ", newObj.Arguments.Select((a, i) =>
-                ConstructorArgument(a, newObj.ByRefArguments, i, EmitExpression)));
+                CallArgument(a, newObj.ByRefArguments, i, EmitExpression)));
             var type = MapType(newObj.Type);
             // Use the full type (including generic arguments) for the constructor
             WriteLine($"{type} {newObj.Name} = new {type}({args});");
@@ -976,7 +978,7 @@ namespace BasicLang.Compiler.CodeGen.CSharp
             var methodName = SanitizeName(methodCall.MethodName);
             var generics = FormatGenericArgs(methodCall.GenericArguments);
             var args = string.Join(", ", methodCall.Arguments.Select((arg, i) =>
-                WithRefModifier(EmitExpression(arg), methodCall.ByRefArguments, i)));
+                CallArgument(arg, methodCall.ByRefArguments, i, EmitExpression)));
 
             // Emit as statement (no assignment) if:
             // - Type is null or Void
@@ -1013,7 +1015,7 @@ namespace BasicLang.Compiler.CodeGen.CSharp
         {
             var methodName = SanitizeName(baseCall.MethodName);
             var args = string.Join(", ", baseCall.Arguments.Select((arg, i) =>
-                WithRefModifier(EmitExpression(arg), baseCall.ByRefArguments, i)));
+                CallArgument(arg, baseCall.ByRefArguments, i, EmitExpression)));
             var invocation = $"base.{methodName}({args})";
             var hasReturn = baseCall.Type != null && !baseCall.Type.Name.Equals("Void", StringComparison.OrdinalIgnoreCase);
 

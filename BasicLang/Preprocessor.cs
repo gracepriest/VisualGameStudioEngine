@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -30,6 +31,14 @@ namespace BasicLang.Compiler
             new List<BasicLang.Compiler.IR.JsImportDirective>();
 
         public List<PreprocessorError> Errors => _errors;
+
+        /// <summary>
+        /// After <see cref="Process"/>: for each line of its result, the line of the source it came
+        /// from, or null when the two line up (no <c>#Include</c>). See <c>CompilationUnit.LineMap</c>.
+        /// </summary>
+        public IReadOnlyList<int> LineMap { get; private set; }
+
+        private int _includeDepth;
 
         /// <summary>
         /// C++ headers collected from #CppInclude directives, as fully delimited tokens
@@ -212,8 +221,13 @@ namespace BasicLang.Compiler
         /// </summary>
         public string Process(string source, string filePath)
         {
-            _errors.Clear();
+            // An included file is processed by this same method: its errors join the including
+            // file's, and the including file's open #If blocks are not its own.
+            var outerBlocks = _conditionalStack.Reverse().ToArray();
+            if (_includeDepth == 0) _errors.Clear();
             _conditionalStack.Clear();
+            var lineMap = new List<int>();
+            var spliced = false;
 
             // Track this file to prevent circular includes
             var normalizedPath = Path.GetFullPath(filePath).ToLowerInvariant();
@@ -225,16 +239,24 @@ namespace BasicLang.Compiler
 
             foreach (var line in lines)
             {
+                var mapped = lineMap.Count;
                 lineNumber++;
                 var trimmedLine = line.TrimStart();
 
                 // Check for #Include directive
-                if (trimmedLine.StartsWith("#Include", StringComparison.OrdinalIgnoreCase))
+                if (trimmedLine.StartsWith("#Include", StringComparison.OrdinalIgnoreCase) && !IsConditionalActive())
+                {
+                    result.AppendLine($"' [IFDEF SKIP] {line}");
+                }
+                else if (trimmedLine.StartsWith("#Include", StringComparison.OrdinalIgnoreCase))
                 {
                     var includeContent = ProcessInclude(trimmedLine, filePath, lineNumber);
                     if (includeContent != null)
                     {
                         result.AppendLine(includeContent);
+                        var added = 1 + includeContent.Count(c => c == '\n');
+                        for (var i = 0; i < added; i++) lineMap.Add(lineNumber);
+                        spliced |= added > 1;
                     }
                     else
                     {
@@ -245,7 +267,8 @@ namespace BasicLang.Compiler
                 // Check for #Define directive
                 else if (trimmedLine.StartsWith("#Define", StringComparison.OrdinalIgnoreCase))
                 {
-                    ProcessDefine(trimmedLine, lineNumber);
+                    if (IsConditionalActive()) ProcessDefine(trimmedLine, lineNumber);
+                    result.AppendLine($"' {line}"); // Comment out the directive, keeping its line
                 }
                 // ORDER IS LOAD-BEARING: #IfDef/#IfNDef before #If; #ElseIf before #Else.
                 else if (trimmedLine.StartsWith("#IfDef", StringComparison.OrdinalIgnoreCase))
@@ -324,7 +347,10 @@ namespace BasicLang.Compiler
                         result.AppendLine($"' [IFDEF SKIP] {line}");
                     }
                 }
+                if (lineMap.Count == mapped) lineMap.Add(lineNumber);
             }
+
+            if (_includeDepth == 0) LineMap = spliced ? lineMap : null;
 
             // Check for unclosed conditional blocks
             if (_conditionalStack.Count > 0)
@@ -335,6 +361,8 @@ namespace BasicLang.Compiler
                     Message = $"Unclosed conditional block: {_conditionalStack.Count} #EndIf missing"
                 });
             }
+            _conditionalStack.Clear();
+            foreach (var block in outerBlocks) _conditionalStack.Push(block);
 
             return result.ToString();
         }
@@ -402,7 +430,16 @@ namespace BasicLang.Compiler
                 // Add markers for source location tracking
                 var result = new StringBuilder();
                 result.AppendLine($"' Begin include: {includePath}");
-                result.Append(Process(includeContent, resolvedPath)); // Recursive processing
+                var firstError = _errors.Count;
+                _includeDepth++;
+                try { result.Append(Process(includeContent, resolvedPath)); } // Recursive processing
+                finally { _includeDepth--; }
+                // Reported at the #Include, naming where in the included file.
+                foreach (var error in _errors.Skip(firstError))
+                {
+                    error.Message = $"{includePath}({error.Line}): {error.Message}";
+                    error.Line = lineNumber;
+                }
                 result.AppendLine($"' End include: {includePath}");
 
                 return result.ToString();

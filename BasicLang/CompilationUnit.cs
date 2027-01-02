@@ -128,6 +128,17 @@ namespace BasicLang.Compiler
         /// </summary>
         public int LineOffset { get; set; }
 
+        /// <summary>
+        /// For each line of the processed source, the line of this file it came from; null when
+        /// they are the same. An <c>#Include</c> is replaced by the whole included file, so every
+        /// line below it had moved down. An included line maps to its <c>#Include</c>.
+        /// </summary>
+        public IReadOnlyList<int> LineMap { get; set; }
+
+        /// <summary>The line of this file (before <see cref="LineOffset"/>) that a processed line came from.</summary>
+        public int SourceLineOf(int line) =>
+            LineMap != null && line >= 1 && line <= LineMap.Count ? LineMap[line - 1] : line;
+
         public CompilationUnit(string filePath)
         {
             if (string.IsNullOrWhiteSpace(filePath))

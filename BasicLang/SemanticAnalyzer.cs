@@ -110,6 +110,10 @@ namespace BasicLang.Compiler.SemanticAnalysis
         // Imported modules for shorthand access (no prefix needed)
         private readonly HashSet<string> _importedModules = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
+        /// <summary>The modules this file names in an <c>Import</c>; the set above also holds every other
+        /// file of the project.</summary>
+        private readonly HashSet<string> _writtenImports = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         /// <summary>
         /// Every module-level variable and constant declared inside a <c>Module</c> block of THIS
         /// unit, by module name then member name — registered in pass 1 so that a reference is
@@ -265,8 +269,8 @@ namespace BasicLang.Compiler.SemanticAnalysis
         /// for why a property contributes two keys and why non-exact records are skipped.
         /// </summary>
         internal IEnumerable<KeyValuePair<string, Compiler.CodeGen.Net.NetWrapperOrigin>>
-            NetCallSiteOrigins(string filePath, int lineOffset) =>
-            _netAnnotations.CallSiteOrigins(filePath, lineOffset);
+            NetCallSiteOrigins(string filePath) =>
+            _netAnnotations.CallSiteOrigins(filePath, ReportedLine);
 
         /// <summary>
         /// P2a-2 Task 4 — resolved catch-clause exception types (spec §11.1's ladder-trigger
@@ -672,7 +676,11 @@ namespace BasicLang.Compiler.SemanticAnalysis
             // Full-fidelity symbols first: Define() keeps the first symbol
             // registered under a name, so completed units win over the
             // signature-level fallback below.
-            foreach (var unit in _implicitImportUnits)
+            // A file this one names in an Import comes before the rest, for the same reason: a bare
+            // name two files declare is the imported one's.
+            var written = (_currentUnit?.AST?.Declarations?.OfType<ImportDirectiveNode>() ?? Enumerable.Empty<ImportDirectiveNode>())
+                .Select(import => import.Module).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var unit in _implicitImportUnits.OrderBy(u => u != null && written.Contains(u.ModuleName ?? "") ? 0 : 1))
             {
                 if (unit == null || !unit.IsComplete) continue;
 
@@ -699,6 +707,7 @@ namespace BasicLang.Compiler.SemanticAnalysis
                         IsImported = true,
                         SourceModule = sourceModule,
                         Parameters = symbol.Parameters,
+                        GenericParameters = symbol.GenericParameters,
                         ReturnType = symbol.ReturnType,
                         Access = symbol.Access,
                         IsExtern = symbol.IsExtern,
@@ -918,6 +927,11 @@ namespace BasicLang.Compiler.SemanticAnalysis
             }
 
             yield return node;
+
+            // An enum declared in a Module is a type of the project, as it is once its file is compiled.
+            if (node is ModuleNode module)
+                foreach (var nested in module.Members.OfType<EnumNode>())
+                    yield return nested;
         }
 
         /// <summary>
@@ -965,6 +979,7 @@ namespace BasicLang.Compiler.SemanticAnalysis
             var classType = new TypeInfo(classNode.Name, TypeKind.Class);
             classType.IsAbstract = classNode.IsAbstract;
             classType.IsExtern = classNode.IsExtern;
+            classType.TypeParameterNames = classNode.GenericParameters.ToList();
 
             var symbol = new Symbol(classNode.Name, SymbolKind.Class, classType, 0, 0)
             {
@@ -1128,17 +1143,21 @@ namespace BasicLang.Compiler.SemanticAnalysis
             RecordSharedMembers(classNode, classType);
             if (classNode.Members == null || classType?.Members == null) return;
 
+            using var classParameters = NameSignatureTypeParameters(classNode.GenericParameters);
+
             foreach (var member in classNode.Members)
             {
                 switch (member)
                 {
                     case FunctionNode func:
                     {
+                        using var ownParameters = NameSignatureTypeParameters(func.GenericParameters);
                         var returnType = ResolveSiblingSignatureType(func.ReturnType) ?? _typeManager.ObjectType;
                         classType.Members[func.Name] = new Symbol(func.Name, SymbolKind.Function, returnType, 0, 0)
                         {
                             ReturnType = returnType,
                             Parameters = BuildSiblingSignatureParameters(func.Parameters),
+                            GenericParameters = TypeParametersNamed(func.GenericParameters),
                             Access = func.Access
                         };
                         break;
@@ -1146,10 +1165,12 @@ namespace BasicLang.Compiler.SemanticAnalysis
 
                     case SubroutineNode sub:
                     {
+                        using var ownParameters = NameSignatureTypeParameters(sub.GenericParameters);
                         classType.Members[sub.Name] = new Symbol(sub.Name, SymbolKind.Subroutine, _typeManager.VoidType, 0, 0)
                         {
                             ReturnType = _typeManager.VoidType,
                             Parameters = BuildSiblingSignatureParameters(sub.Parameters),
+                            GenericParameters = TypeParametersNamed(sub.GenericParameters),
                             Access = sub.Access
                         };
                         break;
@@ -1377,21 +1398,25 @@ namespace BasicLang.Compiler.SemanticAnalysis
             AccessModifier access;
             if (procedure is FunctionNode func)
             {
+                using var ownParameters = NameSignatureTypeParameters(func.GenericParameters);
                 var returnType = ResolveSiblingSignatureType(func.ReturnType) ?? _typeManager.ObjectType;
                 symbol = new Symbol(func.Name, SymbolKind.Function, returnType, 0, 0)
                 {
                     ReturnType = returnType,
-                    Parameters = BuildSiblingSignatureParameters(func.Parameters)
+                    Parameters = BuildSiblingSignatureParameters(func.Parameters),
+                    GenericParameters = TypeParametersNamed(func.GenericParameters)
                 };
                 access = func.Access;
             }
             else
             {
                 var sub = (SubroutineNode)procedure;
+                using var ownParameters = NameSignatureTypeParameters(sub.GenericParameters);
                 symbol = new Symbol(sub.Name, SymbolKind.Subroutine, _typeManager.VoidType, 0, 0)
                 {
                     ReturnType = _typeManager.VoidType,
-                    Parameters = BuildSiblingSignatureParameters(sub.Parameters)
+                    Parameters = BuildSiblingSignatureParameters(sub.Parameters),
+                    GenericParameters = TypeParametersNamed(sub.GenericParameters)
                 };
                 access = sub.Access;
             }
@@ -1452,7 +1477,7 @@ namespace BasicLang.Compiler.SemanticAnalysis
                     .Select(ResolveSiblingSignatureType)
                     .Select(t => t ?? _typeManager.ObjectType)
                     .ToList();
-                var genericType = _typeManager.CreateGenericType(typeRef.Name, typeArgs);
+                var genericType = BuildGenericType(typeRef.Name, typeArgs);
                 if (genericType == null)
                 {
                     genericType = WithNetWidening(new TypeInfo(typeRef.Name, TypeKind.Class));
@@ -1468,9 +1493,105 @@ namespace BasicLang.Compiler.SemanticAnalysis
             return ResolveSiblingSignatureTypeName(typeRef.Name);
         }
 
+        /// <summary>The type parameters in reach of the signature being read (pass 1 has no scopes).</summary>
+        private readonly List<string> _signatureTypeParameters = new List<string>();
+
+        /// <summary>
+        /// Makes <paramref name="names"/> mean type parameters to <see cref="ResolveSiblingSignatureType"/>
+        /// until the result is disposed. Without it a signature's <c>T</c> was a class called "T",
+        /// which no type argument ever replaced.
+        /// </summary>
+        private IDisposable NameSignatureTypeParameters(List<string> names)
+        {
+            var count = _signatureTypeParameters.Count;
+            if (names != null) _signatureTypeParameters.AddRange(names);
+            return new SignatureTypeParameterScope(_signatureTypeParameters, count);
+        }
+
+        private sealed class SignatureTypeParameterScope : IDisposable
+        {
+            private readonly List<string> _names;
+            private readonly int _count;
+
+            public SignatureTypeParameterScope(List<string> names, int count)
+            {
+                _names = names;
+                _count = count;
+            }
+
+            public void Dispose() => _names.RemoveRange(_count, _names.Count - _count);
+        }
+
+        private static List<TypeInfo> TypeParametersNamed(List<string> names) =>
+            names?.Select(n => new TypeInfo(n, TypeKind.TypeParameter)).ToList() ?? new List<TypeInfo>();
+
+        /// <summary>
+        /// A type parameter carrying its constraints: a class it must inherit is its base type and
+        /// an interface it must implement is one of its interfaces, so <c>x.Say()</c> on a
+        /// <c>T As Animal</c> finds Animal's Say and a T goes where an Animal is wanted.
+        /// </summary>
+        private TypeInfo MakeTypeParameter(string name, List<GenericTypeParameter> declared)
+        {
+            var result = new TypeInfo(name, TypeKind.TypeParameter);
+            var constraints = declared?
+                .FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase))?.Constraints;
+            if (constraints == null) return result;
+
+            foreach (var constraint in constraints)
+            {
+                if (constraint.Kind != GenericConstraintKind.Type || string.IsNullOrEmpty(constraint.TypeName)) continue;
+                var type = ResolveTypeName(constraint.TypeName);
+                if (type == null) continue;
+                if (type.Kind == TypeKind.Class && type.DeclaredMemberNames != null && result.BaseType == null)
+                    result.BaseType = type;
+                else
+                    result.Interfaces.Add(type);
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// A member a type parameter has through an INTERFACE constraint; a class constraint is the
+        /// base type, which <see cref="TypeInfo.ResolveMember"/> walks already. Also answers the
+        /// constraint it came from, and reports a constraint whose members this compiler cannot
+        /// list (a .NET one, <c>T As IComparable</c>) through <paramref name="unlisted"/>.
+        /// </summary>
+        private Symbol ResolveConstraintMember(TypeInfo typeParameter, string memberName, out TypeInfo unlisted)
+        {
+            unlisted = null;
+            var pending = new Queue<TypeInfo>(typeParameter.Interfaces);
+            var seen = new HashSet<TypeInfo>(ReferenceEqualityComparer.Instance);
+            while (pending.Count > 0)
+            {
+                var constraint = pending.Dequeue();
+                if (constraint == null || !seen.Add(constraint)) continue;
+                if (constraint.ResolveMember(memberName) is { } member) return member;
+                if (constraint.Kind != TypeKind.Interface) unlisted ??= constraint;
+                foreach (var inherited in constraint.Interfaces) pending.Enqueue(inherited);
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// The class a generic type reference is built from: this unit's or a compiled sibling's
+        /// (the type table), or one in a file not compiled yet (its shell, which is only in scope).
+        /// </summary>
+        private TypeInfo GenericDefinitionNamed(string name) =>
+            _typeManager.GetType(name)
+            ?? (GlobalScope.Resolve(name) is { Kind: SymbolKind.Class, Type: { TypeParameterNames.Count: > 0 } shell } ? shell : null)
+            ?? (ResolveProjectSymbolType(name) is { TypeParameterNames.Count: > 0 } project ? project : null);
+
+        private TypeInfo BuildGenericType(string name, List<TypeInfo> typeArguments) =>
+            GenericDefinitionNamed(name) is { } definition
+                ? TypeManager.CreateGenericType(definition, typeArguments)
+                : null;
+
         private TypeInfo ResolveSiblingSignatureTypeName(string name)
         {
             if (string.IsNullOrEmpty(name)) return _typeManager.ObjectType;
+
+            if (_signatureTypeParameters.Contains(name, StringComparer.OrdinalIgnoreCase))
+                return new TypeInfo(name, TypeKind.TypeParameter);
 
             // A class/struct/interface symbol already in scope — including a
             // shell registered from another pending sibling — carries the type
@@ -3160,9 +3281,9 @@ namespace BasicLang.Compiler.SemanticAnalysis
                 var typeArgs = typeRef.GenericArguments
                     .Select(t => ResolveTypeReference(t))
                     .ToList();
-                var genericType = _typeManager.CreateGenericType(typeRef.Name, typeArgs);
+                var genericType = BuildGenericType(typeRef.Name, typeArgs);
 
-                // If CreateGenericType returns null (base type not registered),
+                // If BuildGenericType returns null (base type not registered),
                 // create a synthetic generic type for .NET types like List, Dictionary, etc.
                 if (genericType == null && IsNetType(typeRef.Name))
                 {
@@ -3731,9 +3852,15 @@ namespace BasicLang.Compiler.SemanticAnalysis
 
         private readonly List<NetReferenceDiagnostic> _netDiagnostics = new();
 
+        /// <summary>The line of the user's file behind a line of the source analyzed (an
+        /// <c>#Include</c> and a <c>.mod</c>/<c>.cls</c> wrapper both move lines). A finding here
+        /// carries its line inside its text, so nothing can correct it afterwards.</summary>
+        internal Func<int, int> ReportedLine { get; set; } = line => line;
+
         private void NetWarning(string code, string message, int line, int column)
         {
             if (!_netReportedFindings.Add(code + "|" + message)) return;
+            if (line > 0) line = ReportedLine(line);
             var where = line > 0 ? $" (line {line.ToString(CultureInfo.InvariantCulture)})" : string.Empty;
             // P2a-2 THE FLIP (spec §6.3): on the NATIVE backend every §6.5 finding this
             // method emits (BL6016/17/18/19/23/24) is a build ERROR — the backend cannot
@@ -5817,6 +5944,54 @@ namespace BasicLang.Compiler.SemanticAnalysis
             members[symbol.Name] = symbol;
         }
 
+        /// <summary>Every procedure of this unit's Modules, whatever name another unit's holds in the
+        /// global scope.</summary>
+        internal IEnumerable<Symbol> ModuleProcedures => _moduleMembers.Values.SelectMany(m => m.Values).Where(IsProcedure);
+
+        /// <summary>
+        /// A bare name this unit took from another file, which the Modules of TWO other files
+        /// declare: the global scope keeps whichever came first, so it is refused and has to be
+        /// qualified, as within one file.
+        /// </summary>
+        private void RefuseNameTwoFilesDeclare(string name, Symbol resolved, int line, int column)
+        {
+            if (resolved is not { IsImported: true }
+                || !(IsProcedure(resolved) || resolved.Kind is SymbolKind.Variable or SymbolKind.Constant)) return;
+            if (EnclosingModuleName() is { } current && _moduleMembers.TryGetValue(current, out var own)
+                && own.ContainsKey(name)) return;
+            if (_currentScope.GetClassScope()?.ClassType?.ResolveMember(name) != null) return;
+
+            var owners = _implicitImportUnits
+                .SelectMany(u => u?.AST?.Declarations?.OfType<ModuleNode>() ?? Enumerable.Empty<ModuleNode>())
+                .Where(m => m.Members.Any(d => DeclaresVisible(d, name)))
+                .Select(m => m.Name)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(o => o, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            if (owners.Count > 1)
+            {
+                // `Import A` says which one is meant.
+                var imported = owners.Where(_writtenImports.Contains).ToList();
+                if (imported.Count == 1 && (resolved.OwningModule ?? resolved.SourceModule) is { } owner
+                    && owner.Equals(imported[0], StringComparison.OrdinalIgnoreCase)) return;
+                Error($"'{name}' is ambiguous between modules '{string.Join("', '", owners)}'. Qualify it with the module name", line, column);
+            }
+        }
+
+        private static bool DeclaresVisible(ASTNode declaration, string name)
+        {
+            (string Name, AccessModifier Access) declared = declaration switch
+            {
+                FunctionNode f => (f.Name, f.Access),
+                SubroutineNode s => (s.Name, s.Access),
+                VariableDeclarationNode v => (v.Name, v.Access),
+                ConstantDeclarationNode c => (c.Name, c.Access),
+                _ => (null, AccessModifier.Private),
+            };
+            return string.Equals(declared.Name, name, StringComparison.OrdinalIgnoreCase)
+                   && declared.Access is AccessModifier.Public or AccessModifier.Friend;
+        }
+
         /// <summary>
         /// Pass 2's half of the registration: a variable or constant declared directly in a
         /// Module scope is stamped with its owner and replaces the pass-1 stand-in.
@@ -5879,9 +6054,8 @@ namespace BasicLang.Compiler.SemanticAnalysis
         /// <para>The declaring unit's AST is the authority on what the Module declares (both compile
         /// orders have it); a completed unit's exported symbol is preferred as the full-fidelity form,
         /// and a not-yet-compiled one's procedure gets a signature built from its declaration — never
-        /// the global-scope flattening, which is first-wins across Modules. A Module VARIABLE is bound
-        /// only from a completed unit's exports (as the file-named channel binds it); otherwise it keeps
-        /// the old behaviour, since nothing lowers a pending sibling's variable.</para>
+        /// the global-scope flattening, which is first-wins across Modules. So is a Module's
+        /// variable or constant with a declared type.</para>
         /// </summary>
         private bool TryResolveOtherUnitModuleBlockMember(string moduleName, string memberName, int line, int column,
             out Symbol symbol)
@@ -5918,9 +6092,32 @@ namespace BasicLang.Compiler.SemanticAnalysis
                 return true;
             }
 
+            // A file compiled later exports nothing yet, but its declaration says all a use needs: the
+            // type and the owner. Left to the permissive path, `M2.N = 5` stored a field on an object
+            // called M2, which only C# happened to have.
+            var (name, type, access, kind) = declaration switch
+            {
+                VariableDeclarationNode { IsAuto: false } v => (v.Name, v.Type, v.Access, SymbolKind.Variable),
+                ConstantDeclarationNode c => (c.Name, c.Type, c.Access, SymbolKind.Constant),
+                _ => (null, null, AccessModifier.Private, SymbolKind.Variable),
+            };
+            if (type != null && access is AccessModifier.Public or AccessModifier.Friend
+                && ResolveSiblingSignatureType(type) is { } declaredType)
+            {
+                symbol = new Symbol(name, kind, declaredType, 0, 0)
+                {
+                    IsImported = true,
+                    IsSiblingSignature = true,
+                    SourceModule = unit.ModuleName,
+                    OwningModule = moduleNode.Name,
+                    Access = access,
+                };
+                return true;
+            }
+
             if (declaration != null)
             {
-                // A variable, constant or nested type the channels above did not bind: unchanged.
+                // A nested type, or a member with no declared type: unchanged.
                 return false;
             }
 
@@ -6408,9 +6605,10 @@ namespace BasicLang.Compiler.SemanticAnalysis
             switch (node)
             {
                 case ClassNode cls:
-                    if (_typeManager.DefineType(cls.Name, TypeKind.Class) != null)
+                    if (_typeManager.DefineType(cls.Name, TypeKind.Class) is { } registered)
                     {
                         _preRegisteredClasses.Add(cls.Name);
+                        registered.TypeParameterNames = cls.GenericParameters.ToList();
                     }
                     foreach (var member in cls.Members)
                         RegisterClassTypes(member);
@@ -6632,20 +6830,20 @@ namespace BasicLang.Compiler.SemanticAnalysis
         private void RegisterFunctionSignature(FunctionNode node, string moduleName = null)
         {
             // Get return type
-            var returnTypeName = node.ReturnType?.Name ?? "Object";
-            var returnType = _typeManager.GetType(returnTypeName) ?? _typeManager.ObjectType;
+            var returnType = PreliminaryType(node.ReturnType, node.GenericParameters);
 
             // Build parameter list
             var parameters = new List<Symbol>();
             foreach (var param in node.Parameters)
             {
-                var paramType = _typeManager.GetType(param.Type?.Name ?? "Object") ?? _typeManager.ObjectType;
-                parameters.Add(new Symbol(param.Name, SymbolKind.Parameter, paramType, param.Line, param.Column) { IsOptional = param.IsOptional, IsByRef = param.IsByRef, IsParamArray = param.IsParamArray, DefaultValueExpression = param.DefaultValue });
+                var paramType = PreliminaryType(param.Type, node.GenericParameters);
+                parameters.Add(new Symbol(param.Name, SymbolKind.Parameter, paramType, param.Line, param.Column) { IsOptional = param.IsOptional, IsByRef = param.IsByRef, IsParamArray = param.IsParamArray, DefaultValueExpression = param.DefaultValue, AlsoAccepts = BareNameType(param.Type) });
             }
 
             var symbol = new Symbol(node.Name, SymbolKind.Function, returnType, node.Line, node.Column);
             symbol.ReturnType = returnType;
             symbol.Parameters = parameters;
+            symbol.GenericParameters = TypeParametersNamed(node.GenericParameters);
             symbol.Access = node.Access;
             RecordModuleProcedure(symbol, moduleName);
 
@@ -6656,18 +6854,43 @@ namespace BasicLang.Compiler.SemanticAnalysis
             }
         }
 
+        /// <summary>
+        /// A procedure's parameter or return type as pass 1 knows it: by bare name, except in a
+        /// GENERIC procedure, where a type that mentions its T has to keep it — the call above the
+        /// declaration replaces T by the type argument, and an Object cannot be replaced.
+        /// </summary>
+        private TypeInfo PreliminaryType(TypeReference type, List<string> typeParameters)
+        {
+            if (typeParameters is { Count: > 0 } && type != null)
+            {
+                using var names = NameSignatureTypeParameters(typeParameters);
+                return ResolveSiblingSignatureType(type);
+            }
+            // `As List(Of Integer)` by bare name was Object, and `As Integer()` was Integer.
+            if (type != null && (type.IsArray || type.GenericArguments.Count > 0))
+                return ResolveSiblingSignatureType(type);
+            return _typeManager.GetType(type?.Name ?? "Object") ?? _typeManager.ObjectType;
+        }
+
+        /// <summary>See <see cref="Symbol.AlsoAccepts"/>.</summary>
+        private TypeInfo BareNameType(TypeReference type) =>
+            type != null && (type.IsArray || type.GenericArguments.Count > 0)
+                ? _typeManager.GetType(type.Name ?? "Object") ?? _typeManager.ObjectType
+                : null;
+
         private void RegisterSubSignature(SubroutineNode node, string moduleName = null)
         {
             // Build parameter list
             var parameters = new List<Symbol>();
             foreach (var param in node.Parameters)
             {
-                var paramType = _typeManager.GetType(param.Type?.Name ?? "Object") ?? _typeManager.ObjectType;
-                parameters.Add(new Symbol(param.Name, SymbolKind.Parameter, paramType, param.Line, param.Column) { IsOptional = param.IsOptional, IsByRef = param.IsByRef, IsParamArray = param.IsParamArray, DefaultValueExpression = param.DefaultValue });
+                var paramType = PreliminaryType(param.Type, node.GenericParameters);
+                parameters.Add(new Symbol(param.Name, SymbolKind.Parameter, paramType, param.Line, param.Column) { IsOptional = param.IsOptional, IsByRef = param.IsByRef, IsParamArray = param.IsParamArray, DefaultValueExpression = param.DefaultValue, AlsoAccepts = BareNameType(param.Type) });
             }
 
             var symbol = new Symbol(node.Name, SymbolKind.Subroutine, _typeManager.VoidType, node.Line, node.Column);
             symbol.Parameters = parameters;
+            symbol.GenericParameters = TypeParametersNamed(node.GenericParameters);
             symbol.Access = node.Access;
             RecordModuleProcedure(symbol, moduleName);
 
@@ -6909,6 +7132,8 @@ namespace BasicLang.Compiler.SemanticAnalysis
                 }
             }
 
+            classType.TypeParameterNames = node.GenericParameters.ToList();
+
             // Set abstract flag
             classType.IsAbstract = node.IsAbstract;
             // ⛔ Both registration sites must set this. The other is the IMPORTED-class path;
@@ -7000,7 +7225,7 @@ namespace BasicLang.Compiler.SemanticAnalysis
             foreach (var genericParam in node.GenericParameters)
             {
                 // Create a type parameter type
-                var typeParamType = new TypeInfo(genericParam, TypeKind.TypeParameter);
+                var typeParamType = MakeTypeParameter(genericParam, node.GenericTypeParams);
 
                 // Define type parameter as a symbol in the class scope (not global type manager)
                 var typeParamSymbol = new Symbol(genericParam, SymbolKind.TypeParameter, typeParamType, node.Line, node.Column);
@@ -7066,6 +7291,11 @@ namespace BasicLang.Compiler.SemanticAnalysis
                 else if (member is PropertyNode prop && _nodeSymbols.TryGetValue(prop, out var propSymbol))
                 {
                     classType.Members[prop.Name] = propSymbol;
+                }
+                else if (member is EventDeclarationNode evt && classScope.ResolveLocal(evt.Name) is { Kind: SymbolKind.Event } eventSymbol)
+                {
+                    // A class that inherits it may name it bare: `AddHandler Done, AddressOf Mine`.
+                    classType.Members[evt.Name] = eventSymbol;
                 }
             }
 
@@ -7549,7 +7779,7 @@ namespace BasicLang.Compiler.SemanticAnalysis
             var genericTypeParams = new List<TypeInfo>();
             foreach (var genericParam in node.GenericParameters)
             {
-                var typeParamType = new TypeInfo(genericParam, TypeKind.TypeParameter);
+                var typeParamType = MakeTypeParameter(genericParam, node.GenericTypeParams);
                 var typeParamSymbol = new Symbol(genericParam, SymbolKind.TypeParameter, typeParamType, node.Line, node.Column);
                 functionScope.Define(typeParamSymbol);
                 genericTypeParams.Add(typeParamType);
@@ -7647,7 +7877,7 @@ namespace BasicLang.Compiler.SemanticAnalysis
             var genericTypeParams = new List<TypeInfo>();
             foreach (var genericParam in node.GenericParameters)
             {
-                var typeParamType = new TypeInfo(genericParam, TypeKind.TypeParameter);
+                var typeParamType = MakeTypeParameter(genericParam, node.GenericTypeParams);
                 var typeParamSymbol = new Symbol(genericParam, SymbolKind.TypeParameter, typeParamType, node.Line, node.Column);
                 subScope.Define(typeParamSymbol);
                 genericTypeParams.Add(typeParamType);
@@ -8265,6 +8495,7 @@ namespace BasicLang.Compiler.SemanticAnalysis
 
             // Track the imported module for shorthand access (no prefix needed)
             _importedModules.Add(node.Module);
+            _writtenImports.Add(node.Module);
 
             // Verify the module exists in the project symbol table
             if (_projectSymbols != null && !_projectSymbols.HasModule(node.Module))
@@ -12972,6 +13203,13 @@ namespace BasicLang.Compiler.SemanticAnalysis
             }
 
             var symbol = AsReturnVariable(node, ResolveBareName(node.Name, node.Line, node.Column, report: true));
+            // The enclosing Module's own procedure, when it is declared further down and the global
+            // scope holds another Module's: a call prefers it already, `AddressOf H` took the other.
+            if (IsProcedure(symbol) && (symbol.IsImported || symbol.OwningModule != null)
+                && EnclosingModuleName() is { } enclosing && _moduleMembers.TryGetValue(enclosing, out var siblings)
+                && siblings.TryGetValue(node.Name, out var ownProcedure) && IsProcedure(ownProcedure))
+                symbol = ownProcedure;
+            RefuseNameTwoFilesDeclare(node.Name, symbol, node.Line, node.Column);
 
             // VB's control-character constants (vbCrLf, vbTab, ...). Backslash is not an escape
             // in a string literal, so these are how source spells a newline or tab. Only when
@@ -13555,8 +13793,25 @@ namespace BasicLang.Compiler.SemanticAnalysis
             // have the member.
             if (objectType.ResolveMember(node.MemberName) is Symbol memberSymbol)
             {
+                // The symbol stays the DECLARED one — backends and bindings know a member by it —
+                // and the node has the type this receiver gives it: `b.Value` on a
+                // Box(Of Integer) is an Integer.
                 SetNodeSymbol(node, memberSymbol);
-                SetNodeType(node, memberSymbol.Type);
+                SetNodeType(node, memberSymbol.Type?.Substitute(objectType.TypeArgumentMap()));
+            }
+            else if (objectType.Kind == TypeKind.TypeParameter
+                     && ResolveConstraintMember(objectType, node.MemberName, out var unlistedConstraint) is var constrained
+                     && (constrained != null || unlistedConstraint != null))
+            {
+                if (constrained != null)
+                {
+                    SetNodeSymbol(node, constrained);
+                    SetNodeType(node, constrained.Type);
+                }
+                else
+                {
+                    SetNodeType(node, LookupNetTypeMember(unlistedConstraint.Name, node.MemberName) ?? _typeManager.ObjectType);
+                }
             }
             // Collection members (List/Dictionary/HashSet) — resolved with access to the
             // receiver's generic arguments so Keys/Values yield List(Of K)/List(Of V), letting
@@ -13928,6 +14183,16 @@ namespace BasicLang.Compiler.SemanticAnalysis
                 bool hasParamArray = calleeSymbol.Parameters.Any(p => p.IsParamArray);
                 int totalParams = calleeSymbol.Parameters.Count;
 
+                // What T means in this call: the receiver's type arguments (`b.Put(1)` on a
+                // Box(Of Integer)) and the call's own (`Same(Of Dog)(d)`). An argument is checked
+                // against those. What an UNWRITTEN type argument is can only be read off the
+                // arguments, as they are visited, so it types the result and checks nothing.
+                var typeArguments = CallTypeArguments(node, calleeSymbol);
+                var inferred = new Dictionary<string, TypeInfo>(StringComparer.OrdinalIgnoreCase);
+                var open = calleeSymbol.GenericParameters
+                    .Select(p => p.Name).Where(name => !typeArguments.ContainsKey(name))
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
                 // Check argument count
                 bool validArgCount = node.Arguments.Count >= requiredCount &&
                                      (hasParamArray || node.Arguments.Count <= totalParams);
@@ -13980,7 +14245,12 @@ namespace BasicLang.Compiler.SemanticAnalysis
                             paramType = paramArrayParam.Type?.ElementType ?? paramArrayParam.Type;
                         }
 
+                        var declaredParamType = paramType;
+                        paramType = paramType?.Substitute(typeArguments);
+
                         VisitArgumentWithLambdaTarget(node.Arguments[i], paramType);
+                        if (open.Count > 0)
+                            InferTypeArguments(declaredParamType, GetNodeType(node.Arguments[i]), open, inferred);
                         // Spec 6.1: an argument to a Decimal parameter is a
                         // Decimal context — the literal converts from its text.
                         TryRetypeLiteralToDecimal(node.Arguments[i], paramType);
@@ -13993,7 +14263,7 @@ namespace BasicLang.Compiler.SemanticAnalysis
                         if (hasParamArray && i == totalParams - 1 && node.Arguments.Count == totalParams
                             && argType?.Kind == TypeKind.Array)
                         {
-                            paramType = calleeSymbol.Parameters[totalParams - 1].Type ?? paramType;
+                            paramType = calleeSymbol.Parameters[totalParams - 1].Type?.Substitute(typeArguments) ?? paramType;
                         }
 
                         if (paramType == null)
@@ -14009,7 +14279,8 @@ namespace BasicLang.Compiler.SemanticAnalysis
                             node.Line, node.Column);
 
                         // Allow any type when the parameter is a type parameter (generics)
-                        if (paramType?.Kind == TypeKind.TypeParameter || argType?.Kind == TypeKind.TypeParameter)
+                        if (paramType?.Kind == TypeKind.TypeParameter || argType?.Kind == TypeKind.TypeParameter
+                            || (open.Count > 0 && MentionsTypeParameter(paramType)))
                         {
                             // Type checking deferred to instantiation time
                             continue;
@@ -14024,6 +14295,7 @@ namespace BasicLang.Compiler.SemanticAnalysis
                         // BACK String → Char, a narrowing (VB's BC32029 under Option Strict On), and
                         // a ByRef argument is passed as the variable itself, never a converted copy.
                         if (argType != null && paramType != null
+                            && calleeSymbol.Parameters[Math.Min(i, totalParams - 1)].AlsoAccepts?.IsAssignableFrom(argType) != true
                             && (!paramType.IsAssignableFrom(argType)
                                 || (i < calleeSymbol.Parameters.Count && calleeSymbol.Parameters[i].IsByRef
                                     && TypeInfo.IsCharToStringWidening(argType, paramType))))
@@ -14035,14 +14307,21 @@ namespace BasicLang.Compiler.SemanticAnalysis
                     }
                 }
 
-                SetNodeType(node, calleeSymbol.ReturnType ?? _typeManager.VoidType);
+                foreach (var pair in inferred)
+                    if (pair.Value != null) typeArguments[pair.Key] = pair.Value;
+                SetNodeType(node, calleeSymbol.ReturnType?.Substitute(typeArguments) ?? _typeManager.VoidType);
+
+                _callTypeArguments.Remove(node);
+                if (calleeSymbol.GenericParameters.Count > 0
+                    && calleeSymbol.GenericParameters.All(p => typeArguments.ContainsKey(p.Name)))
+                    _callTypeArguments[node] = calleeSymbol.GenericParameters.Select(p => typeArguments[p.Name]).ToList();
             }
             else
             {
                 // Process arguments anyway
                 foreach (var arg in node.Arguments)
                 {
-                    arg.Accept(this);
+                    VisitArgumentWithLambdaTarget(arg, ListLambdaTarget(node.Callee, arg));
                 }
 
                 // P2a-2 Task 4 (§6.5's argument side): the callee visit above ran
@@ -14084,6 +14363,96 @@ namespace BasicLang.Compiler.SemanticAnalysis
                     SetNodeType(node, _typeManager.ObjectType);
                 }
             }
+        }
+
+        /// <summary>The type argument of each of the callee's own type parameters, written or read off
+        /// the arguments, for the calls where all are known. C++ has to be told: it deduces nothing
+        /// from a string literal (a <c>const char*</c>) or a lambda.</summary>
+        private readonly Dictionary<CallExpressionNode, List<TypeInfo>> _callTypeArguments =
+            new Dictionary<CallExpressionNode, List<TypeInfo>>(ReferenceEqualityComparer.Instance);
+
+        internal IReadOnlyList<TypeInfo> TypeArgumentsOf(CallExpressionNode call) =>
+            _callTypeArguments.TryGetValue(call, out var arguments) ? arguments : Array.Empty<TypeInfo>();
+
+        /// <summary>The type arguments a call is made with, by type parameter name; empty for a call that has none.</summary>
+        private Dictionary<string, TypeInfo> CallTypeArguments(CallExpressionNode node, Symbol callee)
+        {
+            var map = node.Callee is MemberAccessExpressionNode member
+                ? GetNodeType(member.Object)?.TypeArgumentMap()
+                : null;
+            map ??= new Dictionary<string, TypeInfo>(StringComparer.OrdinalIgnoreCase);
+
+            // A method's own T hides its class's, so it is written second.
+            foreach (var parameter in callee.GenericParameters)
+                map.Remove(parameter.Name);
+            if (node.GenericArguments is { Count: > 0 } written && written.Count == callee.GenericParameters.Count)
+            {
+                for (var i = 0; i < written.Count; i++)
+                    map[callee.GenericParameters[i].Name] = ResolveTypeReference(written[i]);
+            }
+            return map;
+        }
+
+        /// <summary>
+        /// Reads type arguments off an argument: <c>T</c> against an Integer makes T Integer,
+        /// <c>List(Of T)</c> against a List(Of Dog) makes it Dog. Two arguments that disagree make it
+        /// the one the other converts to (<c>Max(1, 2.5)</c> is Double), and leave it unknown when
+        /// neither does (null in <paramref name="inferred"/>) — the target compiler picks the common
+        /// type by its own rules — and so does an argument whose own type is not known.
+        /// </summary>
+        private void InferTypeArguments(TypeInfo declared, TypeInfo actual, HashSet<string> open,
+            Dictionary<string, TypeInfo> inferred, int depth = 0)
+        {
+            if (declared == null || actual == null || depth > 8) return;
+
+            if (declared.Kind == TypeKind.TypeParameter)
+            {
+                if (!open.Contains(declared.Name)) return;
+                var known = actual.Name is not ("Object" or "Nothing" or "Void") && actual.Kind != TypeKind.Void;
+                if (!inferred.TryGetValue(declared.Name, out var earlier))
+                    inferred[declared.Name] = known ? actual : null;
+                else if (!known || earlier == null)
+                    inferred[declared.Name] = null;
+                else if (!earlier.Equals(actual))
+                    inferred[declared.Name] = WidensTo(actual, earlier) ? earlier
+                        : WidensTo(earlier, actual) ? actual : null;
+                return;
+            }
+
+            InferTypeArguments(declared.ElementType, actual.ElementType, open, inferred, depth + 1);
+            if (declared.GenericArguments.Count == actual.GenericArguments.Count)
+            {
+                for (var i = 0; i < declared.GenericArguments.Count; i++)
+                    InferTypeArguments(declared.GenericArguments[i], actual.GenericArguments[i], open, inferred, depth + 1);
+            }
+        }
+
+        /// <summary>
+        /// What a lambda handed to one of List's own methods takes and returns, so its parameters
+        /// need no types: <c>l.Sort(Function(a, b) b - a)</c>. Null for anything else.
+        /// </summary>
+        private TypeInfo ListLambdaTarget(ExpressionNode callee, ExpressionNode argument)
+        {
+            if (argument is not LambdaExpressionNode lambda
+                || callee is not MemberAccessExpressionNode member
+                || GetNodeType(member.Object) is not { Name: var receiver, GenericArguments: { Count: 1 } element }
+                || !string.Equals(receiver, "List", StringComparison.OrdinalIgnoreCase))
+                return null;
+
+            var (arity, result) = member.MemberName.ToLowerInvariant() switch
+            {
+                "sort" => (2, _typeManager.IntegerType),
+                "find" or "findall" or "findindex" or "findlast" or "findlastindex"
+                    or "exists" or "removeall" or "trueforall" => (1, _typeManager.BooleanType),
+                "foreach" => (1, null),
+                _ => (0, (TypeInfo)null)
+            };
+            if (arity == 0 || lambda.Parameters.Count != arity) return null;
+
+            var target = new TypeInfo(result == null ? "Action" : "Func", TypeKind.Delegate);
+            for (var i = 0; i < arity; i++) target.GenericArguments.Add(element[0]);
+            if (result != null) target.GenericArguments.Add(result);
+            return target;
         }
 
         public void Visit(ArrayAccessExpressionNode node)
@@ -14496,11 +14865,13 @@ namespace BasicLang.Compiler.SemanticAnalysis
             var targetConstructor = BindsDeclaredConstructor(type, node)
                 ? ResolveConstructor(type, node.Arguments.Count)
                 : null;
+            var classTypeArguments = type?.TypeArgumentMap();
             var argTypes = new List<TypeInfo>();
             for (int i = 0; i < node.Arguments.Count; i++)
             {
                 var arg = node.Arguments[i];
-                VisitWithDelegateTarget(arg, ArgumentTargetType(targetConstructor, i, node.Arguments.Count, null));
+                VisitWithDelegateTarget(arg, ArgumentTargetType(targetConstructor, i, node.Arguments.Count, null)
+                    ?.Substitute(classTypeArguments));
                 var argType = GetNodeType(arg);
                 argTypes.Add(argType ?? _typeManager.ObjectType);
             }
@@ -14518,7 +14889,8 @@ namespace BasicLang.Compiler.SemanticAnalysis
                     {
                         for (int i = 0; i < argTypes.Count; i++)
                         {
-                            var expectedType = ArgumentTargetType(ctorSymbol, i, argTypes.Count, argTypes[i]);
+                            var expectedType = ArgumentTargetType(ctorSymbol, i, argTypes.Count, argTypes[i])
+                                ?.Substitute(classTypeArguments);
                             if (expectedType == null) continue;
                             // Spec 6.1: a constructor argument to a Decimal
                             // parameter is a Decimal context — same rule as the

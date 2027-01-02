@@ -134,14 +134,14 @@ namespace BasicLang.Net
         /// wins, which is deterministic because unit order is.)</para>
         /// </summary>
         /// <param name="filePath">The compilation unit's path — what a BL6020 shows the user.</param>
-        /// <param name="lineOffset">
-        /// The <c>.mod</c>/<c>.cls</c> wrapper offset (<c>CompilationUnit.LineOffset</c>). AST
+        /// <param name="reportedLine">
+        /// Undoes the <c>.mod</c>/<c>.cls</c> wrapper offset and <c>#Include</c>. AST
         /// nodes carry lines in the WRAPPED source; the analyzer's own errors are un-offset the
         /// same way in <c>BasicCompiler.CompileUnit</c>, and a BL6020 pointing one line past the
         /// end of a two-line <c>.cls</c> is worse than no line at all.
         /// </param>
         internal IEnumerable<KeyValuePair<string, NetWrapperOrigin>> CallSiteOrigins(
-            string filePath, int lineOffset)
+            string filePath, Func<int, int> reportedLine)
         {
             // Materialized and sorted rather than streamed straight off the dictionary — see the
             // remarks: reference-keyed enumeration order is an allocation accident, and downstream
@@ -158,7 +158,7 @@ namespace BasicLang.Net
                 if (!entry.Value.Exact) continue;
                 var member = entry.Value.Member;
 
-                var line = entry.Key.Line > 0 ? Math.Max(1, entry.Key.Line - lineOffset) : 0;
+                var line = entry.Key.Line > 0 ? reportedLine(entry.Key.Line) : 0;
                 var origin = NetWrapperOrigin.BasCallSite(
                     filePath ?? string.Empty, line, entry.Key.Column,
                     member.DeclaringTypeFullName + "." + member.Name);

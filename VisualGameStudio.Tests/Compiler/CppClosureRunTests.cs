@@ -74,6 +74,8 @@ public class CppClosureRunTests
     /// <summary>(program, VB's output, the root's path).</summary>
     private static IEnumerable<TestCaseData> RunRows()
     {
+        yield return new TestCaseData(CppClosurePrograms.GenericCapture, "5")
+            .SetName("D04_genericTypedCapture_fallback");
         yield return new TestCaseData(ClosureLoweringContractPrograms.D10, "18").SetName("Lowered_D10_func10_runs");
         yield return new TestCaseData(ClosureLoweringContractPrograms.D11, "10").SetName("Lowered_D11_action9_runs");
         yield return new TestCaseData(CppClosurePrograms.AR1, "10\n20\n20").SetName("Lowered_AR1_func10WithACapturedWrite_runsRight");
@@ -225,9 +227,8 @@ public class CppClosureRunTests
             .SetName("D17_asyncReadOnly_fallback_failsClang_namedForTheTaskResultGap");
         yield return new TestCaseData(CppClosurePrograms.Async, "Work", CppClosurePath.ByCopy, "Result")
             .SetName("D02_async_fallback_failsClang_namedForTheTaskResultGap");
-        yield return new TestCaseData(CppClosurePrograms.GenericCapture, "Wrap", CppClosurePath.ByCopy, "'T'")
-            .SetName("D04_genericTypedCapture_fallback_failsClang_namedForTheGenericMethodLocalGap");
-        yield return new TestCaseData(CppClosurePrograms.GenericLambdaParameter, "Apply", CppClosurePath.Lowered, "'T'")
+        // The environment's `T __lambda_0(T x)`: clang names the T, MSVC the member it was declaring.
+        yield return new TestCaseData(CppClosurePrograms.GenericLambdaParameter, "Apply", CppClosurePath.Lowered, "__lambda_0")
             .SetName("D16_lambdaParameterTypedByAGenericMethod_lowered_failsClang_sameGenericGap");
         yield return new TestCaseData(CppClosurePrograms.ListForEach, "Main", CppClosurePath.Lowered, "ForEach")
             .SetName("L6_listForEach_lowered_failsClang_namedForTheListForEachGap");

@@ -283,6 +283,12 @@ public sealed record FormPropertyDef(
     // transparent background colors"). Measured per kind, and pinned, by WinFormsTranslucentBackColorRunTests. Such a
     // value is refused on WinForms (Degraded in a document, refused in the editor); the web keeps alpha (rgba).
 
+    /// <summary>
+    /// A String written into the stylesheet as it stands (a track list, a gap): text that could end the declaration is
+    /// refused (<see cref="FormTracks.IsCssValue"/>), or one bad value would take the rules after it along.
+    /// </summary>
+    public bool CssText { get; init; }
+
     /// <summary>True when the WinForms setter throws on a translucent colour ΓÇö a control's, or the Form's own.</summary>
     public bool OpaqueOnWinForms => WinFormsTranslucency != FormTranslucency.Allowed;
 
@@ -859,7 +865,7 @@ public sealed record FormPropertyDef(
 
         return Type switch
         {
-            FormPropertyType.String => true,
+            FormPropertyType.String => !CssText || FormTracks.IsCssValue(value),
             FormPropertyType.Int => TryParseInt(value, out _),
             FormPropertyType.Bool => bool.TryParse(value, out _),
             // "#rrggbb", "#rgb", "#aarrggbb", or a bare name the target resolves (KnownColor / system / CSS).
@@ -1023,6 +1029,12 @@ public sealed record FormPropertyDef(
         {
             return $"'{value}' is not a member of System.Windows.Forms.Cursors (expected one of: " +
                    $"{string.Join(", ", FormCursors.Names)}).";
+        }
+
+        if (CssText)
+        {
+            return $"'{value}' cannot be used in the page's stylesheet: {Name} takes a CSS value, with its brackets and " +
+                   "quotes closed and without ';', '{', '}' or a comment.";
         }
 
         return $"'{value}' is not a valid {Type}" +
@@ -2602,15 +2614,15 @@ public static class FormControlCatalog
             new FormPropertyDef("Columns", FormPropertyType.String, "1fr,1fr",
                 DomMember: "style.gridTemplateColumns",
                 Category: FormPropertyCategory.Layout,
-                Description: "The grid's column tracks, as a comma-separated CSS track list (e.g. 120px,1fr)."),
+                Description: "The grid's column tracks, as a comma-separated CSS track list (e.g. 120px,1fr).") { CssText = true },
             new FormPropertyDef("Rows", FormPropertyType.String, "auto,auto",
                 DomMember: "style.gridTemplateRows",
                 Category: FormPropertyCategory.Layout,
-                Description: "The grid's row tracks, as a comma-separated CSS track list (e.g. auto,auto)."),
+                Description: "The grid's row tracks, as a comma-separated CSS track list (e.g. auto,auto).") { CssText = true },
             new FormPropertyDef("Gap", FormPropertyType.String, "8px",
                 DomMember: "style.gap",
                 Category: FormPropertyCategory.Layout,
-                Description: "The space between the grid's cells, as a CSS length (e.g. 8px).")),
+                Description: "The space between the grid's cells, as a CSS length (e.g. 8px).") { CssText = true }),
             DefaultWidth: 320, DefaultHeight: 180, Schematic: FormSchematic.TableContainer,
             Events: GridPanelEvents(),
             DropValues: new Dictionary<string, string>
@@ -3251,16 +3263,16 @@ public static class FormControlCatalog
             new("Cols", FormPropertyType.String, Targets: new[] { FormTarget.Web },
                 Category: FormPropertyCategory.Layout,
                 Description: "The page's column tracks, as a comma-separated CSS grid track list (e.g. 120px,1fr).",
-                WebLayouts: new[] { FormLayoutKind.Grid }),
+                WebLayouts: new[] { FormLayoutKind.Grid }) { CssText = true },
             new("Rows", FormPropertyType.String, Targets: new[] { FormTarget.Web },
                 Category: FormPropertyCategory.Layout,
                 Description: "The page's row tracks, as a comma-separated CSS grid track list (e.g. auto,auto).",
-                WebLayouts: new[] { FormLayoutKind.Grid }),
+                WebLayouts: new[] { FormLayoutKind.Grid }) { CssText = true },
             // ΓÜá Grid AND Flow: the emitter writes `gap` for both (FormAssetEmitter.Css).
             new("Gap", FormPropertyType.String, Targets: new[] { FormTarget.Web },
                 Category: FormPropertyCategory.Layout,
                 Description: "The space between the page's grid cells or flow items, as a CSS length (e.g. 8px).",
-                WebLayouts: new[] { FormLayoutKind.Grid, FormLayoutKind.Flow }),
+                WebLayouts: new[] { FormLayoutKind.Grid, FormLayoutKind.Flow }) { CssText = true },
             // Γ¢ö Web CANVAS only (spec 2026-09-27 ┬º2.3, ┬º5): below this page width the controls stack into one
             // column. 0 = never stack. Stored on <Layout> as raw text (FormLayout.MobileBreakpoint);
             // FormRootValues.StorageAttributes says so. ΓÜá The default is FormLayout's constant, never a second copy.

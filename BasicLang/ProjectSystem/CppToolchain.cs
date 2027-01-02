@@ -21,6 +21,12 @@ namespace BasicLang.Compiler.ProjectSystem
         public string WorkingDirectory { get; set; }
         public bool DebugSymbols { get; set; }
         public bool Optimize { get; set; }
+
+        /// <summary>
+        /// The sources are UTF-8 (everything this compiler generates is). MSVC reads a file with no byte-order
+        /// mark in the machine's code page unless told, so a non-English name was no identifier to it.
+        /// </summary>
+        public bool Utf8Sources { get; set; }
     }
 
     /// <summary>
@@ -254,6 +260,7 @@ namespace BasicLang.Compiler.ProjectSystem
                 flags.Add("/nologo");
                 flags.Add("/std:" + request.CppStandard);
                 flags.Add("/EHsc");
+                if (request.Utf8Sources) flags.Add("/utf-8");
                 flags.Add(request.Optimize ? "/O2" : "/Od");
                 if (request.DebugSymbols) flags.Add("/Zi");
                 foreach (var inc in request.IncludeDirs) flags.Add("/I" + inc);

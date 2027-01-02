@@ -693,11 +693,11 @@ public static class FormAssetEmitter
                 // G�� The document stores a CSS track list comma-separated ("120px,1fr") because it is
                 // one XML attribute; CSS wants it space-separated. Converting here rather than
                 // storing it CSS-ready keeps the attribute readable and un-ambiguous to split.
-                if (!string.IsNullOrEmpty(layout.Cols))
+                if (!string.IsNullOrEmpty(layout.Cols) && FormTracks.IsCssValue(layout.Cols))
                 {
                     sb.Append($"  grid-template-columns: {Tracks(layout.Cols)};\n");
                 }
-                if (!string.IsNullOrEmpty(layout.Rows))
+                if (!string.IsNullOrEmpty(layout.Rows) && FormTracks.IsCssValue(layout.Rows))
                 {
                     sb.Append($"  grid-template-rows: {Tracks(layout.Rows)};\n");
                 }
@@ -710,7 +710,7 @@ public static class FormAssetEmitter
                 break;
         }
 
-        if (!string.IsNullOrEmpty(layout.Gap))
+        if (!string.IsNullOrEmpty(layout.Gap) && FormTracks.IsCssValue(layout.Gap))
         {
             sb.Append($"  gap: {layout.Gap};\n");
         }
@@ -870,17 +870,17 @@ public static class FormAssetEmitter
         var rows = PropertyOr(panel, definition, "Rows");
         var gap = PropertyOr(panel, definition, "Gap");
 
-        if (!string.IsNullOrWhiteSpace(columns))
+        if (!string.IsNullOrWhiteSpace(columns) && FormTracks.IsCssValue(columns))
         {
             rules.Add("grid-template-columns: " + Tracks(columns));
         }
 
-        if (!string.IsNullOrWhiteSpace(rows))
+        if (!string.IsNullOrWhiteSpace(rows) && FormTracks.IsCssValue(rows))
         {
             rules.Add("grid-template-rows: " + Tracks(rows));
         }
 
-        if (!string.IsNullOrWhiteSpace(gap))
+        if (!string.IsNullOrWhiteSpace(gap) && FormTracks.IsCssValue(gap))
         {
             rules.Add("gap: " + gap);
         }

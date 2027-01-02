@@ -171,10 +171,15 @@ public class ModuleGlobalCollisionTests
             Assert.That(result.HasErrors, Is.False,
                 string.Join(" | ", result.AllErrors.Select(e => e.Message)));
             Assert.That(result.CombinedIR, Is.Not.Null);
-            Assert.That(result.CombinedIR!.GlobalVariables.Values.Count(v => v.Name == "Scale"),
-                Is.EqualTo(2),
+            // Each under a name of its own (AlphaScale-style): two globals both CALLED Scale are
+            // one global to any backend that writes them side by side.
+            var scales = result.CombinedIR!.GlobalVariables.Values
+                .Where(v => v.Name.EndsWith("Scale", StringComparison.Ordinal)).ToList();
+            Assert.That(scales, Has.Count.EqualTo(2),
                 "CombineIRModules dropped one file's constant — the same first-wins defect, " +
                 "one layer up");
+            Assert.That(scales.Select(v => v.Name), Is.Unique);
+            Assert.That(scales.Select(v => v.ModuleName), Is.EquivalentTo(new[] { "Alpha", "Beta" }));
         }
         finally
         {

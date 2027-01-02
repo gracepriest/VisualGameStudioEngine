@@ -564,6 +564,11 @@ namespace BasicLang.Compiler.CodeGen.CSharp
 
                     bool hasUserMain = false;
 
+                    // A file called Main and a `Module Program` are both C#'s class Program: two
+                    // halves of one partial class, not a CS0101 duplicate.
+                    var sharedClassNames = allModules.GroupBy(ModuleClassName, StringComparer.Ordinal)
+                        .Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.Ordinal);
+
                     // Generate a static class for each module
                     foreach (var moduleName in allModules.OrderBy(m => m))
                     {
@@ -574,7 +579,8 @@ namespace BasicLang.Compiler.CodeGen.CSharp
                         {
                             className = "Program";
                         }
-                        WriteLine($"{_options.ClassAccessModifier} static class {className}");
+                        var partial = sharedClassNames.Contains(className) ? "partial " : "";
+                        WriteLine($"{_options.ClassAccessModifier} static {partial}class {className}");
                         WriteLine("{");
                         Indent();
 
@@ -1095,7 +1101,7 @@ namespace BasicLang.Compiler.CodeGen.CSharp
         /// <see cref="TypeDefault"/> is the initializer used when an Optional has no default value.
         /// </summary>
         private sealed record ParameterSpelling(
-            string Declaration, string CSharpType, bool IsOptional, IRValue DefaultValue, string TypeDefault);
+            string Declaration, string CSharpType, bool IsOptional, IRValue DefaultValue, string TypeDefault, bool IsByRef);
 
         private ParameterSpelling SpellParameter(IRVariable param, bool isFirstExtensionParam)
         {
@@ -1119,7 +1125,7 @@ namespace BasicLang.Compiler.CodeGen.CSharp
             parts.Add(GetValueName(param));
 
             return new ParameterSpelling(string.Join(" ", parts), csharpType,
-                param.IsOptional, param.DefaultValue, GetDefaultValueLiteral(param.Type));
+                param.IsOptional, param.DefaultValue, GetDefaultValueLiteral(param.Type), param.IsByRef);
         }
 
         private ParameterSpelling SpellIRParameter(IRParameter param)
@@ -1141,7 +1147,7 @@ namespace BasicLang.Compiler.CodeGen.CSharp
             parts.Add(SanitizeName(param.Name));
 
             return new ParameterSpelling(string.Join(" ", parts), csharpType,
-                param.IsOptional, param.DefaultValue, "default");
+                param.IsOptional, param.DefaultValue, "default", param.IsByRef);
         }
 
         /// <summary>
@@ -1175,8 +1181,10 @@ namespace BasicLang.Compiler.CodeGen.CSharp
         {
             var encodeThrough = -1;
             for (var i = 0; i < parameters.Count; i++)
-                if (parameters[i].IsOptional && parameters[i].CSharpType == "object"
-                    && parameters[i].DefaultValue is IRConstant { Value: not null })
+                if (parameters[i].IsOptional
+                    && (parameters[i].IsByRef // CS1741: a ref parameter cannot have '= value' at all
+                        || (parameters[i].CSharpType == "object"
+                            && parameters[i].DefaultValue is IRConstant { Value: not null })))
                     encodeThrough = i;
 
             return string.Join(", ", parameters.Select((p, i) =>
@@ -1577,7 +1585,7 @@ namespace BasicLang.Compiler.CodeGen.CSharp
             _constructorPrologue.Add(baseCall);
 
             var rendered = string.Join(", ", baseCall.Args.Select((a, i) =>
-                ConstructorArgument(a, baseCall.ByRefArguments, i, EmitExpression)));
+                CallArgument(a, baseCall.ByRefArguments, i, EmitExpression)));
             _currentFunction = null;
             return rendered;
         }
@@ -4521,8 +4529,8 @@ namespace BasicLang.Compiler.CodeGen.CSharp
 
                         // #232: `ref` for a ByRef argument, by the statement form's own rule — this
                         // arm wrote none, so `Console.WriteLine(Bump(n))` was CS1620.
-                        var argExprs = call.Arguments.Select((a, i) => WithRefModifier(
-                            EmitExpression(a, stack, false), call.ByRefArguments, i, call.NetArgumentRefKinds)).ToArray();
+                        var argExprs = call.Arguments.Select((a, i) => CallArgument(
+                            a, call.ByRefArguments, i, v => EmitExpression(v, stack, false), call.NetArgumentRefKinds)).ToArray();
 
                         if (TryRenderArrayResize(call, argExprs, out var resized))
                             return resized;
@@ -4615,7 +4623,7 @@ namespace BasicLang.Compiler.CodeGen.CSharp
                         // constructor parameter needs `ref` at the call site (#144), as a method's does.
                         var typeName = MapType(newObj.Type);
                         var argExprs = newObj.Arguments.Select((a, i) =>
-                            ConstructorArgument(a, newObj.ByRefArguments, i, v => EmitExpression(v, stack, false))).ToArray();
+                            CallArgument(a, newObj.ByRefArguments, i, v => EmitExpression(v, stack, false))).ToArray();
                         var args = string.Join(", ", argExprs);
                         return $"new {typeName}({args})";
                     }
@@ -4626,7 +4634,7 @@ namespace BasicLang.Compiler.CodeGen.CSharp
                         var methodName = SanitizeName(methodCall.MethodName);
                         // #232: `ref` as the statement form writes it (`WriteLine(b.Bump(q))`).
                         var argExprs = methodCall.Arguments.Select((a, i) =>
-                            WithRefModifier(EmitExpression(a, stack, false), methodCall.ByRefArguments, i)).ToArray();
+                            CallArgument(a, methodCall.ByRefArguments, i, v => EmitExpression(v, stack, false))).ToArray();
                         var args = string.Join(", ", argExprs);
                         return $"{obj}.{methodName}{FormatGenericArgs(methodCall.GenericArguments)}({args})";
                     }
@@ -4637,7 +4645,7 @@ namespace BasicLang.Compiler.CodeGen.CSharp
                         // call, and without it csc refuses CS1620.
                         var methodName = SanitizeName(baseCall.MethodName);
                         var argExprs = baseCall.Arguments.Select((a, i) =>
-                            WithRefModifier(EmitExpression(a, stack, false), baseCall.ByRefArguments, i)).ToArray();
+                            CallArgument(a, baseCall.ByRefArguments, i, v => EmitExpression(v, stack, false))).ToArray();
                         var args = string.Join(", ", argExprs);
                         return $"base.{methodName}({args})";
                     }
@@ -4853,6 +4861,11 @@ namespace BasicLang.Compiler.CodeGen.CSharp
 
         private string EmitConstant(IRConstant constant)
         {
+            // An enum member with a value of its own (`Dark = 3`) arrives folded to that number.
+            if (constant.Type?.Kind == TypeKind.Enum && constant.Value is (sbyte or byte or short or ushort or int or uint or long or ulong)
+                && _currentModule?.Enums.ContainsKey(constant.Type.Name) == true)
+                return $"(({MapType(constant.Type)})({Convert.ToString(constant.Value, CultureInfo.InvariantCulture)}))";
+
             // #186: a null constant typed with a VALUE type is that type's default (VB's Nothing
             // into a Structure, an Enum, a type parameter…; IRBuilder.NothingAs). `null` there is
             // CS0037, and CS0403 for a type parameter.
@@ -5294,7 +5307,7 @@ namespace BasicLang.Compiler.CodeGen.CSharp
 
             foreach (var ch in name)
             {
-                if (char.IsLetterOrDigit(ch) || ch == '_')
+                if (char.IsLetterOrDigit(ch) || ch == '_' || Lexer.IsCombiningMark(ch))
                     sanitized.Append(ch);
             }
 

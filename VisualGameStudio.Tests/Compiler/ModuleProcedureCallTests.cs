@@ -585,26 +585,28 @@ public class ModuleProcedureCallTests
     /// <summary>
     /// ⛔ Two FILES each declaring the same module procedure met only in <c>CombineIRModules</c>,
     /// where a first-wins name check dropped the second — body and all — from a build that
-    /// reported success. Within one unit the IR builder names them apart; across files no backend
-    /// can carry two functions of one bare name, so it is refused, naming both.
+    /// reported success. The names shared across the project are known before any unit's IR is
+    /// built, so each procedure gets its own and both run.
     /// </summary>
     [Test]
-    public void ACrossFileProcedureCollision_IsRefused_NotSilentlyDropped()
+    public void ACrossFileProcedureCollision_RunsBoth()
     {
         var dir = TempDir();
         try
         {
             var a = Path.Combine(dir, "Alpha.bas");
             var b = Path.Combine(dir, "Beta.bas");
-            File.WriteAllText(a, "Module A\n Public Function F() As Integer\n  Return 1\n End Function\nEnd Module\nSub Main()\n PrintLine(CStr(A.F()))\nEnd Sub\n");
+            File.WriteAllText(a, "Module A\n Public Function F() As Integer\n  Return 1\n End Function\nEnd Module\nSub Main()\n PrintLine(CStr(A.F()))\n PrintLine(CStr(B.F()))\nEnd Sub\n");
             File.WriteAllText(b, "Module B\n Public Function F() As Integer\n  Return 2\n End Function\nEnd Module\n");
 
             var result = new BasicCompiler().CompileProjectFiles(new[] { a, b });
-            var messages = string.Join(" | ", result.AllErrors.Select(e => e.Message));
+            Assert.That(result.HasErrors, Is.False, string.Join(" | ", result.AllErrors.Select(e => e.Message)));
+            var ir = result.CombinedIR!;
             Assert.Multiple(() =>
             {
-                Assert.That(result.HasErrors, Is.True, "must be refused");
-                Assert.That(messages, Does.Contain("Procedure 'F'").And.Contain("'A'").And.Contain("'B'"));
+                Assert.That(Norm(BclE2E.CompileRun(new CppCodeGenerator().Generate(ir))), Is.EqualTo("1\n2"), "C++");
+                Assert.That(Norm(JavaScriptExecutionTests.RunNodeScript(new JavaScriptCodeGenerator().Generate(ir))),
+                    Is.EqualTo("1\n2"), "JavaScript");
             });
         }
         finally { try { Directory.Delete(dir, true); } catch { } }
