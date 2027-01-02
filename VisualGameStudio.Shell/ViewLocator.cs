@@ -32,6 +32,7 @@ public class ViewLocator : IDataTemplate
             GitStashTool tool => new GitStashView { DataContext = tool.ViewModel },
             GitBlameTool tool => new GitBlameView { DataContext = tool.ViewModel },
             ExtensionsTool tool => new ExtensionsView { DataContext = tool.ViewModel },
+            ExtensionTreeTool tool => new TreeViewPanel { DataContext = tool.ViewModel },
             ProblemsTool tool => new ProblemsView { DataContext = tool.ViewModel },
             DebugConsoleTool tool => new DebugConsoleView { DataContext = tool.ViewModel },
             ThreadsTool tool => new ThreadsView { DataContext = tool.ViewModel },
@@ -79,6 +80,7 @@ public class ViewLocator : IDataTemplate
             or GitStashTool
             or GitBlameTool
             or ExtensionsTool
+            or ExtensionTreeTool
             or ProblemsTool
             or DebugConsoleTool
             or ThreadsTool

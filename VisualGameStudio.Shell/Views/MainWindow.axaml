@@ -3,6 +3,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="using:VisualGameStudio.Shell.ViewModels"
+        xmlns:panels="using:VisualGameStudio.Shell.ViewModels.Panels"
         xmlns:dock="using:Dock.Avalonia.Controls"
         xmlns:local="using:VisualGameStudio.Shell.Converters"
         xmlns:controls="using:VisualGameStudio.Shell.Controls"
@@ -169,6 +170,15 @@
         <MenuItem Header="_Solution Explorer" Command="{Binding ShowSolutionExplorerCommand}"/>
         <MenuItem Header="_Output" Command="{Binding ShowOutputCommand}"/>
         <MenuItem Header="_Error List" Command="{Binding ShowErrorListCommand}"/>
+        <MenuItem Header="E_xtension Views" ItemsSource="{Binding ExtensionTrees}" IsVisible="{Binding ExtensionTrees.Count}">
+          <MenuItem.ItemContainerTheme>
+            <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="panels:TreeViewPanelViewModel">
+              <Setter Property="Header" Value="{Binding Title}"/>
+              <Setter Property="Command" Value="{Binding $parent[Window].DataContext.ShowExtensionTreeCommand}"/>
+              <Setter Property="CommandParameter" Value="{Binding}"/>
+            </ControlTheme>
+          </MenuItem.ItemContainerTheme>
+        </MenuItem>
         <MenuItem Header="_Terminal" Command="{Binding ShowTerminalCommand}"/>
         <MenuItem Header="New Ter_minal" Command="{Binding CreateNewTerminalCommand}"/>
         <MenuItem Header="Find _Results" Command="{Binding ShowFindResultsCommand}"/>
@@ -374,7 +384,34 @@
         </Border>
 
         <!-- Spacer -->
-        <Border Grid.Column="2" Classes="statusCell"/>
+        <Border Grid.Column="2" Classes="statusCell">
+          <!-- What extensions put here -->
+          <DockPanel LastChildFill="False">
+            <DockPanel.DataTemplates>
+              <DataTemplate x:DataType="vm:StatusBarExtensionItem">
+                <Button Classes="statusBarButton"
+                        Command="{Binding $parent[Window].DataContext.StatusBar.RunExtensionItemCommand}"
+                        CommandParameter="{Binding Id}"
+                        IsHitTestVisible="{Binding HasCommand}"
+                        Focusable="{Binding HasCommand}"
+                        ToolTip.Tip="{Binding Tooltip}"
+                        AutomationProperties.Name="{Binding Text}">
+                  <TextBlock Text="{Binding Text}" Classes="statusItem" VerticalAlignment="Center"/>
+                </Button>
+              </DataTemplate>
+            </DockPanel.DataTemplates>
+            <ItemsControl DockPanel.Dock="Left" ItemsSource="{Binding StatusBar.ExtensionItemsLeft}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+            </ItemsControl>
+            <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding StatusBar.ExtensionItemsRight}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+            </ItemsControl>
+          </DockPanel>
+        </Border>
 
         <!-- Diagnostic counts (errors + warnings) - clickable to open Error List -->
         <Border Grid.Column="3" Classes="statusCell" Padding="6,0" Cursor="Hand"

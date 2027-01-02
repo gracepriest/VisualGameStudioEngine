@@ -598,7 +598,7 @@ public class DockFactory : Factory
     private void RevealRegionFor(string toolId)
     {
         var openNow = _rootDock != null && FindDockableById(_rootDock, toolId) != null;
-        var home = Preset.HomeOf(toolId);
+        var home = HomeOf(toolId);
         var homeIsLeft = home == "LeftTools";
         // ⚠ Not "anything not left": the right-hand column (Visual Basic 6, the designer's windows) is neither, and opening
         // Properties must not bring back a bottom panel the user hid.
@@ -720,6 +720,7 @@ public class DockFactory : Factory
         base.CloseDockable(dockable);
         // A designer window the user closes is no longer one the IDE opened: a later reopen is theirs.
         if (!_followingForm && dockable.Id is { } closedId) _shownForForm.Remove(closedId);
+        if (dockable is ExtensionTreeTool { Id: { } treeId }) _closedExtensionTrees.Add(treeId);
         TidyGroups();
         DesignerTools.Refresh();
     }
@@ -1088,7 +1089,7 @@ public class DockFactory : Factory
         if (welcome.Owner is IDock owner) SetFocusedDockable(owner, welcome);
     }
 
-    public void AddWebViewDocument(WebViewDocumentViewModel viewModel)
+    public void AddWebViewDocument(WebViewDocumentViewModel viewModel, bool preserveFocus = false)
     {
         if (ActiveGroup is not { } group) return;
 
@@ -1098,13 +1099,69 @@ public class DockFactory : Factory
             Title = viewModel.Title,
             ViewModel = viewModel
         };
+        viewModel.TitleChanged += (_, _) => webViewDocument.Title = viewModel.Title;
 
         AddDockable(group, webViewDocument);
         SetActiveDockable(webViewDocument);
-        SetFocusedDockable(group, webViewDocument);
+        if (!preserveFocus) SetFocusedDockable(group, webViewDocument);
     }
 
-    public void ActivateWebViewDocument(WebViewDocumentViewModel viewModel)
+    /// <summary>Whether a page is the tab its group shows. Null when it is in no group.</summary>
+    public bool? IsInFront(WebViewDocumentViewModel viewModel)
+    {
+        var tab = AllDocumentTabs().OfType<WebViewDocument>().FirstOrDefault(d => d.ViewModel == viewModel);
+        return tab?.Owner is IDock group ? group.ActiveDockable == tab : null;
+    }
+
+    public void CloseWebViewDocument(WebViewDocumentViewModel viewModel)
+    {
+        var tab = AllDocumentTabs().OfType<WebViewDocument>().FirstOrDefault(d => d.ViewModel == viewModel);
+        if (tab != null) CloseDockable(tab);
+    }
+
+    // ── Trees extensions make ─────────────────────────────────────────────────────────────────────────────────────
+
+    private readonly Dictionary<string, TreeViewPanelViewModel> _extensionTrees = new();
+    private readonly HashSet<string> _closedExtensionTrees = new();
+
+    public static string ToolIdOf(TreeViewPanelViewModel tree) => "ExtensionTree:" + tree.ViewId;
+
+    /// <summary>Docks a new tree beside the Solution Explorer, behind whatever is in front there.</summary>
+    public void AddExtensionTree(TreeViewPanelViewModel tree)
+    {
+        _extensionTrees[ToolIdOf(tree)] = tree;
+        DockExtensionTrees();
+    }
+
+    public void RemoveExtensionTree(TreeViewPanelViewModel tree)
+    {
+        var id = ToolIdOf(tree);
+        _extensionTrees.Remove(id);
+        if (_rootDock != null && (FindDockableById(_rootDock, id) ?? FindToolElsewhere(id)) is { } tool) CloseDockable(tool);
+        _closedExtensionTrees.Remove(id);
+    }
+
+    /// <summary>Docks the trees the layout lacks: a saved arrangement knows nothing of a tree that came after it. One the
+    /// user closed stays closed.</summary>
+    public void DockExtensionTrees()
+    {
+        if (_rootDock == null) return;
+        foreach (var id in _extensionTrees.Keys)
+        {
+            if (_closedExtensionTrees.Contains(id)) continue;
+            if ((FindDockableById(_rootDock, id) ?? FindToolElsewhere(id)) != null) continue;
+            // ⛔ Also in a region the user hid: FindHomeToolDock would build a second one beside it.
+            var home = HiddenRegions().Prepend(_rootDock)
+                           .Select(r => (FindDockableById(r, "SolutionExplorer")?.Owner ?? FindDockableById(r, HomeOf(id)!)) as IDock)
+                           .FirstOrDefault(d => d != null)
+                       ?? FindHomeToolDock(id);
+            var front = home.ActiveDockable;
+            AddDockable(home, GetToolFactoryMap()[id]());
+            if (front != null) home.ActiveDockable = front;
+        }
+    }
+
+    public void ActivateWebViewDocument(WebViewDocumentViewModel viewModel, bool preserveFocus = false)
     {
         var existingDoc = AllDocumentTabs()
             .OfType<WebViewDocument>()
@@ -1113,7 +1170,7 @@ public class DockFactory : Factory
         if (existingDoc?.Owner is IDock group)
         {
             SetActiveDockable(existingDoc);
-            SetFocusedDockable(group, existingDoc);
+            if (!preserveFocus) SetFocusedDockable(group, existingDoc);
         }
     }
 
@@ -1183,11 +1240,16 @@ public class DockFactory : Factory
         try
         {
             _shownForForm.Remove(toolId); // the user asked for it: theirs now, never put away with the form
+            _closedExtensionTrees.Remove(toolId);
             RevealRegionFor(toolId);
             var (tool, parent) = FindDockableWithParent(_rootDock, toolId, null);
 
             // If the tool isn't in the layout, the user closed it — recreate and re-dock it so the
             // menu command actually reopens the panel instead of silently doing nothing.
+            if (tool == null && FindToolElsewhere(toolId) is { Owner: IDock floating } there)
+            {
+                (tool, parent) = (there, floating); // in a window of its own: one is enough
+            }
             if (tool == null)
             {
                 (tool, parent) = ReopenClosedTool(toolId);
@@ -1234,7 +1296,7 @@ public class DockFactory : Factory
                     var (tool, parent) = FindDockableWithParent(_rootDock, id, null);
                     // ⛔ Open somewhere else already (a region the user hid, a floating window): leave it there. Reopening
                     // would dock a second one with the same id, or build a second region beside the hidden one.
-                    if (tool == null && FindDesignerToolElsewhere(id) != null) continue;
+                    if (tool == null && FindToolElsewhere(id) != null) continue;
                     if (tool == null)
                     {
                         if (HomeIsHidden(id)) continue; // the user hid that side; a form does not undo it
@@ -1249,7 +1311,7 @@ public class DockFactory : Factory
             {
                 foreach (var id in _shownForForm.ToList())
                 {
-                    var tool = FindDockableById(_rootDock, id) ?? FindDesignerToolElsewhere(id);
+                    var tool = FindDockableById(_rootDock, id) ?? FindToolElsewhere(id);
                     if (tool != null) CloseDockable(tool);
                     _shownForForm.Remove(id);
                 }
@@ -1265,8 +1327,8 @@ public class DockFactory : Factory
         }
     }
 
-    /// <summary>A designer window outside the main tree: in a hidden region or a floating window.</summary>
-    private IDockable? FindDesignerToolElsewhere(string id) =>
+    /// <summary>A tool outside the main tree: in a hidden region or a floating window.</summary>
+    private IDockable? FindToolElsewhere(string id) =>
         HiddenRegions()
             .Concat((_rootDock?.Windows ?? Enumerable.Empty<IDockWindow>()).Select(w => w.Layout).OfType<IDockable>())
             .Select(r => FindDockableById(r, id)).FirstOrDefault(t => t != null);
@@ -1302,7 +1364,7 @@ public class DockFactory : Factory
     /// </summary>
     private IToolDock FindHomeToolDock(string toolId)
     {
-        var homeId = Preset.HomeOf(toolId) ?? "BottomLeftTools";
+        var homeId = HomeOf(toolId) ?? "BottomLeftTools";
 
         if (FindDockableById(_rootDock!, homeId) is IToolDock existing)
             return existing;
@@ -1315,6 +1377,9 @@ public class DockFactory : Factory
             _ => CreateToolDockIn(EnsureBottomRegion(), homeId, Alignment.Bottom, insertFirst: homeId == "BottomLeftTools")
         };
     }
+
+    /// <summary>The dock a tool starts in. The trees of extensions live where the Solution Explorer does.</summary>
+    private string? HomeOf(string toolId) => Preset.HomeOf(_extensionTrees.ContainsKey(toolId) ? "SolutionExplorer" : toolId);
 
     private ProportionalDock NewRightRegion() => new()
     {
@@ -1513,7 +1578,7 @@ public class DockFactory : Factory
     /// </summary>
     public IReadOnlyDictionary<string, Func<IDockable>> GetToolFactoryMap()
     {
-        return new Dictionary<string, Func<IDockable>>
+        var tools = new Dictionary<string, Func<IDockable>>
         {
             ["SolutionExplorer"] = () => new SolutionExplorerTool { Id = "SolutionExplorer", Title = "Solution Explorer", ViewModel = _solutionExplorer },
             ["Output"] = () => new OutputTool { Id = "Output", Title = "Output", ViewModel = _outputPanel },
@@ -1540,6 +1605,11 @@ public class DockFactory : Factory
             ["Toolbox"] = () => new ToolboxTool { Id = "Toolbox", Title = "Toolbox", ViewModel = DesignerTools },
             ["Properties"] = () => new PropertiesTool { Id = "Properties", Title = "Properties", ViewModel = DesignerTools }
         };
+        foreach (var (id, tree) in _extensionTrees)
+        {
+            tools[id] = () => new ExtensionTreeTool { Id = id, Title = tree.Title, ViewModel = tree };
+        }
+        return tools;
     }
 
     /// <summary>
@@ -1574,6 +1644,7 @@ public class DockFactory : Factory
             _activeGroup = null;
             TidyGroups();
         }
+        DockExtensionTrees();
 
         // The same form may still be active, so no change of form would bring its windows: follow it now.
         DesignerTools.Refresh();
@@ -1827,6 +1898,12 @@ public class BookmarksTool : Tool
 public class ImmediateWindowTool : Tool
 {
     public ImmediateWindowViewModel? ViewModel { get; set; }
+}
+
+/// <summary>A tree an extension made.</summary>
+public class ExtensionTreeTool : Tool
+{
+    public TreeViewPanelViewModel? ViewModel { get; set; }
 }
 
 public class ExtensionsTool : Tool

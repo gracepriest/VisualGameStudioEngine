@@ -6,295 +6,278 @@ using VisualGameStudio.Core.Abstractions.ViewModels;
 
 namespace VisualGameStudio.Shell.ViewModels.Panels;
 
-/// <summary>
-/// ViewModel for an extension-contributed tree view panel.
-/// Each extension that calls vscode.window.createTreeView() gets one of these.
-/// </summary>
+/// <summary>What a tree an extension made asks of that extension. A row is known by the id it came with.</summary>
+public interface IExtensionTree
+{
+    /// <summary>The rows under one, or the top ones for null.</summary>
+    Task<JsonElement?> GetChildrenAsync(string? itemId);
+
+    /// <summary>Runs the command of a row.</summary>
+    Task RunAsync(string itemId);
+
+    /// <param name="kind">"select", "expand", "collapse" or "visibility".</param>
+    Task ChangedAsync(string kind, string? itemId, bool visible);
+}
+
+/// <summary>A tree an extension made with <c>vscode.window.createTreeView()</c>.</summary>
 public partial class TreeViewPanelViewModel : ViewModelBase
 {
-    private readonly Func<string, string?, CancellationToken, Task<JsonElement?>>? _getChildrenFunc;
-    private readonly Func<string, string, CancellationToken, Task<JsonElement?>>? _getTreeItemFunc;
-    private readonly Func<string, object?[]?, Task<object?>>? _executeCommandFunc;
+    private readonly IExtensionTree _tree;
+    private int _loads;
 
     [ObservableProperty]
-    private string _viewId = "";
+    private string _title;
 
     [ObservableProperty]
-    private string _title = "";
+    private string _description = "";
 
+    /// <summary>What the extension wants to say above the tree.</summary>
     [ObservableProperty]
-    private string _extensionId = "";
-
-    [ObservableProperty]
-    private ObservableCollection<TreeViewItemViewModel> _rootItems = new();
+    private string _message = "";
 
     [ObservableProperty]
     private TreeViewItemViewModel? _selectedItem;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEmpty))]
     private bool _isLoading;
 
-    /// <summary>
-    /// Creates a TreeViewPanelViewModel with delegates for RPC calls back to the extension host.
-    /// </summary>
-    public TreeViewPanelViewModel(
-        string viewId,
-        string title,
-        string extensionId,
-        Func<string, string?, CancellationToken, Task<JsonElement?>>? getChildrenFunc,
-        Func<string, string, CancellationToken, Task<JsonElement?>>? getTreeItemFunc,
-        Func<string, object?[]?, Task<object?>>? executeCommandFunc)
+    public string ViewId { get; }
+
+    public string ExtensionId { get; }
+
+    public ObservableCollection<TreeViewItemViewModel> RootItems { get; } = new();
+
+    /// <summary>Whether its rows were ever asked for.</summary>
+    public bool WasLoaded => _loads > 0;
+
+    public bool IsEmpty => !IsLoading && RootItems.Count == 0 && Message.Length == 0;
+
+    public TreeViewPanelViewModel(string viewId, string title, string extensionId, IExtensionTree tree)
     {
-        _getChildrenFunc = getChildrenFunc;
-        _getTreeItemFunc = getTreeItemFunc;
-        _executeCommandFunc = executeCommandFunc;
         ViewId = viewId;
-        Title = title;
         ExtensionId = extensionId;
+        _title = title;
+        _tree = tree;
+        RootItems.CollectionChanged += (_, _) => OnPropertyChanged(nameof(IsEmpty));
     }
 
-    /// <summary>
-    /// Parameterless constructor for design-time / fallback.
-    /// </summary>
-    public TreeViewPanelViewModel()
+    partial void OnMessageChanged(string value) => OnPropertyChanged(nameof(IsEmpty));
+
+    partial void OnSelectedItemChanged(TreeViewItemViewModel? value)
     {
+        // Loading the tree again takes the selection away for a moment; the user did not.
+        if (!IsLoading) _ = _tree.ChangedAsync("select", value?.Id, true);
     }
 
-    /// <summary>
-    /// Loads the root-level children from the extension's tree data provider.
-    /// </summary>
-    public async Task LoadRootItemsAsync(CancellationToken cancellationToken = default)
+    /// <summary>The panel came on the screen, or left it.</summary>
+    public Task SetVisibleAsync(bool visible) => _tree.ChangedAsync("visibility", null, visible);
+
+    /// <summary>Loads the whole tree, keeping the rows that were open open and the selected one selected.</summary>
+    public async Task LoadRootItemsAsync()
     {
-        if (_getChildrenFunc == null) return;
+        var load = ++_loads;
+        var open = new HashSet<string>();
+        CollectOpen(RootItems, open);
+        var selected = SelectedItem?.Id;
 
         IsLoading = true;
         try
         {
-            var result = await _getChildrenFunc(ViewId, null, cancellationToken);
+            var rows = await ReadRowsAsync(null);
+            if (load != _loads) return; // another refresh came in the meantime, and has newer rows
+
             RootItems.Clear();
-
-            if (result == null) return;
-
-            ParseAndAddItems(result.Value, RootItems);
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"[TreeViewPanel] Failed to load root items for {ViewId}: {ex.Message}");
+            foreach (var row in rows) RootItems.Add(row);
+            await OpenAsync(RootItems, open);
+            if (selected != null && load == _loads) SelectedItem = FindItem(RootItems, selected);
         }
         finally
         {
-            IsLoading = false;
+            if (load == _loads) IsLoading = false;
         }
     }
 
-    /// <summary>
-    /// Loads children for a specific parent item.
-    /// </summary>
-    public async Task LoadChildrenAsync(TreeViewItemViewModel parent, CancellationToken cancellationToken = default)
+    public async Task LoadChildrenAsync(TreeViewItemViewModel parent)
     {
-        if (_getChildrenFunc == null || parent.ChildrenLoaded) return;
+        if (parent.ChildrenLoaded) return;
+        parent.ChildrenLoaded = true; // first: opening a row twice must not load it twice
 
-        parent.IsLoadingChildren = true;
-        try
-        {
-            var result = await _getChildrenFunc(ViewId, parent.Id, cancellationToken);
-            parent.Children.Clear();
-
-            if (result != null)
-            {
-                ParseAndAddItems(result.Value, parent.Children);
-            }
-
-            parent.ChildrenLoaded = true;
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"[TreeViewPanel] Failed to load children for {parent.Id}: {ex.Message}");
-        }
-        finally
-        {
-            parent.IsLoadingChildren = false;
-        }
+        var rows = await ReadRowsAsync(parent.Id);
+        parent.Children.Clear();
+        foreach (var row in rows) parent.Children.Add(row);
+        await OpenAsync(parent.Children, new HashSet<string>());
     }
 
-    /// <summary>
-    /// Refreshes the entire tree or a specific subtree.
-    /// </summary>
     [RelayCommand]
-    private async Task RefreshAsync()
-    {
-        // Reset all loaded flags and reload from root
-        RootItems.Clear();
-        await LoadRootItemsAsync();
-    }
+    private Task RefreshAsync() => LoadRootItemsAsync();
 
-    /// <summary>
-    /// Refreshes a specific element and its subtree, or the whole tree if element is null.
-    /// </summary>
-    public async Task RefreshElementAsync(string? element)
+    /// <summary>Loads the rows under one again, or the whole tree for null.</summary>
+    public async Task RefreshElementAsync(string? itemId)
     {
-        if (string.IsNullOrEmpty(element))
+        if (itemId == null)
         {
-            await RefreshAsync();
+            await LoadRootItemsAsync();
             return;
         }
+        if (FindItem(RootItems, itemId) is not { } item) return;
 
-        // Find the item and reload its children
-        var item = FindItemById(RootItems, element);
-        if (item != null)
+        // The row itself can have changed too, and only its parent's rows say how.
+        var parent = ParentOf(RootItems, item);
+        var siblings = await ReadRowsAsync(parent?.Id);
+        if (siblings.FirstOrDefault(s => s.Id == itemId) is not { } now) return;
+
+        var open = new HashSet<string>();
+        CollectOpen(item.Children, open);
+        item.TakeLookOf(now);
+        item.ChildrenLoaded = false;
+        item.Children.Clear();
+        foreach (var placeholder in now.Children) item.Children.Add(placeholder);
+        if (!item.IsExpanded || !item.HasChildren) return;
+        await LoadChildrenAsync(item);
+        await OpenAsync(item.Children, open);
+    }
+
+    /// <summary>Opens the rows on the way to one and selects it.</summary>
+    public async Task RevealAsync(IReadOnlyList<string> path, bool select, bool expand)
+    {
+        if (RootItems.Count == 0) await LoadRootItemsAsync();
+
+        IEnumerable<TreeViewItemViewModel> level = RootItems;
+        for (var i = 0; i < path.Count; i++)
         {
-            item.ChildrenLoaded = false;
-            item.Children.Clear();
-            if (item.HasChildren)
+            if (level.FirstOrDefault(r => r.Id == path[i]) is not { } row) return;
+            var last = i == path.Count - 1;
+            if (!last || expand)
             {
-                // Add placeholder so it shows as expandable
-                item.Children.Add(new TreeViewItemViewModel { Label = "Loading..." });
+                await LoadChildrenAsync(row);
+                row.IsExpanded = true;
             }
-            if (item.IsExpanded)
-            {
-                await LoadChildrenAsync(item);
-            }
+            if (last && select) SelectedItem = row;
+            level = row.Children;
         }
     }
 
-    /// <summary>
-    /// Handles item click - executes the item's command if present.
-    /// </summary>
     [RelayCommand]
     private async Task ItemClicked(TreeViewItemViewModel? item)
     {
-        if (item?.Command == null || _executeCommandFunc == null) return;
+        if (item is { HasCommand: true }) await _tree.RunAsync(item.Id);
+    }
 
+    private async void OnExpandedChanged(TreeViewItemViewModel item)
+    {
+        _ = _tree.ChangedAsync(item.IsExpanded ? "expand" : "collapse", item.Id, true);
+        if (!item.IsExpanded) return;
         try
         {
-            await _executeCommandFunc(item.Command, item.CommandArguments);
+            await LoadChildrenAsync(item);
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[TreeViewPanel] Command execution failed: {ex.Message}");
+            // ⛔ Nobody awaits this, so it would end the IDE. Opening the row again asks again.
+            item.ChildrenLoaded = false;
+            System.Diagnostics.Debug.WriteLine($"[ExtensionTree] {ViewId}: {ex.Message}");
         }
     }
 
-    private void ParseAndAddItems(JsonElement element, ObservableCollection<TreeViewItemViewModel> target)
+    private async Task OpenAsync(IEnumerable<TreeViewItemViewModel> rows, HashSet<string> open)
     {
-        if (element.ValueKind == JsonValueKind.Array)
+        foreach (var row in rows.ToList())
         {
-            foreach (var itemElement in element.EnumerateArray())
-            {
-                var item = ParseTreeItem(itemElement);
-                if (item != null)
-                {
-                    target.Add(item);
-                }
-            }
+            if (!row.HasChildren || !(row.IsExpanded || open.Contains(row.Id))) continue;
+            await LoadChildrenAsync(row);
+            row.IsExpanded = true;
+            await OpenAsync(row.Children, open);
         }
     }
 
-    private static TreeViewItemViewModel? ParseTreeItem(JsonElement element)
+    private async Task<List<TreeViewItemViewModel>> ReadRowsAsync(string? parentId)
     {
-        if (element.ValueKind != JsonValueKind.Object) return null;
+        var rows = new List<TreeViewItemViewModel>();
+        if (await _tree.GetChildrenAsync(parentId) is not { ValueKind: JsonValueKind.Array } answer) return rows;
 
-        var item = new TreeViewItemViewModel();
-
-        if (element.TryGetProperty("id", out var idProp))
-            item.Id = idProp.GetString() ?? "";
-        if (element.TryGetProperty("label", out var labelProp))
-            item.Label = labelProp.GetString() ?? "";
-        if (element.TryGetProperty("description", out var descProp))
-            item.Description = descProp.GetString();
-        if (element.TryGetProperty("tooltip", out var tooltipProp))
-            item.Tooltip = tooltipProp.GetString();
-        if (element.TryGetProperty("iconPath", out var iconProp))
-            item.IconPath = iconProp.GetString();
-        if (element.TryGetProperty("collapsibleState", out var collapseProp))
+        foreach (var json in answer.EnumerateArray())
         {
-            item.CollapsibleState = collapseProp.GetInt32();
-            item.HasChildren = item.CollapsibleState > 0; // 1=Collapsed, 2=Expanded
-            if (item.CollapsibleState == 2)
-                item.IsExpanded = true;
+            if (json.ValueKind == JsonValueKind.Object) rows.Add(ReadRow(json));
         }
-        if (element.TryGetProperty("command", out var cmdProp) && cmdProp.ValueKind == JsonValueKind.Object)
-        {
-            if (cmdProp.TryGetProperty("command", out var cmdIdProp))
-                item.Command = cmdIdProp.GetString();
-            if (cmdProp.TryGetProperty("arguments", out var argsProp) && argsProp.ValueKind == JsonValueKind.Array)
-            {
-                var args = new List<object?>();
-                foreach (var arg in argsProp.EnumerateArray())
-                {
-                    args.Add(arg.ValueKind switch
-                    {
-                        JsonValueKind.String => arg.GetString(),
-                        JsonValueKind.Number => arg.GetDouble(),
-                        JsonValueKind.True => true,
-                        JsonValueKind.False => false,
-                        _ => arg.ToString()
-                    });
-                }
-                item.CommandArguments = args.ToArray();
-            }
-        }
-
-        // If it has children, add a placeholder for lazy loading
-        if (item.HasChildren)
-        {
-            item.Children.Add(new TreeViewItemViewModel { Label = "Loading..." });
-        }
-
-        // Determine icon text from iconPath or default based on collapsible state
-        item.IconKind = GetIconKind(item);
-
-        return item;
+        return rows;
     }
 
-    private static string GetIconKind(TreeViewItemViewModel item)
+    private TreeViewItemViewModel ReadRow(JsonElement json)
     {
-        if (!string.IsNullOrEmpty(item.IconPath))
-        {
-            // Map common icon names to simple text icons
-            var iconName = item.IconPath.ToLowerInvariant();
-            if (iconName.Contains("folder")) return "D";
-            if (iconName.Contains("file")) return "F";
-            if (iconName.Contains("class")) return "C";
-            if (iconName.Contains("method") || iconName.Contains("function")) return "m";
-            if (iconName.Contains("property")) return "P";
-            if (iconName.Contains("variable") || iconName.Contains("field")) return "v";
-            if (iconName.Contains("interface")) return "I";
-            if (iconName.Contains("enum")) return "E";
-            if (iconName.Contains("warning")) return "!";
-            if (iconName.Contains("error")) return "x";
-            if (iconName.Contains("info")) return "i";
-        }
+        string Text(string name) =>
+            json.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString()! : "";
 
-        // Default icons based on whether the item is a container or leaf
-        return item.HasChildren ? "D" : "F";
+        var state = json.TryGetProperty("collapsibleState", out var s) && s.ValueKind == JsonValueKind.Number ? s.GetInt32() : 0;
+        var row = new TreeViewItemViewModel
+        {
+            Id = Text("id"),
+            Label = Text("label"),
+            Description = Text("description"),
+            Tooltip = Text("tooltip") is { Length: > 0 } tip ? tip : null,
+            HasCommand = json.TryGetProperty("hasCommand", out var has) && has.ValueKind == JsonValueKind.True,
+            HasChildren = state > 0,
+            IsExpanded = state == 2
+        };
+        row.IconKind = IconKindOf(Text("themeIcon") is { Length: > 0 } icon ? icon : Path.GetFileName(Text("iconPath")), row.HasChildren);
+        if (row.HasChildren) row.Children.Add(new TreeViewItemViewModel { Label = "Loading..." });
+        row.ExpandedChanged = OnExpandedChanged; // last: what it starts with is not a change
+        return row;
     }
 
-    private static TreeViewItemViewModel? FindItemById(ObservableCollection<TreeViewItemViewModel> items, string id)
+    /// <summary>A letter, as the other trees have: the IDE does not have VS Code's icon font.</summary>
+    private static string IconKindOf(string icon, bool hasChildren)
     {
-        foreach (var item in items)
+        icon = icon.ToLowerInvariant();
+        (string Part, string Letter)[] letters =
         {
-            if (item.Id == id) return item;
-            var found = FindItemById(item.Children, id);
-            if (found != null) return found;
+            ("folder", "D"), ("file", "F"), ("class", "C"), ("method", "m"), ("function", "m"), ("property", "P"),
+            ("variable", "v"), ("field", "v"), ("interface", "I"), ("enum", "E"), ("warning", "!"), ("error", "x"), ("info", "i")
+        };
+        foreach (var (part, letter) in letters)
+        {
+            if (icon.Contains(part)) return letter;
+        }
+        return hasChildren ? "D" : "F";
+    }
+
+    private static void CollectOpen(IEnumerable<TreeViewItemViewModel> rows, HashSet<string> open)
+    {
+        foreach (var row in rows.Where(r => r.IsExpanded))
+        {
+            open.Add(row.Id);
+            CollectOpen(row.Children, open);
+        }
+    }
+
+    private static TreeViewItemViewModel? FindItem(IEnumerable<TreeViewItemViewModel> rows, string id)
+    {
+        foreach (var row in rows)
+        {
+            if (row.Id == id) return row;
+            if (FindItem(row.Children, id) is { } found) return found;
+        }
+        return null;
+    }
+
+    private static TreeViewItemViewModel? ParentOf(IEnumerable<TreeViewItemViewModel> rows, TreeViewItemViewModel item)
+    {
+        foreach (var row in rows)
+        {
+            if (row.Children.Contains(item)) return row;
+            if (ParentOf(row.Children, item) is { } found) return found;
         }
         return null;
     }
 }
 
-/// <summary>
-/// ViewModel for a single item in an extension-contributed tree view.
-/// </summary>
 public partial class TreeViewItemViewModel : ObservableObject
 {
-    [ObservableProperty]
-    private string _id = "";
-
     [ObservableProperty]
     private string _label = "";
 
     [ObservableProperty]
-    private string? _description;
+    private string _description = "";
 
     [ObservableProperty]
     private string? _tooltip;
@@ -303,31 +286,30 @@ public partial class TreeViewItemViewModel : ObservableObject
     private string _iconKind = "F";
 
     [ObservableProperty]
-    private string? _iconPath;
-
-    [ObservableProperty]
-    private int _collapsibleState; // 0=None, 1=Collapsed, 2=Expanded
-
-    [ObservableProperty]
-    private string? _command;
-
-    [ObservableProperty]
-    private object?[]? _commandArguments;
-
-    [ObservableProperty]
-    private bool _hasChildren;
-
-    [ObservableProperty]
     private bool _isExpanded;
 
-    [ObservableProperty]
-    private bool _isLoadingChildren;
+    public string Id { get; init; } = "";
 
-    [ObservableProperty]
-    private ObservableCollection<TreeViewItemViewModel> _children = new();
+    public bool HasCommand { get; set; }
 
-    /// <summary>
-    /// Whether children have already been fetched from the extension host.
-    /// </summary>
+    public bool HasChildren { get; set; }
+
+    /// <summary>Whether the rows under this one were asked for.</summary>
     public bool ChildrenLoaded { get; set; }
+
+    public ObservableCollection<TreeViewItemViewModel> Children { get; } = new();
+
+    public Action<TreeViewItemViewModel>? ExpandedChanged { get; set; }
+
+    partial void OnIsExpandedChanged(bool value) => ExpandedChanged?.Invoke(this);
+
+    public void TakeLookOf(TreeViewItemViewModel other)
+    {
+        Label = other.Label;
+        Description = other.Description;
+        Tooltip = other.Tooltip;
+        IconKind = other.IconKind;
+        HasCommand = other.HasCommand;
+        HasChildren = other.HasChildren;
+    }
 }

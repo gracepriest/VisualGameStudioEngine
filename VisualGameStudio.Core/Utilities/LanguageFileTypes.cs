@@ -178,6 +178,21 @@ public static class LanguageFileTypes
         };
     }
 
+    // One file ending for each language of the map above.
+    private static readonly string[] SampleExtensions =
+    {
+        ".bas", ".c", ".cpp", ".cs", ".css", ".go", ".html", ".java", ".js", ".jsx", ".json", ".jsonc", ".kt", ".less",
+        ".lua", ".md", ".php", ".ps1", ".py", ".rb", ".rs", ".scss", ".sh", ".sql", ".swift", ".ts", ".tsx", ".xml", ".yaml"
+    };
+
+    /// <summary>The languages <see cref="GetEditorLanguageId"/> names.</summary>
+    public static IReadOnlyList<string> EditorLanguageIds { get; } =
+        SampleExtensions.Select(GetEditorLanguageId).Append("plaintext").ToArray();
+
+    /// <summary>A file ending of a language, or null for one not known here.</summary>
+    public static string? ExtensionForEditorLanguage(string languageId) =>
+        languageId == "plaintext" ? ".txt" : SampleExtensions.FirstOrDefault(e => GetEditorLanguageId(e) == languageId);
+
     /// <summary>
     /// Returns the lower-cased extension (including the dot), or null when the path is
     /// null/empty or carries no extension.

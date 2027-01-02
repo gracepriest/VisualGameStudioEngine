@@ -306,6 +306,55 @@ public class OpenVsxLifecycleTests
         Assert.That(Folders(), Is.EqualTo(new[] { "acme.a-1.10.0", "acme.a-1.9.0" }));
     }
 
+    // ------------------------------------------------------------------ after a crash
+
+    private void Leave(string folder, string name, string version = "1.0.0")
+    {
+        var path = Directory.CreateDirectory(Path.Combine(_extensions, folder)).FullName;
+        File.WriteAllText(Path.Combine(path, "data.txt"), folder);
+        File.WriteAllText(Path.Combine(path, "package.json"), FakeRegistry.Manifest(name, version));
+    }
+
+    [Test]
+    public void ACrashedInstallOrUninstall_GivesBackWhatItHadMoved_AndLeavesNothingElse()
+    {
+        Leave(".staging-1/old", "replaced");
+        Leave(".staging-1/new", "halfcopied");
+        Leave(".staging-2/0", "a");
+        Leave(".staging-2/1", "a", "1.1.0");
+        Leave(".staging-3/old", "again");
+        Leave("acme.again-1.0.0", "again");
+        Leave(".staging-4/old", "b", "1/../../precious");
+        Leave(".deleted-5/0", "removed");
+
+        using var installer = new VsixInstaller(_client, _extensions);
+
+        Assert.That(Folders(), Is.EquivalentTo(new[] { "acme.replaced-1.0.0", "acme.a-1.0.0", "acme.a-1.1.0", "acme.again-1.0.0" }));
+        Assert.That(File.ReadAllText(Path.Combine(_extensions, "acme.again-1.0.0", "data.txt")), Is.EqualTo("acme.again-1.0.0"),
+            "the copy that was put in place stays");
+        Assert.That(Directory.GetFiles(_extensions, "*.lock"), Is.Empty);
+    }
+
+    [Test]
+    public void AnInstallInAnotherWindow_IsLeftAlone()
+    {
+        Leave(".staging-1/old", "a");
+        using (new FileStream(Path.Combine(_extensions, ".staging-1.lock"), FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+        {
+            using var installer = new VsixInstaller(_client, _extensions);
+            Assert.That(Folders(), Is.EqualTo(new[] { ".staging-1" }));
+        }
+    }
+
+    [Test]
+    public async Task AnInstallAndAnUninstall_LeaveNothingBehind()
+    {
+        await Install("a", "1.0.0");
+        Assert.That(Directory.GetFileSystemEntries(_extensions, ".*"), Is.Empty);
+        await _service.UninstallAsync("acme.a");
+        Assert.That(Directory.GetFileSystemEntries(_extensions, ".*"), Is.Empty);
+    }
+
     // ------------------------------------------------------------------ on, off, gone
 
     [Test]

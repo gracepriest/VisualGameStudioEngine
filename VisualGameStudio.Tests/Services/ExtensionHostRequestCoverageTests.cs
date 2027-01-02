@@ -30,30 +30,7 @@ public class ExtensionHostRequestCoverageTests
     /// Requests the JS can send that the IDE does not answer yet. Each one rejects into the calling
     /// extension today. Remove an entry when its handler lands — the second test enforces that.
     /// </summary>
-    private static readonly HashSet<string> KnownUnimplemented = new(StringComparer.Ordinal)
-    {
-        "configuration/update",
-        "executeCommand",
-        "getCommands",
-        "secrets/get",
-        "secrets/store",
-        "secrets/delete",
-        "window/showQuickPick",
-        "window/showInputBox",
-        "window/showOpenDialog",
-        "window/showSaveDialog",
-        "window/showTextDocument",
-        "env/clipboardRead",
-        "env/clipboardWrite",
-        "env/openExternal",
-        "languages/getLanguages",
-        "languages/setLanguage",
-        "treeView/reveal",
-        "webview/postMessage",
-        "debug/startDebugging",
-        "debug/stopDebugging",
-        "tasks/executeTask",
-    };
+    private static readonly HashSet<string> KnownUnimplemented = new(StringComparer.Ordinal);
 
     private static DirectoryInfo? RepoDir(string relative)
     {

@@ -2426,6 +2426,15 @@ public partial class CodeEditorControl : UserControl
         _textEditor.ScrollToLine(startLine);
     }
 
+    /// <summary>Selects from a place (1-based) to the caret, which stays where it is.</summary>
+    public void SelectToCaret(int anchorLine, int anchorColumn)
+    {
+        if (_textEditor?.Document is not { } document) return;
+        var line = document.GetLineByNumber(Math.Clamp(anchorLine, 1, document.LineCount));
+        var anchor = line.Offset + Math.Clamp(anchorColumn - 1, 0, line.Length);
+        _textEditor.TextArea.Selection = AvaloniaEdit.Editing.Selection.Create(_textEditor.TextArea, anchor, _textEditor.CaretOffset);
+    }
+
     /// <summary>
     /// Sets the selection by offset and length, and scrolls to it.
     /// </summary>

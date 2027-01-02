@@ -74,10 +74,12 @@ function createDebugApi(rpc, extensionId) {
          */
         startDebugging(folder, nameOrConfiguration, parentSessionOrOptions) {
             const folderUri = folder && folder.uri ? (folder.uri.toString ? folder.uri.toString() : String(folder.uri)) : undefined;
+            const options = parentSessionOrOptions || {};
             return rpc.sendRequest('debug/startDebugging', {
-                folder: folderUri,
-                nameOrConfiguration,
-                parentSessionOrOptions,
+                folder: folderUri || null,
+                name: typeof nameOrConfiguration === 'string' ? nameOrConfiguration : nameOrConfiguration.name || null,
+                configuration: typeof nameOrConfiguration === 'string' ? null : JSON.stringify(nameOrConfiguration),
+                noDebug: !!options.noDebug,
             });
         },
 
@@ -88,7 +90,7 @@ function createDebugApi(rpc, extensionId) {
          */
         stopDebugging(session) {
             return rpc.sendRequest('debug/stopDebugging', {
-                sessionId: session ? session.id : undefined,
+                sessionId: (session && session.id) || null,
             });
         },
 

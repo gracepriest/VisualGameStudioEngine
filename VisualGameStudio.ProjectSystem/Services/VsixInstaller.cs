@@ -61,6 +61,7 @@ public class VsixInstaller : IDisposable
         _stateFilePath = Path.Combine(_extensionsDir, "extensions.json");
 
         Directory.CreateDirectory(_extensionsDir);
+        FinishWhatACrashLeft();
         _state = LoadState();
     }
 
@@ -157,7 +158,7 @@ public class VsixInstaller : IDisposable
             // would replace a folder of the user's.
             foreach (var part in new[] { manifest.Publisher, manifest.Name, manifest.Version })
             {
-                if (!part.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '+' or '~' or '-'))
+                if (!CanBeInAFolderName(part))
                 {
                     throw new InvalidOperationException($"Invalid package.json: '{part}' cannot be used in an extension's name or version.");
                 }
@@ -175,15 +176,15 @@ public class VsixInstaller : IDisposable
 
             // Everything that can fail halfway (disk full, a virus scanner, a cancel) happens beside the working
             // version, which is only swapped out by two renames.
-            var staging = NewStagingFolder();
+            using var staging = new Staging(_extensionsDir);
             var holdsTheOnlyCopy = false;
             try
             {
-                var incoming = Path.Combine(staging, "new");
+                var incoming = Path.Combine(staging.Folder, "new");
                 CopyDirectory(extensionContentDir, incoming);
                 ct.ThrowIfCancellationRequested();
 
-                var replaced = Path.Combine(staging, "old");
+                var replaced = Path.Combine(staging.Folder, "old");
                 var replacing = Directory.Exists(installDir);
                 if (replacing) MoveDirectory(installDir, replaced);
                 try
@@ -200,7 +201,7 @@ public class VsixInstaller : IDisposable
             }
             finally
             {
-                if (!holdsTheOnlyCopy) TryDelete(staging);
+                if (!holdsTheOnlyCopy) Discard(staging.Folder);
             }
 
             RemoveOtherVersions(extensionId, installDir);
@@ -307,13 +308,13 @@ public class VsixInstaller : IDisposable
 
         lock (_stateLock)
         {
-            var staging = NewStagingFolder();
+            using var staging = new Staging(_extensionsDir);
             var moved = new List<(string From, string To)>();
             try
             {
                 foreach (var folder in FoldersOf(extensionId).ToList())
                 {
-                    var to = Path.Combine(staging, moved.Count.ToString());
+                    var to = Path.Combine(staging.Folder, moved.Count.ToString());
                     MoveDirectory(folder, to);
                     moved.Add((folder, to));
                 }
@@ -322,11 +323,11 @@ public class VsixInstaller : IDisposable
             {
                 // Another version is in use. If one of these cannot go back, staging stays: it holds the only copy.
                 foreach (var (from, to) in moved) MoveDirectory(to, from);
-                TryDelete(staging);
+                Discard(staging.Folder);
                 throw;
             }
 
-            TryDelete(staging);
+            Discard(staging.Folder);
 
             removed = _state.Extensions.FirstOrDefault(e => e.Id.Equals(extensionId, StringComparison.OrdinalIgnoreCase));
             if (removed != null)
@@ -499,12 +500,10 @@ public class VsixInstaller : IDisposable
     {
         foreach (var dir in Directory.GetDirectories(_extensionsDir))
         {
-            if (FindPackageJson(dir) is not { } manifestPath) continue;
-
             VsixPackageManifest? manifest;
             try
             {
-                manifest = JsonSerializer.Deserialize<VsixPackageManifest>(File.ReadAllText(manifestPath), JsonOptions);
+                manifest = ReadManifest(dir);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
             {
@@ -518,10 +517,106 @@ public class VsixInstaller : IDisposable
         }
     }
 
+    private static VsixPackageManifest? ReadManifest(string folder) => FindPackageJson(folder) is { } path
+        ? JsonSerializer.Deserialize<VsixPackageManifest>(File.ReadAllText(path), JsonOptions)
+        : null;
+
+    private static bool CanBeInAFolderName(string part) =>
+        part.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '+' or '~' or '-');
+
     /// <summary>A folder on the extensions' own disk, so a move out of it is a rename. Discovery sees no manifest at its
-    /// top level and passes it by.</summary>
-    private string NewStagingFolder() =>
-        Directory.CreateDirectory(Path.Combine(_extensionsDir, $".staging-{Guid.NewGuid():N}")).FullName;
+    /// top level and passes it by. Its lock file is held open as long as it is in use, and a crash lets go of it.</summary>
+    private sealed class Staging : IDisposable
+    {
+        private readonly FileStream _lock;
+
+        public string Folder { get; }
+
+        public Staging(string extensionsDir)
+        {
+            Folder = Path.Combine(extensionsDir, $".staging-{Guid.NewGuid():N}");
+            _lock = Lock(Folder);
+            Directory.CreateDirectory(Folder);
+        }
+
+        /// <summary>Throws an <see cref="IOException"/> while another IDE is using the folder.</summary>
+        public static FileStream Lock(string folder) =>
+            new(folder + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+
+        public void Dispose() => _lock.Dispose();
+    }
+
+    /// <summary>
+    /// Puts back the extensions an install or uninstall had moved aside when the IDE died, and deletes what is left of it.
+    /// </summary>
+    private void FinishWhatACrashLeft()
+    {
+        try
+        {
+            foreach (var folder in Directory.GetDirectories(_extensionsDir, ".deleted-*")) TryDelete(folder);
+            foreach (var folder in Directory.GetDirectories(_extensionsDir, ".staging-*"))
+            {
+                try
+                {
+                    using var ours = Staging.Lock(folder);
+                    // "new" is a copy that may be half made; everything else was whole when it was moved here.
+                    foreach (var aside in Directory.GetDirectories(folder).Where(d => Path.GetFileName(d) != "new")) PutBack(aside);
+                    Discard(folder);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    System.Diagnostics.Debug.WriteLine($"Left '{folder}' as it is: {ex.Message}");
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            System.Diagnostics.Debug.WriteLine($"Could not look for unfinished installs: {ex.Message}");
+        }
+    }
+
+    private void PutBack(string folder)
+    {
+        VsixPackageManifest? manifest;
+        try
+        {
+            manifest = ReadManifest(folder);
+        }
+        catch (JsonException)
+        {
+            return; // no extension that could be loaded
+        }
+
+        if (manifest is not { Publisher.Length: > 0, Name.Length: > 0, Version.Length: > 0 }) return;
+        var name = $"{manifest.Publisher}.{manifest.Name}-{manifest.Version}";
+        var home = Path.Combine(_extensionsDir, name);
+        if (CanBeInAFolderName(name) && !Directory.Exists(home)) MoveDirectory(folder, home);
+    }
+
+    /// <summary>Deletes a staging folder under another name first, so one that is half deleted when the IDE dies is not
+    /// taken for one that holds an extension.</summary>
+    private static void Discard(string folder)
+    {
+        var doomed = Path.Combine(Path.GetDirectoryName(folder)!, $".deleted-{Guid.NewGuid():N}");
+        try
+        {
+            MoveDirectory(folder, doomed);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Without its manifest, what may be left of an extension is not put back at the next start.
+            doomed = folder;
+            foreach (var manifest in Directory.GetDirectories(folder).Select(FindPackageJson).OfType<string>()) TryDeleteFile(manifest);
+        }
+
+        TryDelete(doomed);
+    }
+
+    private static void TryDeleteFile(string file)
+    {
+        try { File.Delete(file); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
 
     private static bool IsSamePath(string a, string b) =>
         string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);

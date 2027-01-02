@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Timers;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using VisualGameStudio.Core.Abstractions.Services;
@@ -167,6 +168,7 @@ public partial class ExtensionsViewModel : ViewModelBase, IDisposable
             }
             item.Categories = new ObservableCollection<string>(extension.Categories);
             ShowState(item, extension);
+            _ = LoadIconAsync(item, extension.IconPath);
         }
 
         foreach (var result in SearchResults)
@@ -433,7 +435,7 @@ public partial class ExtensionsViewModel : ViewModelBase, IDisposable
 
             foreach (var ext in found.Extensions)
             {
-                SearchResults.Add(new ExtensionItemViewModel
+                var item = new ExtensionItemViewModel
                 {
                     Name = ext.Name,
                     DisplayName = ext.DisplayName ?? ext.Name,
@@ -447,7 +449,9 @@ public partial class ExtensionsViewModel : ViewModelBase, IDisposable
                     // popular extension's count to a negative number.
                     InstallCount = (int)Math.Min(ext.DownloadCount, int.MaxValue),
                     Categories = new ObservableCollection<string>(ext.Categories ?? new())
-                });
+                };
+                SearchResults.Add(item);
+                _ = LoadIconAsync(item, ext.Files?.GetValueOrDefault("icon"), search.Token);
             }
 
             ShowInstalled();
@@ -500,6 +504,25 @@ public partial class ExtensionsViewModel : ViewModelBase, IDisposable
         catch (Exception ex)
         {
             extension.Readme = extension.Changelog = $"The details could not be loaded: {ex.Message}";
+        }
+    }
+
+    /// <summary>Shows an extension's picture when it has loaded. One that cannot be had leaves the general picture.</summary>
+    private async Task LoadIconAsync(ExtensionItemViewModel item, string? source, CancellationToken ct = default)
+    {
+        if (string.IsNullOrEmpty(source) || item.IconSource == source) return;
+        item.IconSource = source;
+        try
+        {
+            var bytes = Path.IsPathRooted(source)
+                ? await File.ReadAllBytesAsync(source, ct)
+                : await _openVsxClient.GetBytesAsync(source, maxBytes: 2 * 1024 * 1024, ct);
+            var icon = await Task.Run(() => Bitmap.DecodeToWidth(new MemoryStream(bytes), 96), ct);
+            if (item.IconSource == source) item.Icon = icon;
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"No icon for {item.Namespace}: {ex.Message}");
         }
     }
 

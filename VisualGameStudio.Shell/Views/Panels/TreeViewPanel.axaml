@@ -11,7 +11,13 @@
     <DockPanel>
       <Border DockPanel.Dock="Top" Classes="panelHeader">
         <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Grid.Column="0" Text="{Binding Title}" Classes="panelTitle"/>
+          <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6">
+            <TextBlock Text="{Binding Title}" Classes="panelTitle"/>
+            <TextBlock Text="{Binding Description}"
+                       Foreground="{DynamicResource IdeFgMuted}"
+                       FontSize="11"
+                       VerticalAlignment="Center"/>
+          </StackPanel>
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2">
             <Button Classes="toolbarButton"
                     ToolTip.Tip="Refresh"
@@ -32,20 +38,28 @@
                  Margin="12,4"
                  IsVisible="{Binding IsLoading}"/>
 
+      <!-- What the extension wants to say -->
+      <TextBlock DockPanel.Dock="Top"
+                 Text="{Binding Message}"
+                 Foreground="{DynamicResource IdeFg}"
+                 TextWrapping="Wrap"
+                 Margin="12,4"
+                 IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+
       <!-- Empty state -->
       <TextBlock DockPanel.Dock="Top"
                  Text="No items"
                  Foreground="{DynamicResource IdeFgSubtle}"
                  FontSize="11"
                  Margin="12,8"
-                 IsVisible="{Binding !RootItems.Count}"
+                 IsVisible="{Binding IsEmpty}"
                  x:Name="EmptyText"/>
 
       <TreeView x:Name="ExtensionTreeView"
                 ItemsSource="{Binding RootItems}"
                 SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
                 Background="Transparent"
-                DoubleTapped="OnTreeViewDoubleTapped"
+                Tapped="OnTreeViewTapped"
                 AutomationProperties.Name="Extension Tree View">
         <TreeView.ItemTemplate>
           <TreeDataTemplate ItemsSource="{Binding Children}">

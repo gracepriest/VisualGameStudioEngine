@@ -369,6 +369,10 @@ function createLanguagesApi(rpc, providerRegistry, extensionId) {
             return rpc.sendRequest('languages/setLanguage', {
                 uri: _uriToString(document.uri),
                 languageId,
+            }).then(changed => {
+                if (!changed) throw new Error(`Unknown language id: ${languageId}`);
+                document._languageId = languageId;
+                return document;
             });
         },
     };

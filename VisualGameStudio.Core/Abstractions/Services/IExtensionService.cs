@@ -242,15 +242,35 @@ public interface IExtensionService : IDisposable
     /// </summary>
     Task<JsonElement?> RequestTreeItemAsync(string viewId, string element, CancellationToken cancellationToken = default);
 
-    /// <summary>
-    /// Raised when an extension creates a tree view (vscode.window.createTreeView).
-    /// </summary>
-    event EventHandler<ExtensionTreeViewEventArgs>? TreeViewCreated;
+    /// <summary>What answers extensions that ask for the IDE's windows. The IDE sets it once, before any extension starts.</summary>
+    IExtensionUi? Ui { get; set; }
 
-    /// <summary>
-    /// Raised when an extension requests a tree view refresh.
-    /// </summary>
-    event EventHandler<ExtensionTreeViewEventArgs>? TreeViewRefreshRequested;
+    /// <summary>The settings extensions read, by their full names.</summary>
+    Task SetSettingsAsync(IReadOnlyDictionary<string, object?> settings);
+
+    /// <summary>Runs the command of a tree row that was clicked.</summary>
+    Task RunTreeItemAsync(string viewId, string element);
+
+    /// <param name="kind">"select", "expand", "collapse" or "visibility".</param>
+    Task NotifyTreeViewChangedAsync(string viewId, string kind, string? element, bool visible);
+
+    /// <summary>Runs the command of a status bar item that was clicked.</summary>
+    Task RunStatusBarItemAsync(string id);
+
+    /// <param name="body">What the page sent, unread.</param>
+    Task NotifyWebViewMessageAsync(string webviewId, string body);
+
+    Task NotifyWebViewStateAsync(string webviewId, bool active, bool visible);
+
+    /// <summary>The user closed a web page's tab.</summary>
+    Task NotifyWebViewClosedAsync(string webviewId);
+
+    /// <summary>Another document is in front, or none.</summary>
+    Task NotifyActiveEditorAsync(string? uri, ExtensionSelection? selection);
+
+    Task NotifySelectionAsync(string uri, ExtensionSelection selection);
+
+    Task NotifyDebugSessionAsync(bool started, string id, string name, string type);
 
     /// <summary>
     /// Checks Open VSX for newer versions of the installed extensions. Throws when none of them could be checked.
@@ -309,16 +329,6 @@ public interface IExtensionService : IDisposable
     /// from an extension, so the IDE can update its UI.
     /// </summary>
     event EventHandler<ExtensionContributionsLoadedEventArgs>? ContributionsLoaded;
-
-    /// <summary>
-    /// Raised when an extension creates a webview panel via vscode.window.createWebviewPanel().
-    /// </summary>
-    event EventHandler<WebViewCreatedEventArgs>? WebViewCreated;
-
-    /// <summary>
-    /// Raised when an extension updates webview HTML content via webview.html = "...".
-    /// </summary>
-    event EventHandler<WebViewHtmlChangedEventArgs>? WebViewHtmlChanged;
 }
 
 #region Extension Types
@@ -1351,24 +1361,6 @@ public class ExtensionContributionsLoadedEventArgs : EventArgs
 }
 
 /// <summary>
-/// Event args for extension tree view operations.
-/// </summary>
-public class ExtensionTreeViewEventArgs : EventArgs
-{
-    /// <summary>The extension that created or refreshed the tree view.</summary>
-    public string ExtensionId { get; set; } = "";
-
-    /// <summary>The tree view identifier.</summary>
-    public string ViewId { get; set; } = "";
-
-    /// <summary>The display title for the tree view.</summary>
-    public string? Title { get; set; }
-
-    /// <summary>The element to refresh (null for entire tree).</summary>
-    public string? Element { get; set; }
-}
-
-/// <summary>
 /// Event args for extension diagnostics published for a document.
 /// </summary>
 public class ExtensionDiagnosticsEventArgs : EventArgs
@@ -1446,36 +1438,6 @@ public class ExtensionEditOperation
     public bool IgnoreIfExists { get; init; }
     public bool IgnoreIfNotExists { get; init; }
     public bool Recursive { get; init; }
-}
-
-/// <summary>
-/// Event args for webview panel creation by an extension.
-/// </summary>
-public class WebViewCreatedEventArgs : EventArgs
-{
-    /// <summary>The extension that created the webview.</summary>
-    public string ExtensionId { get; set; } = "";
-
-    /// <summary>The unique panel identifier.</summary>
-    public string PanelId { get; set; } = "";
-
-    /// <summary>The view type identifier (e.g., "myExtension.preview").</summary>
-    public string ViewType { get; set; } = "";
-
-    /// <summary>The display title for the webview panel tab.</summary>
-    public string? Title { get; set; }
-}
-
-/// <summary>
-/// Event args for webview HTML content updates.
-/// </summary>
-public class WebViewHtmlChangedEventArgs : EventArgs
-{
-    /// <summary>The panel identifier to update.</summary>
-    public string PanelId { get; set; } = "";
-
-    /// <summary>The new HTML content.</summary>
-    public string Html { get; set; } = "";
 }
 
 /// <summary>

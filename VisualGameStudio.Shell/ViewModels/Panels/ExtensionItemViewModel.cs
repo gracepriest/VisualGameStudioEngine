@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace VisualGameStudio.Shell.ViewModels.Panels;
@@ -24,8 +25,12 @@ public partial class ExtensionItemViewModel : ObservableObject
     [ObservableProperty]
     private string _publisher = "";
 
+    /// <summary>The extension's picture; null while it loads, and for an extension without one.</summary>
     [ObservableProperty]
-    private string? _iconUrl;
+    private IImage? _icon;
+
+    /// <summary>The file or address <see cref="Icon"/> was asked from.</summary>
+    internal string? IconSource { get; set; }
 
     [ObservableProperty]
     private int _installCount;

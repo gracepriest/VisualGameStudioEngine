@@ -70,6 +70,9 @@ public class ExtensionService : IExtensionService
 
     private readonly string _extensionsDir;
     private readonly string _stateFile;
+    private readonly string _storageFolder;
+    private readonly ExtensionSecretStore _secrets;
+    private IReadOnlyDictionary<string, object?> _settings = new Dictionary<string, object?>();
     private readonly IOutputService _outputService;
     private readonly ITextMateService? _textMateService;
     private readonly ISnippetService? _snippetService;
@@ -140,6 +143,8 @@ public class ExtensionService : IExtensionService
                        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".vgs");
         _extensionsDir = Path.Combine(root, "extensions");
         _stateFile = Path.Combine(root, "extensions-state.json");
+        _storageFolder = Path.Combine(root, "extension-storage");
+        _secrets = new ExtensionSecretStore(Path.Combine(_storageFolder, "secrets.json"));
 
         Directory.CreateDirectory(_extensionsDir);
 
@@ -171,10 +176,6 @@ public class ExtensionService : IExtensionService
     public event EventHandler<ExtensionDiagnosticsEventArgs>? ExtensionDiagnosticsReceived;
     public event EventHandler<SaveAllRequestedEventArgs>? SaveAllRequested;
     public event EventHandler<ApplyEditRequestedEventArgs>? ApplyEditRequested;
-    public event EventHandler<ExtensionTreeViewEventArgs>? TreeViewCreated;
-    public event EventHandler<ExtensionTreeViewEventArgs>? TreeViewRefreshRequested;
-    public event EventHandler<WebViewCreatedEventArgs>? WebViewCreated;
-    public event EventHandler<WebViewHtmlChangedEventArgs>? WebViewHtmlChanged;
 
     #region Discovery
 
@@ -334,7 +335,11 @@ public class ExtensionService : IExtensionService
 
         _extensionHost?.Dispose(); // one that crashed
         _extensionHost = new ExtensionHost(_outputService, scriptPath);
-        _extensionHost.StateChanged += (s, running) => ExtensionHostStateChanged?.Invoke(this, running);
+        _extensionHost.StateChanged += (s, running) =>
+        {
+            if (!running) Ui?.HostStopped();
+            ExtensionHostStateChanged?.Invoke(this, running);
+        };
         _extensionHost.MessageReceived += (s, args) => ExtensionMessageReceived?.Invoke(this, args);
         _extensionHost.CommandRegistered += OnCommandRegistered;
         _extensionHost.HostCrashed += OnHostCrashed;
@@ -349,29 +354,9 @@ public class ExtensionService : IExtensionService
             if (ApplyEditRequested is { } handler) handler(this, e);
             else e.Completion.TrySetResult(false);
         };
-        _extensionHost.TreeViewCreated += (s, e) => TreeViewCreated?.Invoke(this, new ExtensionTreeViewEventArgs
-        {
-            ExtensionId = e.ExtensionId,
-            ViewId = e.ViewId,
-            Title = e.Title
-        });
-        _extensionHost.TreeViewRefreshRequested += (s, e) => TreeViewRefreshRequested?.Invoke(this, new ExtensionTreeViewEventArgs
-        {
-            ViewId = e.ViewId,
-            Element = e.Element
-        });
-        _extensionHost.WebViewCreated += (s, e) => WebViewCreated?.Invoke(this, new WebViewCreatedEventArgs
-        {
-            ExtensionId = e.ExtensionId,
-            PanelId = e.PanelId,
-            ViewType = e.ViewType,
-            Title = e.Title
-        });
-        _extensionHost.WebViewHtmlChanged += (s, e) => WebViewHtmlChanged?.Invoke(this, new WebViewHtmlChangedEventArgs
-        {
-            PanelId = e.PanelId,
-            Html = e.Html
-        });
+        _extensionHost.Ui = Ui;
+        _extensionHost.Secrets = _secrets;
+        _extensionHost.StorageFolder = _storageFolder;
         _extensionHost.ProviderRegistered += (s, e) =>
         {
             // Which languages this provider claims decides whether the IDE will ever ASK for it:
@@ -382,9 +367,55 @@ public class ExtensionService : IExtensionService
             }
         };
 
+        await _extensionHost.SetSettingsAsync(_settings);
         await _extensionHost.SetWorkspaceFoldersAsync(_workspaceFolders);
         await _extensionHost.StartAsync(cancellationToken);
     }
+
+    #region What the IDE tells extensions
+
+    public IExtensionUi? Ui { get; set; }
+
+    public Task SetSettingsAsync(IReadOnlyDictionary<string, object?> settings)
+    {
+        _settings = settings;
+        return _extensionHost?.SetSettingsAsync(settings) ?? Task.CompletedTask;
+    }
+
+    public Task RunTreeItemAsync(string viewId, string element) => TellHostAsync("treeView/run", new { viewId, element });
+
+    public Task NotifyTreeViewChangedAsync(string viewId, string kind, string? element, bool visible) =>
+        TellHostAsync("treeView/didChange", new { viewId, kind, element, visible });
+
+    public Task RunStatusBarItemAsync(string id) => TellHostAsync("statusBar/run", new { id });
+
+    public Task NotifyWebViewMessageAsync(string webviewId, string body) =>
+        TellHostAsync("webview/didReceiveMessage", new { webviewId, body });
+
+    public Task NotifyWebViewStateAsync(string webviewId, bool active, bool visible) =>
+        TellHostAsync("webview/didChangeViewState", new { webviewId, active, visible });
+
+    public Task NotifyWebViewClosedAsync(string webviewId) => TellHostAsync("webview/didClose", new { webviewId });
+
+    public Task NotifyActiveEditorAsync(string? uri, ExtensionSelection? selection) =>
+        TellHostAsync("activeEditor/didChange", new { uri = ExtensionHost.ToDocumentUri(uri), selection = Wire(selection) });
+
+    public Task NotifySelectionAsync(string uri, ExtensionSelection selection) =>
+        TellHostAsync("activeEditor/didChangeSelection", new { uri = ExtensionHost.ToDocumentUri(uri), selection = Wire(selection) });
+
+    public Task NotifyDebugSessionAsync(bool started, string id, string name, string type) =>
+        TellHostAsync(started ? "debug/didStart" : "debug/didStop", new { session = new { id, name, type } });
+
+    private Task TellHostAsync(string method, object parameters) =>
+        _extensionHost is { IsRunning: true } host ? host.NotifyAsync(method, parameters) : Task.CompletedTask;
+
+    private static object? Wire(ExtensionSelection? selection) => selection == null ? null : new
+    {
+        anchor = new { line = selection.AnchorLine, character = selection.AnchorCharacter },
+        active = new { line = selection.ActiveLine, character = selection.ActiveCharacter }
+    };
+
+    #endregion
 
     public async Task StopExtensionHostAsync()
     {

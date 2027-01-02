@@ -110,6 +110,35 @@ public class ExtensionsPanelTests
         Assert.That(found.IsInstalled, Is.False, "the search result offers Install again");
     }
 
+    private static readonly byte[] Png = Convert.FromBase64String(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
+
+    [AvaloniaTest]
+    public async Task Icons_ComeFromTheRegistry_AndFromTheInstalledFolder_AndABadOneIsNoError()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(_root, "extensions", "acme.a-1.0.0")).FullName;
+        File.WriteAllText(Path.Combine(folder, "package.json"), FakeRegistry.Manifest("a", "1.0.0", """ "icon": "art/icon.png", """));
+        Directory.CreateDirectory(Path.Combine(folder, "art"));
+        File.WriteAllBytes(Path.Combine(folder, "art", "icon.png"), Png);
+        await _service.DiscoverExtensionsAsync();
+        OpenPanel();
+        _registry.Answer("/good.png", Png);
+        _registry.Answer("/bad.png", "not a picture");
+        _registry.Answer("/api/-/search", $$"""
+            { "totalSize": 3, "extensions": [
+              { "name": "good", "namespace": "acme", "version": "1", "files": { "icon": "{{_registry.Url}}/good.png" } },
+              { "name": "bad", "namespace": "acme", "version": "1", "files": { "icon": "{{_registry.Url}}/bad.png" } },
+              { "name": "none", "namespace": "acme", "version": "1", "files": { } } ] }
+            """);
+
+        _panel.SetFilterCommand.Execute("Popular");
+
+        await Until(() => _panel.SearchResults.Count == 3 && _panel.SearchResults[0].Icon != null, "the registry's icon");
+        await Until(() => _panel.InstalledExtensions.Single().Icon != null, "the installed extension's icon");
+        Assert.That(_panel.SearchResults.Skip(1).Select(r => r.Icon), Is.All.Null);
+        Assert.That(_panel.StatusMessage, Is.EqualTo("Found 3 extension(s)"));
+    }
+
     [AvaloniaTest]
     public async Task Install_WithNoBuildForThisComputer_SaysSo()
     {
