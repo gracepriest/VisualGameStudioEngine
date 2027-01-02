@@ -680,7 +680,7 @@ A ref-counted handle system for safe, disposable texture management.
 | `Framework_ResumeSoundH(handle)` | Resume paused sound |
 | `Framework_SetSoundVolumeH(handle, volume)` | Set sound volume (0.0–1.0) |
 | `Framework_SetSoundPitchH(handle, pitch)` | Set sound pitch (1.0 = normal) |
-| `Framework_SetSoundPanH(handle, pan)` | Set stereo pan (-1.0 left to 1.0 right) |
+| `Framework_SetSoundPanH(handle, pan)` | Set stereo pan (1.0 left, 0.5 centre, 0.0 right) |
 | `Framework_AcquireMusicH(fileName)` | Load streaming music, returns handle |
 | `Framework_ReleaseMusicH(handle)` | Unload music stream |
 | `Framework_IsMusicValidH(handle)` | True if music handle is valid |
@@ -1163,12 +1163,12 @@ A ref-counted handle system for safe, disposable texture management.
 | `Framework_Entity_GetComponentTypeAt(id, index)` | Get ComponentType enum at index |
 | `Framework_Entity_HasComponent(id, componentType)` | True if entity has component type |
 | `Framework_Component_GetFieldCount(id, componentType)` | Get number of fields in component |
-| `Framework_Component_GetFieldName(id, componentType, index)` | Get field name by index |
+| `Framework_Component_GetFieldName(componentType, index)` | Get field name by index (`IntPtr`, read with `Marshal.PtrToStringAnsi`) |
 | `Framework_Component_GetFieldType(id, componentType, index)` | Get field type name |
 | `Framework_Component_GetFieldFloat(id, componentType, fieldName)` | Read float field |
 | `Framework_Component_GetFieldInt(id, componentType, fieldName)` | Read int field |
 | `Framework_Component_GetFieldBool(id, componentType, fieldName)` | Read bool field |
-| `Framework_Component_GetFieldString(id, componentType, fieldName)` | Read string field |
+| `Framework_Component_GetFieldString(id, componentType, index)` | Read string field (`IntPtr`, read with `Marshal.PtrToStringAnsi`) |
 | `Framework_Component_SetFieldFloat(id, componentType, fieldName, value)` | Write float field |
 | `Framework_Component_SetFieldInt(id, componentType, fieldName, value)` | Write int field |
 | `Framework_Component_SetFieldBool(id, componentType, fieldName, value)` | Write bool field |

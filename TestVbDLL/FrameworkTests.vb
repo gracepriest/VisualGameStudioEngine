@@ -4190,7 +4190,7 @@ Public Module FrameworkTests
         ' Test path smoothing
         If pathId > 0 Then
             Try
-                Framework_Path_Smooth(pathId, 1.0F)
+                Framework_Path_Smooth(pathId)
                 LogPass("Smooth path")
             Catch ex As Exception
                 LogFail("Smooth path", ex.Message)
