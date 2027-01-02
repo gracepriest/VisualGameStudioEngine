@@ -42,12 +42,20 @@ namespace BasicLang.Compiler.IR
         /// at once and needs no per-backend collision special case, which would also have had to
         /// thread the owner through the renamed-value path or lose writes.</para>
         ///
-        /// <para>⚠ Single-unit only: two FILES each declaring <c>Scale</c> meet only in
-        /// CombineIRModules, after each unit's IR is built. That case keeps today's behaviour
-        /// (the key is qualified, the names are not), except that MSIL now refuses it loudly
-        /// instead of overwriting.</para>
+        /// <para>Project-wide: the other files' declarations (<see cref="OtherUnits"/>) count too.
+        /// Two FILES each declaring <c>Scale</c> used to meet only in CombineIRModules, where C++
+        /// got two definitions of one name and JavaScript refused the program.</para>
         /// </summary>
         private readonly HashSet<string> _sharedGlobalNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>The program's other files, parsed: what <see cref="_sharedGlobalNames"/> also reads.</summary>
+        public IReadOnlyList<(ProgramNode Ast, string ModuleName)> OtherUnits { get; set; } =
+            Array.Empty<(ProgramNode, string)>();
+
+        /// <summary>The line of the user's file that a line of the processed source came from (an
+        /// <c>#Include</c> is spliced in, so they differ below one).</summary>
+        public Func<int, int> SourceLineOf { get; set; } = line => line;
+
         private readonly Dictionary<string, IRAlloca> _locals;
         private string _currentClassName;
 
@@ -305,6 +313,15 @@ namespace BasicLang.Compiler.IR
             foreach (var decl in program?.Declarations ?? new List<ASTNode>())
                 Walk(decl, null);
 
+            // Main is the entry point and keeps its name: two files declaring it is still the error
+            // CombineIRModules reports.
+            var mainOwners = owners.TryGetValue("Main", out var mains) ? new HashSet<string>(mains, mains.Comparer) : null;
+            foreach (var (ast, moduleName) in OtherUnits)
+                foreach (var decl in ast?.Declarations ?? new List<ASTNode>())
+                    Walk(decl, moduleName);
+            if (mainOwners != null) owners["Main"] = mainOwners;
+            else owners.Remove("Main");
+
             foreach (var kv in owners)
                 if (kv.Value.Count > 1) _sharedGlobalNames.Add(kv.Key);
 
@@ -314,7 +331,7 @@ namespace BasicLang.Compiler.IR
             foreach (var kv in owners)
                 if (kv.Value.Count > 1)
                     foreach (var owner in kv.Value)
-                        if (!string.IsNullOrEmpty(owner)) _sharedGlobalIrNames.Add($"{owner}_{kv.Key}");
+                        if (!string.IsNullOrEmpty(owner)) _sharedGlobalIrNames.Add(QualifiedIrName(owner, kv.Key));
         }
 
         /// <summary>#229: <see cref="GlobalIrName"/>'s owner-qualified names, every one of them, known
@@ -323,7 +340,28 @@ namespace BasicLang.Compiler.IR
 
         /// <summary>The IR name of module-level <paramref name="name"/> owned by <paramref name="module"/>.</summary>
         private string GlobalIrName(string module, string name) =>
-            _sharedGlobalNames.Contains(name) && !string.IsNullOrEmpty(module) ? $"{module}_{name}" : name;
+            _sharedGlobalNames.Contains(name) && !string.IsNullOrEmpty(module) ? QualifiedIrName(module, name) : name;
+
+        /// <summary>Whether any file of the project spells a word. Every file must get the same answer,
+        /// since each names the others' globals.</summary>
+        internal Func<string, bool> IsSpelledInProject { get; set; } = _ => false;
+
+        private readonly Dictionary<string, string> _qualifiedIrNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary><c>AA_N</c> for AA's N — unless the program itself spells <c>AA_N</c>: a local of
+        /// that name hid the global on C++ and JavaScript.</summary>
+        private string QualifiedIrName(string module, string name)
+        {
+            var key = $"{module}_{name}";
+            if (!_qualifiedIrNames.TryGetValue(key, out var free))
+            {
+                free = key;
+                while (IsSpelledInProject(free)) free += "_";
+                _qualifiedIrNames[key] = free;
+            }
+            // The casing is the caller's, as ever.
+            return key + free.Substring(key.Length);
+        }
 
         private static string ModuleGlobalKey(string module, string name) => $"{module}\0{name}";
 
@@ -373,7 +411,7 @@ namespace BasicLang.Compiler.IR
             // its OwningModule and is answered above.
             if (callee.IsImported && !string.IsNullOrEmpty(callee.SourceModule)
                 && !IsCurrentClassMethod(callee.Name))
-                return (callee.Name, callee.SourceModule);
+                return (GlobalIrName(callee.SourceModule, callee.Name), callee.SourceModule);
             if (isProcedure && IsFileScopeProcedure(callee))
                 return (GlobalIrName(_module.Name, callee.Name), _module.Name);
             return (callee.Name, null);
@@ -1143,7 +1181,7 @@ namespace BasicLang.Compiler.IR
         {
             if (node != null && node.Line > 0)
             {
-                _currentSourceLine = node.Line;
+                _currentSourceLine = SourceLineOf(node.Line);
             }
         }
 
@@ -2295,7 +2333,7 @@ namespace BasicLang.Compiler.IR
                 // sequence point does) — the constructor's own line is not where it is written.
                 EmitInstruction(new IRFieldStore(MeOfCurrentMember(), property.Name, new IRConstant(value.Value, value.Type))
                 {
-                    SourceLine = property.Line
+                    SourceLine = SourceLineOf(property.Line)
                 });
             }
         }
@@ -2445,7 +2483,7 @@ namespace BasicLang.Compiler.IR
         /// #144 — VB's rule for a ByRef parameter given a value with NO STORAGE of its own (a
         /// literal, an expression, a call result, a <c>Const</c>, an omitted Optional's default):
         /// the value is evaluated into a TEMPORARY, the temporary is passed by reference, and the
-        /// callee's write back is discarded. Each such argument of a CONSTRUCTOR call is replaced
+        /// callee's write back is discarded. Each such argument of a call is replaced
         /// here by a carrier local, <c>__copyin{n}</c>, declared exactly as the <c>AndAlso</c> /
         /// <c>++</c> carriers are, typed as the parameter and flagged
         /// <see cref="IRVariable.IsByRefCopyIn"/>; its flag in <paramref name="byRefFlags"/> is set.
@@ -2456,9 +2494,9 @@ namespace BasicLang.Compiler.IR
         /// and a named refusal on MSIL — a program that ran (by accident, through the by-value
         /// lowering this task removed) stopped building.</para>
         ///
-        /// <para>⚠ CONSTRUCTORS ONLY (<c>New</c>, <c>MyBase.New</c>). An ordinary method call with a
-        /// literal ByRef argument (<c>Bump(41)</c>) is still CS1510 on C# and refused on MSIL —
-        /// a separate decision (docs/HANDOFF.md), not taken here.</para>
+        /// <para>Every call to a procedure the program declares: constructors (<c>New</c>,
+        /// <c>MyBase.New</c>) and, since <c>Bump(41)</c> was CS1510 on C#, ordinary, instance and
+        /// base calls. A resolved .NET target is left alone.</para>
         ///
         /// <para>An argument WITH storage — a variable, a field, an array element or a collection
         /// element — is left as it is, so the write reaches it; so is anything outside a function
@@ -3805,12 +3843,27 @@ namespace BasicLang.Compiler.IR
             EmitInstruction(eventCall);
         }
 
+        /// <summary>The event operand of AddHandler / RemoveHandler. A class's own event written bare
+        /// is <c>Me.Tick</c>: as a plain name it was no member to a backend that qualifies them.</summary>
+        private IRValue EventOperand(ExpressionNode written)
+        {
+            if (written is IdentifierExpressionNode name && _currentClassName != null && _currentFunction != null
+                && _semanticAnalyzer.GetNodeSymbol(name) is { Kind: SymbolKind.Event })
+            {
+                var access = new IRFieldAccess(_currentFunction.GetNextTempName(), MeOfCurrentMember(),
+                    DeclaredSpelling(name), _semanticAnalyzer.GetNodeType(name));
+                EmitInstruction(access);
+                return access;
+            }
+            written?.Accept(this);
+            return _expressionResult;
+        }
+
         public void Visit(AddHandlerStatementNode node)
         {
             TrackSourceLine(node);
             // Evaluate event and handler expressions
-            node.EventExpression?.Accept(this);
-            var eventExpr = _expressionResult;
+            var eventExpr = EventOperand(node.EventExpression);
 
             node.HandlerExpression?.Accept(this);
             var handlerExpr = _expressionResult;
@@ -3830,8 +3883,7 @@ namespace BasicLang.Compiler.IR
         {
             TrackSourceLine(node);
             // Evaluate event and handler expressions
-            node.EventExpression?.Accept(this);
-            var eventExpr = _expressionResult;
+            var eventExpr = EventOperand(node.EventExpression);
 
             node.HandlerExpression?.Accept(this);
             var handlerExpr = _expressionResult;
@@ -5621,6 +5673,8 @@ namespace BasicLang.Compiler.IR
             if (packParamArray)
                 PackParamArrayArguments(arguments, byRefFlags, methodSymbol, written);
             AppendOmittedOptionalArguments(arguments, byRefFlags, methodSymbol);
+            // packParamArray is false exactly for a .NET target, whose ref kinds are its own list.
+            if (packParamArray) CopyInByRefArguments(arguments, byRefFlags, methodSymbol);
             return copyOuts;
         }
 
@@ -6897,6 +6951,26 @@ namespace BasicLang.Compiler.IR
             return cast;
         }
 
+        /// <summary>
+        /// The Module procedure an <c>AddressOf</c> names, qualified (<c>AddressOf Other.H</c>, which
+        /// JavaScript has no object <c>Other</c> for) or declared by another Module too: by the name its
+        /// declaration and its calls have. Null for anything else.
+        /// </summary>
+        private IRVariable ModuleProcedureReference(ExpressionNode written)
+        {
+            if (_semanticAnalyzer.GetNodeSymbol(written) is not { Kind: SymbolKind.Function or SymbolKind.Subroutine } procedure
+                || !_sharedGlobalNames.Contains(procedure.Name) && written is not MemberAccessExpressionNode) return null;
+            if (written is IdentifierExpressionNode && IsCurrentClassProcedure(procedure.Name)) return null;
+
+            var (irName, module) = ProcedureCallTarget(procedure, procedure.Name);
+            if (module == null) return null;
+            // `obj.H` is a method that happens to share the name; only `Other.H` names the Module's.
+            if (written is MemberAccessExpressionNode member
+                && !(member.Object is IdentifierExpressionNode qualifier
+                     && qualifier.Name.Equals(module, StringComparison.OrdinalIgnoreCase))) return null;
+            return new IRVariable(irName, _semanticAnalyzer.GetNodeType(written)) { IsGlobal = true, ModuleName = module };
+        }
+
         public void Visit(UnaryExpressionNode node)
         {
             if (node.Operator is "++" or "--" && CanLowerIncrement(node))
@@ -6905,8 +6979,13 @@ namespace BasicLang.Compiler.IR
                 return;
             }
 
-            node.Operand.Accept(this);
-            var operand = _expressionResult;
+            IRValue operand = node.Operator.Equals("AddressOf", StringComparison.OrdinalIgnoreCase)
+                ? ModuleProcedureReference(node.Operand) : null;
+            if (operand == null)
+            {
+                node.Operand.Accept(this);
+                operand = _expressionResult;
+            }
 
             // Unary '+' is the identity on a numeric operand (the analyzer has already checked
             // it is numeric and typed the node as the operand's type) — there is no IR op for it,
@@ -7375,8 +7454,8 @@ namespace BasicLang.Compiler.IR
 
         /// <summary>A variable of another file's module, as the importing unit refers to it: by name
         /// and owner, resolved when the units are combined.</summary>
-        private static IRVariable ImportedGlobal(string name, string sourceModule, TypeInfo type) =>
-            new IRVariable(name, type) { IsGlobal = true, ModuleName = sourceModule };
+        private IRVariable ImportedGlobal(string name, string sourceModule, TypeInfo type) =>
+            new IRVariable(GlobalIrName(sourceModule, name), type) { IsGlobal = true, ModuleName = sourceModule };
 
         /// <summary>
         /// ⭐ #124: the spelling a MEMBER ACCESS (<c>obj.m</c>, <c>C.m</c>, <c>Me.m</c>, <c>MyBase.m</c>)
@@ -7867,6 +7946,7 @@ namespace BasicLang.Compiler.IR
                     }
 
                     call.GenericArguments.AddRange(BuildGenericArgTypes(node.GenericArguments));
+                    call.TypeArguments = _semanticAnalyzer.TypeArgumentsOf(node);
 
                     // ⛔ The STATIC member arm needs the coercion too, and it is a third site, not
                     // a duplicate: `Box.Shr(7 / 2)` on a user `Shared` method reaches here, not
@@ -7947,6 +8027,7 @@ namespace BasicLang.Compiler.IR
                         PackParamArrayArguments(call.Arguments, call.ByRefArguments, staticCalleeSymbol, node.Arguments);
                         AppendOmittedOptionalArguments(
                             call.Arguments, call.ByRefArguments, staticCalleeSymbol);
+                        CopyInByRefArguments(call.Arguments, call.ByRefArguments, staticCalleeSymbol);
                     }
 
                     EmitInstruction(call);
@@ -7957,6 +8038,7 @@ namespace BasicLang.Compiler.IR
                     // Instance method call: obj.Method()
                     var methodCall = new IRInstanceMethodCall(tempName, obj, DeclaredMemberSpelling(memberExpr), returnType);
                     methodCall.GenericArguments.AddRange(BuildGenericArgTypes(node.GenericArguments));
+                    methodCall.TypeArguments = _semanticAnalyzer.TypeArgumentsOf(node);
 
                     // P2a-2 Task 2 (mirror of the fused static arm above): the annotation is
                     // keyed on the callee MemberAccessExpressionNode; the receiver's spec-C1
@@ -8140,7 +8222,11 @@ namespace BasicLang.Compiler.IR
             string tempName, TypeInfo returnType)
         {
             var (functionName, calleeModule) = ProcedureCallTarget(funcSymbol, funcSymbol?.Name ?? writtenName);
-            var call = new IRCall(tempName, functionName, returnType) { CalleeModule = calleeModule };
+            var call = new IRCall(tempName, functionName, returnType)
+            {
+                CalleeModule = calleeModule,
+                TypeArguments = _semanticAnalyzer.TypeArgumentsOf(node),
+            };
             call.GenericArguments.AddRange(BuildGenericArgTypes(node.GenericArguments));
 
             var reads = new List<OperandRead>(node.Arguments.Count);
@@ -8167,6 +8253,7 @@ namespace BasicLang.Compiler.IR
 
             PackParamArrayArguments(call.Arguments, call.ByRefArguments, funcSymbol, node.Arguments);
             AppendOmittedOptionalArguments(call.Arguments, call.ByRefArguments, funcSymbol);
+            CopyInByRefArguments(call.Arguments, call.ByRefArguments, funcSymbol);
 
             EmitInstruction(call);
             _expressionResult = CompletePropertyCopyOuts(call, copyOuts);   // #209

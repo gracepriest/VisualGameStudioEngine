@@ -938,6 +938,8 @@ namespace BasicLang.Compiler.ProjectSystem
                 // The answer the IR pipeline got in the transpile stage: -O2 and the aggressive
                 // passes travel together.
                 Optimize = project.OptimizationsEnabledFor(configuration),
+                // A C++ project's own files may be in any code page, so only a BasicLang project says this.
+                Utf8Sources = !project.IsCppProject,
             };
             if (project.Configurations.TryGetValue(configuration, out var config))
                 request.DebugSymbols = config.DebugSymbols;

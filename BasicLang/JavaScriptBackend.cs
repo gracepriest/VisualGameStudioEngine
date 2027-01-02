@@ -185,6 +185,7 @@ namespace BasicLang.Compiler.CodeGen.JavaScript
             if (UsesDecimal(module)) EmitDecimalPrelude();
             EmitConversionPrelude(module);
             EmitObjectComparisonPrelude(module);
+            EmitRemoveHandlerPrelude(module);
             EmitIntegerDivisionPrelude(module);
             EmitElementCheckPrelude(module);
             EmitPrimitiveStaticsPrelude(module);
@@ -985,6 +986,36 @@ namespace BasicLang.Compiler.CodeGen.JavaScript
         }
 
         /// <summary>
+        /// What RemoveHandler needs, emitted only when the module has one: a handler list's removal (the
+        /// LAST match, as .NET), and a bind that gives the SAME function for the same method of the same
+        /// object — two plain <c>o.M.bind(o)</c> are two functions, so the handler was never found.
+        /// </summary>
+        private void EmitRemoveHandlerPrelude(IRModule module)
+        {
+            _removesHandlers = module.Functions.SelectMany(f => f.Blocks).SelectMany(b => b.Instructions)
+                .Any(i => i is IRCall { FunctionName: "Delegate.Remove" });
+            if (!_removesHandlers) return;
+            Line("const __blBound = new WeakMap();");
+            Line("function __blBind(target, method) {");
+            Line("    if (!__blBound.has(target)) __blBound.set(target, new Map());");
+            Line("    const bound = __blBound.get(target);");
+            Line("    if (!bound.has(method)) bound.set(method, method.bind(target));");
+            Line("    return bound.get(method);");
+            Line("}");
+            Line("function __blRemoveHandler(handlers, handler) {");
+            Line("    const i = handlers.lastIndexOf(handler);");
+            Line("    if (i >= 0) handlers.splice(i, 1);");
+            Line("}");
+            Line();
+        }
+
+        private bool _removesHandlers;
+
+        /// <summary>A method bound to its object.</summary>
+        private string BoundMethod(string receiver, string method) =>
+            _removesHandlers ? $"__blBind({receiver}, {method})" : $"{method}.bind({receiver})";
+
+        /// <summary>
         /// VB's late-bound comparison, emitted only when the module makes one
         /// (<see cref="UsesObjectComparison"/>), so a program without one — and the web-form
         /// output, which shares this prelude — is unchanged.
@@ -1659,16 +1690,15 @@ namespace BasicLang.Compiler.CodeGen.JavaScript
                     Line($"{(field.IsStatic ? "static " : "")}{SanitizeName(field.Name)} = {init};");
             }
 
-            // An event is a Set of handlers on the INSTANCE: AddHandler is `add`, RemoveHandler
-            // `delete`, RaiseEvent iterates (see TryEventCall). Per instance, so two objects of
-            // the class have separate subscribers, and a Set so a handler added twice fires once
-            // — the closest JS reading of a multicast delegate.
+            // An event is a list of handlers on the INSTANCE: AddHandler pushes, RemoveHandler takes the
+            // last match out, RaiseEvent iterates a copy (see TryEventCall). Per instance, so two objects
+            // of the class have separate subscribers, and a list so a handler added twice fires twice.
             foreach (var evt in irClass.Events ?? new List<IREvent>())
             {
                 if (evt.IsStatic && _typeInitGuard != null)
-                    EmitGuardedStatic(SanitizeName(evt.Name), "new Set()");
+                    EmitGuardedStatic(SanitizeName(evt.Name), "[]");
                 else
-                    Line($"{(evt.IsStatic ? "static " : "")}{SanitizeName(evt.Name)} = new Set();");
+                    Line($"{(evt.IsStatic ? "static " : "")}{SanitizeName(evt.Name)} = [];");
             }
 
             foreach (var prop in irClass.Properties ?? new List<IRProperty>())
@@ -2526,7 +2556,7 @@ namespace BasicLang.Compiler.CodeGen.JavaScript
 
             if (op.Operand is IRVariable v && v.Name != null &&
                 _currentClassMethods.TryGetValue(v.Name, out var declared))
-                return $"this.{SanitizeName(declared)}.bind(this)";
+                return BoundMethod("this", "this." + SanitizeName(declared));
 
             // `AddressOf obj.Method` (obj may be Me) is an IRFieldAccess whose field is a METHOD
             // of the receiver's class. A .NET delegate to an instance method captures the
@@ -2537,11 +2567,11 @@ namespace BasicLang.Compiler.CodeGen.JavaScript
                 DeclaredInstanceMethod(fa.Object?.Type?.Name, fa.FieldName) is string viaReceiver)
             {
                 var receiver = Expr(fa.Object);
-                return $"{receiver}.{SanitizeName(viaReceiver)}.bind({receiver})";
+                return BoundMethod(receiver, $"{receiver}.{SanitizeName(viaReceiver)}");
             }
 
             if (operand.StartsWith("this.", StringComparison.Ordinal))
-                return $"{operand}.bind(this)";
+                return BoundMethod("this", operand);
 
             return operand;
         }
@@ -2793,7 +2823,7 @@ namespace BasicLang.Compiler.CodeGen.JavaScript
 
             var sb = new StringBuilder(name.Length);
             foreach (var ch in name)
-                if (char.IsLetterOrDigit(ch) || ch == '_' || ch == '$') sb.Append(ch);
+                if (char.IsLetterOrDigit(ch) || ch == '_' || ch == '$' || Lexer.IsCombiningMark(ch)) sb.Append(ch);
 
             if (sb.Length == 0) return "_unnamed";
             if (char.IsDigit(sb[0])) sb.Insert(0, '_');

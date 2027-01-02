@@ -1137,7 +1137,7 @@ public class NetShimPhaseTests
         // (Line, Column), not just Line: line 7 carries TWO reads, so the secondary key is the
         // only thing ordering that pair. With three reads on three distinct lines the
         // comparator's Column clause never executes and deleting it leaves the test green.
-        var positions = analyzer.NetCallSiteOrigins("Probe.bas", lineOffset: 0)
+        var positions = analyzer.NetCallSiteOrigins("Probe.bas")
             .Select(o => (o.Value.Line, o.Value.Column)).ToList();
 
         Assert.Multiple(() =>

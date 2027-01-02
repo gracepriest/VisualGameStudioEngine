@@ -489,6 +489,8 @@ namespace BasicLang.Compiler.CodeGen.CPlusPlus
                 return;
             }
 
+            if (TryEmitHandlerChange(call)) return;
+
             var args = call.Arguments.Select(GetValueName).ToList();
             var functionName = call.FunctionName;
             var hasReturn = call.Type != null && !call.Type.Name.Equals("Void", StringComparison.OrdinalIgnoreCase);
@@ -615,8 +617,11 @@ namespace BasicLang.Compiler.CodeGen.CPlusPlus
             // Regular function call
             var sanitizedName = StaticCallTarget(functionName)
                                 ?? SanitizeName(ResolveFlattenedFunctionName(functionName));
-            return $"{sanitizedName}({string.Join(", ", args)})";
+            return $"{sanitizedName}{TemplateArguments(call.TypeArguments)}({string.Join(", ", args)})";
         }
+
+        private string TemplateArguments(IReadOnlyList<TypeInfo> types) =>
+            types.Count == 0 ? "" : $"<{string.Join(", ", types.Select(MapType))}>";
 
         /// <summary>
         /// Rewrite each ByRef argument that reads an ALIASABLE location — an array element or
@@ -2677,7 +2682,9 @@ namespace BasicLang.Compiler.CodeGen.CPlusPlus
             byRefTemps = MaterializeByRefArguments(methodCall.ByRefArguments, methodCall.Arguments,
                                                    argList, calleeParameters: null);
 
-            return $"{obj}{op}{methodName}({string.Join(", ", argList)})";
+            // `template`: on a receiver whose type depends on a T, `<` would be less-than.
+            var template = methodCall.TypeArguments.Count > 0 ? "template " : "";
+            return $"{obj}{op}{template}{methodName}{TemplateArguments(methodCall.TypeArguments)}({string.Join(", ", argList)})";
         }
 
         /// <summary>
@@ -2829,6 +2836,9 @@ namespace BasicLang.Compiler.CodeGen.CPlusPlus
             if (_fallbackMethodReads.Contains(fieldAccess))
                 return;
 
+            if (IsEventRead(fieldAccess))
+                return;
+
             // Result temps are pre-declared by DeclareLocalsAndTemporaries: assign, don't redeclare.
             var result = GetValueName(fieldAccess);
 
@@ -2874,6 +2884,15 @@ namespace BasicLang.Compiler.CodeGen.CPlusPlus
             // both copies of the (twice-emitted) catch body.
             if (IsCatchMessageRead(fieldAccess))
                 return CatchMessageText(((IRVariable)fieldAccess.Object).Name);
+
+            // `Shade.Dark`: a member of an `enum class`, named through the type.
+            if (fieldAccess.Type is { Kind: TypeKind.Enum } enumType && fieldAccess.Object is IRVariable enumName
+                && string.Equals(enumName.Name, enumType.Name, StringComparison.OrdinalIgnoreCase)
+                && _module?.Enums.Values.FirstOrDefault(e => string.Equals(e.Name, enumType.Name, StringComparison.OrdinalIgnoreCase))
+                    is { } declaredEnum
+                && declaredEnum.Members.FirstOrDefault(m => string.Equals(m.Name, fieldAccess.FieldName, StringComparison.OrdinalIgnoreCase))
+                    is { } enumMember)
+                return $"{SanitizeName(declaredEnum.Name)}::{SanitizeName(enumMember.Name)}";
 
             // P1 static dispatch: a NativeOwned TYPE-NAME receiver (`DateTime.Now`,
             // `DateTime.MinValue`, `Decimal.One`, `TimeSpan.Zero`) with a surface

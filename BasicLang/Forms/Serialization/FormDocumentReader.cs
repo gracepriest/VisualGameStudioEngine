@@ -138,6 +138,17 @@ public static class FormDocumentReader
                 $"{FormLayout.DefaultMobileBreakpoint}px. The attribute is preserved exactly as written."));
         }
 
+        // The page's tracks and gap go into the stylesheet as written, so one that would end its declaration is
+        // Degraded: kept in the document, and left out of the page.
+        foreach (var (name, raw) in new[] { ("Cols", model.Layout?.Cols), ("Rows", model.Layout?.Rows), ("Gap", model.Layout?.Gap) })
+        {
+            if (raw != null && FormControlCatalog.FormRoot.Property(name) is { } cssRow &&
+                FormRootValues.Applies(cssRow, target.Value, layout) && !cssRow.Accepts(raw, target.Value))
+            {
+                degradedRoot.Add(new DegradedProperty("", name, raw, cssRow.DescribeRefusal(raw, target.Value)));
+            }
+        }
+
         if (FormVocabulary.IsPixel(target.Value, layout))
         {
             // The form's own client size: a window's, or a Canvas page's design size (spec 2026-09-27 D2).

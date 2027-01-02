@@ -464,6 +464,9 @@ namespace BasicLang.Compiler.CodeGen.CPlusPlus
             if (DeclaresExceptionClass(module))
                 SpliceRuntimeSource(CppExceptionRuntime.Source);
 
+            if (DeclaresEvent(module))
+                SpliceRuntimeSource(CppEventRuntime.Source);
+
             EmitFrameworkCatalog();
         }
 

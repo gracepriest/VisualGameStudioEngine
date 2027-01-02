@@ -333,7 +333,13 @@ namespace BasicLang.Compiler.CodeGen.CPlusPlus
             }
 
             var body = isVoid ? $"{callee}({argumentList});" : $"return {callee}({argumentList});";
-            return $"[{capture}]({parameterList}){(isVoid ? "" : " -> " + ret)} {{ {body} }}";
+            var closure = $"[{capture}]({parameterList}){(isVoid ? "" : " -> " + ret)} {{ {body} }}";
+            if (!DelegatesAreComparable) return closure;
+
+            // Two delegates are the same handler when they bind the same method to the same object.
+            var types = string.Join(", ", parameters.Select(p => p.Type));
+            var identity = $"{(targetValue != null ? methodName : callee)}({types})";
+            return $"BasicLang::Bind<{(isVoid ? "void" : ret)}({types})>(\"{identity}\", {targetValue ?? "nullptr"}, {closure})";
         }
 
         /// <summary>The <c>std::function</c> that holds <see cref="DelegateValueText"/>'s closure over
@@ -399,7 +405,7 @@ namespace BasicLang.Compiler.CodeGen.CPlusPlus
 
         private bool CanRenderFallbackAddressOf(IRFunction function, IRUnaryOp u, ClosureLowering.AddressOfTarget resolved)
         {
-            if (IsModuleProcedure(resolved.Method)) return true;
+            if (!_memberImplementations.Contains(resolved.Method)) return true;
             // A template's parameter types are not in scope where the closure is written.
             if (resolved.Method.GenericParameters is { Count: > 0 }) return false;
             if (DeclaringMethodOf(resolved.Method).Declaring is not { } declaring
@@ -413,7 +419,10 @@ namespace BasicLang.Compiler.CodeGen.CPlusPlus
             return ClosureLowering.OwnerClassOf(_module, root, out var isInstance) != null && isInstance;
         }
 
-        private bool IsModuleProcedure(IRFunction method) => !_memberImplementations.Contains(method);
+        /// <summary>A module procedure the fallback passes as a plain function pointer — never where
+        /// delegates are compared, which needs the one bound form.</summary>
+        private bool IsModuleProcedure(IRFunction method) =>
+            !DelegatesAreComparable && !_memberImplementations.Contains(method);
 
         /// <summary>The declared type of a by-copy AddressOf temp rendered through its target.</summary>
         private string FallbackAddressOfType(IRUnaryOp u, ClosureLowering.AddressOfTarget resolved) =>

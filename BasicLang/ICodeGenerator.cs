@@ -278,7 +278,7 @@ namespace BasicLang.Compiler.CodeGen
             var sanitized = "";
             foreach (var ch in name)
             {
-                if (char.IsLetterOrDigit(ch) || ch == '_')
+                if (char.IsLetterOrDigit(ch) || ch == '_' || Lexer.IsCombiningMark(ch))
                     sanitized += ch;
             }
 

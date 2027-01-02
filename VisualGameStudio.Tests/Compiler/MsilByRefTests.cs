@@ -539,16 +539,14 @@ public class MsilByRefTests
             """, "42\n15");
 
     // ========================================================================================
-    // REFUSALS — every shape below has exactly one address-free alternative (push the value,
-    // let the callee write a throwaway copy), and that alternative ASSEMBLES AND RUNS. Refusing
-    // loudly is the point; message-checked via MsilHarness.Run + GenerateFailed.
-    // (The two PROPERTY tests below were refusals until task #209; they now run and print vbc's
-    // answer, and stay here beside the shapes they were pinned with.)
+    // ARGUMENTS WITH NO ADDRESS OF THEIR OWN. A literal or an expression is copied into a local and
+    // the callee writes to the copy, as vbc does; a property is written back after the call (task
+    // #209). What is still REFUSED is message-checked via MsilHarness.Run + GenerateFailed.
     // ========================================================================================
 
     [Test]
-    public void LiteralArgument_IsRefused() =>
-        RefusedByMsil("""
+    public void LiteralArgument_IsPassedAsACopy() =>
+        Assert.That(Norm(MsilHarness.RunExpectingSuccess("""
             Sub Bump(ByRef n As Integer)
              n = n + 1
             End Sub
@@ -556,15 +554,15 @@ public class MsilByRefTests
              Bump(41)
              PrintLine("done")
             End Sub
-            """, "a literal has no address");
+            """)), Is.EqualTo("done"));
 
     /// <summary>
-    /// ⚠ <c>Bump(v + 1)</c> would constant-fold to the LITERAL arm before this ever runs — this
-    /// uses <c>v * w</c>, two variables, so the expression survives to the temporary arm.
+    /// ⚠ <c>Bump(v + 1)</c> would constant-fold to a literal before this ever runs — this uses
+    /// <c>v * w</c>, two variables. The callee writes to the copy, so <c>v</c> keeps its value.
     /// </summary>
     [Test]
-    public void UnfoldableExpressionArgument_IsRefused() =>
-        RefusedByMsil("""
+    public void UnfoldableExpressionArgument_IsPassedAsACopy() =>
+        Assert.That(Norm(MsilHarness.RunExpectingSuccess("""
             Sub Bump(ByRef n As Integer)
              n = n + 1
             End Sub
@@ -574,7 +572,7 @@ public class MsilByRefTests
              Bump(v * w)
              PrintLine(CStr(v))
             End Sub
-            """, "cannot be passed by reference");
+            """)), Is.EqualTo("41"));
 
     /// <summary>
     /// A Get/Set property passed ByRef through a receiver, <c>Bump(h.X)</c>, prints <c>42</c>, vbc's answer: the getter's value goes into a <c>__copyout</c> carrier, the carrier is passed by

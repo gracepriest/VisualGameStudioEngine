@@ -14,8 +14,71 @@ public class TypeInfo
     {
         public string Name { get; set; }
         public TypeKind Kind { get; set; }
-        public TypeInfo BaseType { get; set; }
+        private TypeInfo _baseType;
+        public TypeInfo BaseType
+        {
+            get => _baseType ?? GenericDefinition?.BaseType;
+            set => _baseType = value;
+        }
         public List<TypeInfo> Interfaces { get; set; }
+
+        /// <summary>
+        /// For a generic class's own type (<c>Class Box(Of T)</c>): its type parameters' names, in
+        /// order. Empty for every other type.
+        /// </summary>
+        public List<string> TypeParameterNames { get; set; } = new List<string>();
+
+        /// <summary>
+        /// For a constructed generic type (<c>Box(Of Integer)</c>): the class it was built from.
+        /// The members are SHARED with it, still spelled with the type parameters; a use reads a
+        /// member's type through <see cref="TypeArgumentMap"/>.
+        /// </summary>
+        public TypeInfo GenericDefinition { get; set; }
+
+        /// <summary>
+        /// Type parameter name to type argument (<c>T</c> to <c>Integer</c>) for a constructed
+        /// generic type; null when this type substitutes nothing.
+        /// </summary>
+        public Dictionary<string, TypeInfo> TypeArgumentMap()
+        {
+            var names = GenericDefinition?.TypeParameterNames;
+            if (names == null || names.Count == 0 || names.Count != GenericArguments.Count) return null;
+
+            var map = new Dictionary<string, TypeInfo>(StringComparer.OrdinalIgnoreCase);
+            for (var i = 0; i < names.Count; i++) map[names[i]] = GenericArguments[i];
+            return map;
+        }
+
+        /// <summary>
+        /// This type with every type parameter in <paramref name="map"/> replaced by its argument:
+        /// <c>T</c>, <c>List(Of T)</c>, <c>T()</c>, <c>T?</c>, tuples. The same instance when there
+        /// is nothing to replace.
+        /// </summary>
+        public TypeInfo Substitute(IReadOnlyDictionary<string, TypeInfo> map)
+        {
+            if (map == null || map.Count == 0) return this;
+            if (Kind == TypeKind.TypeParameter)
+                return map.TryGetValue(Name, out var argument) && argument != null ? argument : this;
+
+            var element = ElementType?.Substitute(map);
+            var underlying = UnderlyingType?.Substitute(map);
+            var arguments = GenericArguments.Select(a => a?.Substitute(map)).ToList();
+            var tuple = TupleElementTypes.Select(t => t?.Substitute(map)).ToList();
+            if (ReferenceEquals(element, ElementType) && ReferenceEquals(underlying, UnderlyingType)
+                && arguments.SequenceEqual(GenericArguments, ReferenceEqualityComparer.Instance)
+                && tuple.SequenceEqual(TupleElementTypes, ReferenceEqualityComparer.Instance))
+                return this;
+
+            var result = (TypeInfo)MemberwiseClone();
+            result.ElementType = element;
+            result.UnderlyingType = underlying;
+            result.GenericArguments = arguments;
+            result.TupleElementTypes = tuple;
+            // These two spell the inner type in their own name.
+            if (Kind == TypeKind.Array && element != null) result.Name = $"{element.Name}[]";
+            if (Kind == TypeKind.Nullable && underlying != null) result.Name = $"{underlying.Name}?";
+            return result;
+        }
         public List<TypeInfo> GenericArguments { get; set; }
         public TypeInfo ElementType { get; set; } // For arrays
         public TypeInfo UnderlyingType { get; set; } // For nullable types
@@ -53,7 +116,12 @@ public class TypeInfo
         public bool IsNullable { get; set; }
         public bool IsFixedLengthString { get; set; }
         public int FixedStringLength { get; set; } // For fixed-length strings
-        public bool IsAbstract { get; set; } // For abstract classes
+        private bool _isAbstract;
+        public bool IsAbstract // For abstract classes
+        {
+            get => _isAbstract || GenericDefinition?.IsAbstract == true;
+            set => _isAbstract = value;
+        }
 
         /// <summary>
         /// True for a type declared with <c>Extern Class</c>: it already exists in the target
@@ -477,6 +545,14 @@ public class TypeInfo
         public bool IsOptional { get; set; }
         public bool IsParamArray { get; set; }
         public bool IsByRef { get; set; }
+
+        /// <summary>
+        /// What a call written ABOVE the declaration may also pass: the type by bare name, which for
+        /// an array or generic parameter is usually Object. Its real type is known too, but the
+        /// conversion check lacks conversions the target compiler has (String() to Object(), a lambda
+        /// to a Predicate), so a mismatch there is left to that compiler. Null once it is declared.
+        /// </summary>
+        public TypeInfo AlsoAccepts { get; set; }
 
         /// <summary>
         /// An <c>Optional</c> parameter's declared default, as the <c>ExpressionNode</c> it was
@@ -959,19 +1035,19 @@ public class TypeInfo
         public TypeInfo CreateGenericType(string name, List<TypeInfo> typeArguments)
         {
             var baseType = GetType(name);
-            if (baseType == null)
-                return null;
-                
-            var genericType = new TypeInfo(name, baseType.Kind);
+            return baseType == null ? null : CreateGenericType(baseType, typeArguments);
+        }
+
+        public static TypeInfo CreateGenericType(TypeInfo definition, List<TypeInfo> typeArguments)
+        {
+            var genericType = new TypeInfo(definition.Name, definition.Kind) { GenericDefinition = definition };
             genericType.GenericArguments.AddRange(typeArguments);
-            genericType.BaseType = baseType.BaseType;
-            
-            // Copy members
-            foreach (var kvp in baseType.Members)
-            {
-                genericType.Members[kvp.Key] = kvp.Value;
-            }
-            
+
+            // ⛔ Shared, not copied: a reference to Box(Of Integer) is often resolved while Box's own
+            // members are still being read, and a copy kept whatever had been registered by then.
+            genericType.Members = definition.Members;
+            genericType.Interfaces = definition.Interfaces;
+
             return genericType;
         }
         

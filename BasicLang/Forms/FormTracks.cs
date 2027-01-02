@@ -89,6 +89,52 @@ public static class FormTracks
         return parts;
     }
 
+    /// <summary>
+    /// Whether <paramref name="value"/> can stand as the value of one CSS declaration: nothing in it ends the declaration,
+    /// the rule or the style sheet. It does not say the browser understands the value, only that a wrong one costs itself.
+    /// </summary>
+    public static bool IsCssValue(string? value)
+    {
+        if (value == null || value.Any(char.IsControl) || value.Contains("/*", StringComparison.Ordinal) ||
+            value.Contains("</", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var open = new Stack<char>();
+        var quote = '\0';
+        for (var i = 0; i < value.Length; i++)
+        {
+            var c = value[i];
+            if (c == '\\')
+            {
+                if (++i == value.Length) return false; // it would escape the ';' that follows
+            }
+            else if (quote != '\0')
+            {
+                if (c == quote) quote = '\0';
+            }
+            else if (c is '"' or '\'')
+            {
+                quote = c;
+            }
+            else if (c is ';' or '{' or '}')
+            {
+                return false;
+            }
+            else if (c is '(' or '[')
+            {
+                open.Push(c == '(' ? ')' : ']');
+            }
+            else if (c is ')' or ']' && (open.Count == 0 || open.Pop() != c))
+            {
+                return false;
+            }
+        }
+
+        return quote == '\0' && open.Count == 0;
+    }
+
     /// <summary>The list as CSS wants it: space-separated, one track per function preserved.</summary>
     public static string ToCss(string? spec) => string.Join(" ", Split(spec));
 }

@@ -740,6 +740,7 @@ namespace BasicLang.Compiler
             {
                 // Preprocess the source code
                 var processedSource = _preprocessor.Process(unit.SourceCode, unit.FilePath);
+                unit.LineMap = _preprocessor.LineMap;
 
                 // Line offset from .mod/.cls wrapper preprocessing
                 int lineOffset = unit.LineOffset;
@@ -765,7 +766,7 @@ namespace BasicLang.Compiler
                 {
                     foreach (var error in parser.Errors)
                     {
-                        int adjustedLine = Math.Max(1, error.Token.Line - lineOffset);
+                        int adjustedLine = Math.Max(1, unit.SourceLineOf(error.Token.Line) - lineOffset);
                         result.AllErrors.Add(new SemanticError(error.ToString(), adjustedLine, error.Token.Column));
                     }
                     unit.Status = CompilationStatus.Error;
@@ -941,6 +942,7 @@ namespace BasicLang.Compiler
                     nativeBackend: string.Equals(_options.TargetBackend, "cpp",
                                                  StringComparison.OrdinalIgnoreCase));
                 analyzer.ConfigureTarget(_options.TargetBackend, IsPortableLibraryUnit(unit));
+                analyzer.ReportedLine = line => Math.Max(1, unit.SourceLineOf(line) - unit.LineOffset);
                 if (implicitImports != null)
                 {
                     analyzer.AddImplicitImports(implicitImports);
@@ -951,11 +953,13 @@ namespace BasicLang.Compiler
 
                 // Adjust line numbers for .mod/.cls wrapper offset
                 int lineOffset = unit.LineOffset;
-                if (lineOffset > 0)
+                if (lineOffset > 0 || unit.LineMap != null)
                 {
                     foreach (var error in analyzer.Errors)
                     {
-                        error.Line = Math.Max(1, error.Line - lineOffset);
+                        error.Line = error.Line < 1 && lineOffset == 0
+                            ? error.Line
+                            : Math.Max(1, unit.SourceLineOf(error.Line) - lineOffset);
                     }
                 }
 
@@ -969,9 +973,9 @@ namespace BasicLang.Compiler
                 // §11.3 tier-1 provenance (P2a-2 Task 7b). Harvested HERE, beside the diagnostics
                 // and before the failure return, because the analyzer — and with it the annotation
                 // table keyed on THIS unit's AST — goes out of scope at the end of this method.
-                // lineOffset is the same .mod/.cls correction applied to analyzer.Errors above.
+                // Its lines go through ReportedLine, the correction applied to analyzer.Errors above.
                 result.NetCallSiteOriginsWritable.AddRange(
-                    analyzer.NetCallSiteOrigins(unit.FilePath, lineOffset));
+                    analyzer.NetCallSiteOrigins(unit.FilePath));
 
                 // Copied on success as well as failure: Analyze() returns true when only
                 // Warning-severity entries were recorded, and those warnings must still
@@ -985,11 +989,20 @@ namespace BasicLang.Compiler
                 }
 
                 // Collect exported symbols (public functions, classes, etc.)
-                CollectExportedSymbols(unit, analyzer.GlobalScope);
+                CollectExportedSymbols(unit, analyzer.GlobalScope, analyzer.ModuleProcedures);
 
                 // IR generation
                 unit.Status = CompilationStatus.GeneratingIR;
-                var irBuilder = new IRBuilder(analyzer);
+                var irBuilder = new IRBuilder(analyzer)
+                {
+                    OtherUnits = _registry.Modules.Where(u => u != unit && u.AST != null)
+                        .Select(u => (u.AST, u.ModuleName)).ToList(),
+                    SourceLineOf = unit.SourceLineOf,
+                    IsSpelledInProject = word => _registry.Modules.Any(u => u.SourceCode != null
+                        && System.Text.RegularExpressions.Regex.IsMatch(u.SourceCode,
+                            $@"\b{System.Text.RegularExpressions.Regex.Escape(word)}\b",
+                            System.Text.RegularExpressions.RegexOptions.IgnoreCase)),
+                };
                 unit.IR = irBuilder.Build(unit.AST, unit.ModuleName, unit.FilePath);
 
                 unit.Status = CompilationStatus.Complete;
@@ -1008,7 +1021,7 @@ namespace BasicLang.Compiler
         /// <summary>
         /// Collect public symbols that can be imported by other modules
         /// </summary>
-        private void CollectExportedSymbols(CompilationUnit unit, Scope scope)
+        private void CollectExportedSymbols(CompilationUnit unit, Scope scope, IEnumerable<Symbol> moduleProcedures)
         {
             foreach (var symbol in scope.Symbols.Values)
             {
@@ -1047,6 +1060,23 @@ namespace BasicLang.Compiler
                     unit.ExportedSymbols.Add(symbol);                }
             }
 
+            // The global scope holds ONE procedure per name, and another file's may hold it: with
+            // `M1.Put` imported, M2's own Put never got in, was never exported, and `M2.Put()` was
+            // refused as "not a public member". So each Module's procedures are exported from the
+            // module's own table as well.
+            if (!unit.IsClassFile)
+            {
+                foreach (var procedure in moduleProcedures)
+                {
+                    if (procedure.IsSiblingSignature || procedure.IsImported) continue;
+                    if (unit.ExportedSymbols.Any(s =>
+                            string.Equals(s.Name, procedure.Name, StringComparison.OrdinalIgnoreCase)
+                            && string.Equals(s.OwningModule, procedure.OwningModule, StringComparison.OrdinalIgnoreCase)))
+                        continue;
+                    unit.ExportedSymbols.Add(procedure);
+                }
+            }
+
             // ⛔ A Module block's variables and constants live in the Module's OWN scope, a child
             // of the global one, so the loop above never saw them: a sibling file's
             // `Helpers.Value` was refused with "Module 'Helpers' does not have a public member
@@ -1063,7 +1093,9 @@ namespace BasicLang.Compiler
                         if (symbol.Kind != SymbolKind.Variable && symbol.Kind != SymbolKind.Constant) continue;
                         if (symbol.Access != AST.AccessModifier.Public && symbol.Access != AST.AccessModifier.Friend) continue;
 
-                        symbol.OwningModule ??= moduleScope.Name;
+                        // `Pt.Finish`, a member of an enum declared in the Module, belongs to the enum: owned,
+                        // it was read as a Module variable called PtFinish, which nothing declares.
+                        if (!symbol.Name.Contains('.')) symbol.OwningModule ??= moduleScope.Name;
                         symbol.SourceModule ??= moduleScope.Name;
                         unit.ExportedSymbols.Add(symbol);
                     }

@@ -1301,6 +1301,7 @@ namespace BasicLang.Compiler
             // Check for multi-word keywords (e.g., "End If", "End Sub")
             if (identifier.Equals("End", StringComparison.OrdinalIgnoreCase))
             {
+                var (afterEnd, afterEndColumn) = (_position, _column);
                 SkipWhitespaceNoNewline();
 
                 if (!IsAtEnd() && IsAlpha(Peek()))
@@ -1319,6 +1320,9 @@ namespace BasicLang.Compiler
                         return;
                     }
                 }
+
+                // Not a block end: the next word is a token of its own, never swallowed.
+                (_position, _column) = (afterEnd, afterEndColumn);
             }
 
             // Check for single-word keyword
@@ -1408,13 +1412,19 @@ namespace BasicLang.Compiler
         
         private bool IsAlpha(char c)
         {
-            return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_';
+            return char.IsLetter(c) || c == '_';
         }
         
         private bool IsAlphaNumeric(char c)
         {
-            return IsAlpha(c) || IsDigit(c);
+            return IsAlpha(c) || IsDigit(c) || IsCombiningMark(c);
         }
+
+        /// <summary>A mark that continues a name (Hindi, Thai, a decomposed é). Every backend that
+        /// filters names keeps what this keeps, or two names would become one.</summary>
+        internal static bool IsCombiningMark(char c) =>
+            c > 127 && char.GetUnicodeCategory(c) is System.Globalization.UnicodeCategory.NonSpacingMark
+                or System.Globalization.UnicodeCategory.SpacingCombiningMark;
 
         private char Peek()
         {

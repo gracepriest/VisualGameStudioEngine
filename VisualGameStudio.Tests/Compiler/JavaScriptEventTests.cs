@@ -182,16 +182,18 @@ public class EventCodeGenTests
         "Sub Main()\nDim b As New Button()\nAddHandler b.Clicked, AddressOf OnClicked\nb.Press()\nEnd Sub";
 
     [Test]
-    public void JavaScript_AnEventIsAHandlerSetOnTheInstance()
+    public void JavaScript_AnEventIsAHandlerListOnTheInstance()
     {
         var js = JsTestSupport.Compile(Program);
 
-        Assert.That(js, Does.Contain("Clicked = new Set();"));
-        // The subscribe: `.add(…)` on the event's set, with the handler REFERENCE (an SSA temp
+        // A list, not a Set: a handler added twice runs twice, as it does in .NET.
+        Assert.That(js, Does.Contain("Clicked = [];"));
+        // The subscribe: `.push(…)` on the event's list, with the handler REFERENCE (an SSA temp
         // bound to the function, never a call to it).
-        Assert.That(js, Does.Contain(".add("));
+        Assert.That(js, Does.Contain(".push("));
         Assert.That(js, Does.Contain("= OnClicked;"));
-        Assert.That(js, Does.Contain("for (const h of this.Clicked) h(1);"));
+        // Over a copy, so a handler that unsubscribes does not make the raise skip the next one.
+        Assert.That(js, Does.Contain("for (const h of [...this.Clicked]) h(1);"));
         Assert.That(js, Does.Not.Contain("raise_"), "the IR's raise_X convention must not leak as a call to nothing");
         Assert.That(js, Does.Not.Contain("Delegate.Combine"));
     }

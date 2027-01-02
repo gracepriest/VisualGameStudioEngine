@@ -1124,10 +1124,15 @@ namespace BasicLang.Compiler
                     var field = new VariableDeclarationNode(token.Line, token.Column)
                     {
                         Name = name,
-                        Type = ParseTypeReference(),
                         Access = access,
                         IsStatic = isStatic
                     };
+                    if (arrayDimensions == null && Match(TokenType.New))
+                    {
+                        ParseAsNew(field);
+                        return field;
+                    }
+                    field.Type = ParseTypeReference();
 
                     // Add array dimensions to type.
                     // IsArray IS THE LOAD-BEARING HALF. Recording the dimensions without it left
@@ -2719,36 +2724,7 @@ namespace BasicLang.Compiler
                 // Handle "As New Type" pattern - creates initializer with New expression
                 if (Match(TokenType.New))
                 {
-                    var newToken = Previous();
-                    var newExpr = new NewExpressionNode(newToken.Line, newToken.Column);
-                    newExpr.Type = ParseTypeReference(allowArraySuffix: false);
-
-                    // Check for constructor arguments
-                    if (Match(TokenType.LeftParen))
-                    {
-                        if (!Check(TokenType.RightParen))
-                        {
-                            do
-                            {
-                                newExpr.Arguments.Add(ParseExpression());
-                            } while (Match(TokenType.Comma));
-                        }
-                        Consume(TokenType.RightParen, "Expected ')' after arguments");
-                    }
-
-                    // Task 24a: VB has no `Dim x As New T() {…}`; the array form is `Dim x() As T = New T() {…}`.
-                    // The type is interpolated as the TypeReference (ToString), never `.Name` —
-                    // see the `New` expression branch in ParsePrimary for why.
-                    if (Check(TokenType.LeftBrace))
-                    {
-                        throw new ParseException(
-                            $"`Dim {node.Name} As New {newExpr.Type}() {{…}}` is not a form: write " +
-                            $"`Dim {node.Name}() As {newExpr.Type} = New {newExpr.Type}() {{…}}`",
-                            Peek(), "Move the initializer after `=`.");
-                    }
-
-                    node.Type = newExpr.Type;
-                    node.Initializer = newExpr;
+                    ParseAsNew(node);
                 }
                 else
                 {
@@ -2763,6 +2739,44 @@ namespace BasicLang.Compiler
             }
 
             return node;
+        }
+
+        /// <summary>
+        /// The rest of <c>As New T(args)</c>, after the <c>New</c>, for every declaration that can
+        /// have it: a local, a module variable, and a class field with or without <c>Dim</c>.
+        /// </summary>
+        private void ParseAsNew(VariableDeclarationNode node)
+        {
+            var newToken = Previous();
+            var newExpr = new NewExpressionNode(newToken.Line, newToken.Column);
+            newExpr.Type = ParseTypeReference(allowArraySuffix: false);
+
+            // Check for constructor arguments
+            if (Match(TokenType.LeftParen))
+            {
+                if (!Check(TokenType.RightParen))
+                {
+                    do
+                    {
+                        newExpr.Arguments.Add(ParseExpression());
+                    } while (Match(TokenType.Comma));
+                }
+                Consume(TokenType.RightParen, "Expected ')' after arguments");
+            }
+
+            // Task 24a: VB has no `Dim x As New T() {…}`; the array form is `Dim x() As T = New T() {…}`.
+            // The type is interpolated as the TypeReference (ToString), never `.Name` —
+            // see the `New` expression branch in ParsePrimary for why.
+            if (Check(TokenType.LeftBrace))
+            {
+                throw new ParseException(
+                    $"`Dim {node.Name} As New {newExpr.Type}() {{…}}` is not a form: write " +
+                    $"`Dim {node.Name}() As {newExpr.Type} = New {newExpr.Type}() {{…}}`",
+                    Peek(), "Move the initializer after `=`.");
+            }
+
+            node.Type = newExpr.Type;
+            node.Initializer = newExpr;
         }
 
         private VariableDeclarationNode ParseAutoDeclaration()
@@ -3274,6 +3288,17 @@ namespace BasicLang.Compiler
             if (Check(TokenType.InlineCode))
                 return ParseInlineCode();
 
+            if (Check(TokenType.Identifier) && Peek().Lexeme.Equals("End", StringComparison.OrdinalIgnoreCase)
+                && !IsAssignmentOperator(PeekNext().Type)
+                && PeekNext().Type is not (TokenType.Dot or TokenType.LeftParen))
+            {
+                // Both used to compile to nothing at all.
+                throw new ParseException(
+                    PeekNext().Type is TokenType.Newline or TokenType.Colon or TokenType.EOF
+                        ? "The 'End' statement (stop the whole program) is not supported. Use 'Return' to leave the procedure"
+                        : $"'End {PeekNext().Lexeme}' does not end any block", Peek());
+            }
+
             // Assignment or expression statement
             return ParseAssignmentOrExpressionStatement();
         }
@@ -3661,7 +3686,17 @@ namespace BasicLang.Compiler
             if (Check(TokenType.Identifier))
             {
                 var t = Advance();
-                return new IdentifierExpressionNode(t.Line, t.Column) { Name = t.Lexeme };
+                ExpressionNode value = new IdentifierExpressionNode(t.Line, t.Column) { Name = t.Lexeme };
+                // `Case Shade.Dark`, `Case Limits.Max`: the name alone left `.Dark` to be read as a statement.
+                while (Match(TokenType.Dot))
+                {
+                    value = new MemberAccessExpressionNode(t.Line, t.Column)
+                    {
+                        Object = value,
+                        MemberName = ConsumeMemberName("Expected a member name after '.'").Lexeme
+                    };
+                }
+                return value;
             }
             return null;
         }

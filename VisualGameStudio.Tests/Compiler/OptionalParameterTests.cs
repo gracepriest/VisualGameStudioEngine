@@ -359,21 +359,12 @@ public class OptionalParameterTests
     // OptionalConstructorTests covers it; this fixture keeps only the call shapes.
 
     /// <summary>
-    /// ⛔ <c>Optional ByRef</c> does not work on ANY backend, before or after this change, and is
-    /// pinned rather than papered over. Measured on the four backends for
-    /// <c>Sub Bump(a As Integer, Optional ByRef n As Integer = 5)</c> called as <c>Bump(1)</c>:
-    /// C# emits <c>ref int n = 5</c>, which is CS1741; JavaScript refuses ByRef outright (BL7002);
-    /// MSIL emits no <c>&amp;</c> at all and the CLR rejects the program; C++ went from "too few
-    /// arguments" to "cannot bind non-const lvalue reference … to an rvalue", a different compile
-    /// error for the same unusable shape.
-    ///
-    /// <para>⚠ So there is deliberately NO by-ref guard in the fill. A guard would change no
-    /// observable behaviour on any backend — the declaration side is broken first — and would be
-    /// code no test could kill. The shape needs the declaration fixed before the call site
-    /// matters.</para>
+    /// <c>Optional ByRef</c> builds on C#. <c>ref int n = 5</c> is CS1741, so the declaration
+    /// carries its default as attributes, and a call that leaves it out passes a copy of the default.
+    /// <c>LanguageGapRunTests</c> runs the shape on C# and C++; JavaScript refuses ByRef (BL7002).
     /// </summary>
     [Test]
-    public void AnOptionalByRefParameter_IsBrokenOnTheDeclarationSideFirst()
+    public void AnOptionalByRefParameter_CanBeLeftOut()
     {
         const string program = """
             Module M
@@ -388,9 +379,7 @@ public class OptionalParameterTests
 
         var errors = ReturnCoercionTests.CompileEmittedCSharpForTest(program);
 
-        Assert.That(errors, Has.Some.Contains("CS1741"),
-            "a ref parameter cannot carry a default; until the DECLARATION is emitted differently, "
-            + "what the call site passes cannot make this build:\n" + string.Join("\n", errors));
+        Assert.That(errors, Is.Empty, string.Join("\n", errors));
     }
 
 }

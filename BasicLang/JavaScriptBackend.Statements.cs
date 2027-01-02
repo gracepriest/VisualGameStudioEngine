@@ -997,8 +997,8 @@ namespace BasicLang.Compiler.CodeGen.JavaScript
         /// The three event statements, which IRBuilder lowers to CALLS by convention:
         /// <c>AddHandler e, h</c> → <c>Delegate.Combine(e, h)</c>, <c>RemoveHandler</c> →
         /// <c>Delegate.Remove</c>, <c>RaiseEvent X(args)</c> → <c>raise_X(args)</c>. An event
-        /// is a Set of handlers on the instance (see EmitClass), so these are <c>add</c>,
-        /// <c>delete</c>, and a loop. MEASURED before: the whole class was refused, and had it
+        /// is a list of handlers on the instance (see EmitClass), so these are a push, a removal
+        /// and a loop. MEASURED before: the whole class was refused, and had it
         /// not been, <c>raise_X</c> would have been a call to nothing.
         ///
         /// <para><c>raise_X</c> is honoured only for an event of the class being emitted, so a
@@ -1012,13 +1012,13 @@ namespace BasicLang.Compiler.CodeGen.JavaScript
 
             if (name == "Delegate.Combine" && args.Count == 2)
             {
-                statement = $"{Expr(args[0])}.add({Expr(args[1])});";
+                statement = $"{Expr(args[0])}.push({Expr(args[1])});";
                 return true;
             }
 
             if (name == "Delegate.Remove" && args.Count == 2)
             {
-                statement = $"{Expr(args[0])}.delete({Expr(args[1])});";
+                statement = $"__blRemoveHandler({Expr(args[0])}, {Expr(args[1])});";
                 return true;
             }
 
@@ -1027,7 +1027,7 @@ namespace BasicLang.Compiler.CodeGen.JavaScript
                 _currentClassEvents.TryGetValue(name.Substring(raisePrefix.Length), out var evt))
             {
                 var rendered = string.Join(", ", args.ConvertAll(Expr));
-                statement = $"for (const h of this.{SanitizeName(evt.Name)}) h({rendered});";
+                statement = $"for (const h of [...this.{SanitizeName(evt.Name)}]) h({rendered});";
                 return true;
             }
 

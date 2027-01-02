@@ -929,6 +929,10 @@ namespace BasicLang.Compiler.IR
         /// </summary>
         public List<TypeInfo> GenericArguments { get; set; } = new List<TypeInfo>();
 
+        /// <summary>A generic procedure's type arguments, written or inferred; empty when not all are
+        /// known. Read by C++ alone (<see cref="SemanticAnalyzer.TypeArgumentsOf"/>).</summary>
+        public IReadOnlyList<TypeInfo> TypeArguments { get; set; } = System.Array.Empty<TypeInfo>();
+
         /// <summary>
         /// P2a-1 CARRIAGE — <b>read by nobody until P2a-2.</b> The .NET member this call was
         /// resolved to, or NULL when the call has no resolved .NET target (which is every call
@@ -2652,6 +2656,9 @@ namespace BasicLang.Compiler.IR
 
         /// <summary>Explicit generic type arguments: obj.Method(Of T)() -> obj.Method&lt;T&gt;().</summary>
         public List<TypeInfo> GenericArguments { get; set; } = new List<TypeInfo>();
+
+        /// <inheritdoc cref="IRCall.TypeArguments"/>
+        public IReadOnlyList<TypeInfo> TypeArguments { get; set; } = System.Array.Empty<TypeInfo>();
 
         /// <summary>
         /// P2a-2 CARRIAGE (Task 2) — the .NET member the analyzer resolved this instance call to,
